@@ -1,0 +1,74 @@
+"""Testes offline da estrutura inicial: servidor mínimo e convenções da casa."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from siconfi_mcp import __version__, consultas
+from siconfi_mcp.server import mcp
+
+RAIZ = Path(__file__).resolve().parents[1]
+
+
+def test_versao() -> None:
+    assert __version__ == "0.1.0"
+
+
+def test_cobertura_tem_fonte_e_limites() -> None:
+    resposta = consultas.cobertura_e_metodologia()
+    assert resposta["fonte"]["fonte_oficial"].startswith("Secretaria do Tesouro Nacional")
+    assert resposta["fonte"]["limitacoes"]
+    assert resposta["limitacoes"]
+    assert "não lançado" in resposta["estado_do_projeto"]
+
+
+def test_cobertura_cita_os_quatro_projetos() -> None:
+    texto = json.dumps(consultas.cobertura_e_metodologia(), ensure_ascii=False)
+    for projeto in (
+        "mcp-portal-transparencia",
+        "preco-na-bomba-mcp",
+        "escola-da-minha-cidade-mcp",
+    ):
+        assert projeto in texto
+
+
+def test_ferramentas_registradas() -> None:
+    nomes = {ferramenta.name for ferramenta in mcp._tool_manager.list_tools()}
+    assert nomes == {"cobertura_e_metodologia"}
+
+
+def test_descricoes_dentro_do_teto() -> None:
+    descricoes = [f.description or "" for f in mcp._tool_manager.list_tools()]
+    assert all(len(descricao) <= 400 for descricao in descricoes)
+    assert sum(len(descricao) for descricao in descricoes) <= 10_000
+
+
+def test_server_json_e_marcador() -> None:
+    server = json.loads((RAIZ / "server.json").read_text(encoding="utf-8"))
+    assert server["name"] == "io.github.gersonfreire/siconfi-mcp"
+    assert server["version"] == __version__
+    assert server["packages"][0]["version"] == __version__
+    assert len(server["description"]) <= 100
+    for readme in ("README.md", "README.en.md"):
+        texto = (RAIZ / readme).read_text(encoding="utf-8")
+        assert "<!-- mcp-name: io.github.gersonfreire/siconfi-mcp -->" in texto
+
+
+def test_readmes_citam_os_quatro_e_pedem_estrela() -> None:
+    for readme in ("README.md", "README.en.md"):
+        texto = (RAIZ / readme).read_text(encoding="utf-8")
+        for projeto in (
+            "mcp-portal-transparencia",
+            "preco-na-bomba-mcp",
+            "escola-da-minha-cidade-mcp",
+            "siconfi-mcp",
+        ):
+            assert projeto in texto
+        assert "estrela" in texto or "star" in texto
+
+
+def test_spike_dentro_do_repositorio() -> None:
+    spike = RAIZ / "docs" / "validacao-fonte-siconfi.md"
+    assert spike.exists()
+    assert "Fonte aprovada" in spike.read_text(encoding="utf-8")

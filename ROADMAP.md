@@ -1,0 +1,51 @@
+# Roadmap
+
+Itens priorizados por **valor para quem usa** e **complexidade**, de 1 a 5.
+A ordem da tabela é a ordem de execução: primeiro provar a fonte, depois o
+MVP cidadão completo; em seguida as comparações entre pares, que são a
+diferenciação; o cruzamento com o irmão do portal vem depois de os recortes
+estarem provados comparáveis ou honestamente recusados; adoção e sustentação
+por último, com o modo local gratuito e completo.
+
+## Fila
+
+| Prioridade | Item | Tipo | Valor | Complexidade |
+|---|---|---|---|---|
+| 1 | 2. MVP: 8 ferramentas iniciais, roteiros, exportação, `fonte` | Recurso | 5 | 3 |
+| 2 | 3. Comparar cidades e pares do mesmo porte | Recurso | 4 | 3 |
+| 3 | 4. Dependência de transferências | Recurso | 4 | 2 |
+| 4 | 5. Ranking de municípios da UF com denominador declarado | Recurso | 3 | 3 |
+| 5 | 6. Dinheiro federal na cidade (cruzamento com o portal) | Recurso | 4 | 4 |
+| 6 | 7. Imagem Docker no GHCR | Adoção | 3 | 2 |
+| 7 | 8. Testar clientes MCP de verdade, com versão e data | Validação | 3 | 3 |
+| 8 | 9. HTTP protegido | Fundação | 3 | 4 |
+| 9 | 10. Doações pelo Patreon ligadas ao GitHub | Sustentação | 2 | 1 |
+| 10 | 11. Recursos gratuitos e pagos com autenticação OAuth | Sustentação | 3 | 5 |
+
+## Já feito
+
+- **1. Spike de validação da fonte** — concluído em 25/12/2026, com consultas
+  reais sem chave. Relatório em
+  [docs/validacao-fonte-siconfi.md](docs/validacao-fonte-siconfi.md): endpoints
+  provados, mapa anexo × pergunta, população para o per capita vindo da
+  própria fonte, limites da LRF calculados no RGF, retificação e ausência
+  distinguíveis pelo extrato de entregas. Armadilhas registradas: município
+  pequeno entrega demonstrativo simplificado; vazio com HTTP 200 é ambíguo e
+  nunca se interpreta sem o extrato; Anexos 08 e 12 não existem na API.
+- **Estrutura inicial do repositório** — READMEs PT/EN com pedido de estrela e
+  seção “Projetos irmãos” citando os quatro projetos, este roadmap, changelog,
+  segurança, suporte, licença MIT, `pyproject.toml`, `server.json`, servidor
+  mínimo com `cobertura_e_metodologia` e testes offline.
+
+## Convenções
+
+- Recurso visível novo = versão minor; correção/documentação = patch. O MVP
+  nasce 0.1.0 e só se anuncia depois da instalação limpa conferida de ponta a
+  ponta.
+- Bloco `fonte` em toda resposta, inclusive erro; `formato` Markdown/CSV com a
+  fonte dentro do conteúdo; falha parcial declarada; período e população
+  declarados; descrições de ferramentas com teto testado.
+- Nenhum servidor irmão chama o outro: respostas com ente trazem
+  `cruzamento_sugerido` com o código IBGE, e quem cruza é o assistente.
+- Publicação nos três lugares (GitHub, PyPI e registro MCP) a cada release,
+  com conferência dos três. Actions pinadas por SHA de commit.

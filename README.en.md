@@ -1,0 +1,173 @@
+# SICONFI — my city finances
+
+<!-- mcp-name: io.github.gersonfreire/siconfi-mcp -->
+
+**Ask your assistant how much your city hall collected, spent on health and
+education, and whether it is close to Brazil's Fiscal Responsibility Law
+limits — with source, period and the entity's IBGE code.**
+
+An MCP (Model Context Protocol) server in Python for the open-data API of
+SICONFI (Brazil's public-sector accounting and fiscal information system),
+run by the National Treasury Secretariat. The point is not wrapping annexes:
+it is the citizen interpretation layer — per capita figures, comparisons
+between similar-sized cities, plain-language translation of accounting jargon
+(RREO, RGF, DCA, restos a pagar, RCL) and declared provenance in every answer.
+
+**No key, no sign-up, no cost:** the SICONFI open-data API requires no
+identification, and the server asks for no credentials.
+
+> **Independent, unofficial project.** Not affiliated with the National
+> Treasury Secretariat. It only uses SICONFI's public open-data API.
+
+## ⭐ If you download or use it, leave a star
+
+If this project is useful to you, **star the repository on GitHub**:
+<https://github.com/gersonfreire/siconfi-mcp>
+
+It is quick, free, and helps other people find the project — and the
+maintainer know it is being used.
+
+## Project status and validation
+
+**In development, not yet released.** The source-validation spike was
+completed on 2026-12-25 with real keyless queries: endpoints, annex-to-question
+mapping, population for per capita figures, rectification and missing-delivery
+behaviour are documented in
+[docs/validacao-fonte-siconfi.md](docs/validacao-fonte-siconfi.md) (Portuguese).
+Next is the MVP with the eight initial tools ([ROADMAP.md](ROADMAP.md), item 2).
+For now the server only exposes `cobertura_e_metodologia`, which declares what
+the source covers and its honest limits; no fiscal query tool has been
+announced yet.
+
+- **Proven:** the API answers without identification; totals match across
+  annexes to the cent in the tested cases; entity population comes in the
+  response itself; LRF limits come pre-computed in the RGF; the delivery
+  extract distinguishes delivery, rectification and absence.
+- **Recorded traps:** small municipalities file a simplified report (semiannual
+  RGF); an empty HTTP 200 is ambiguous and is never interpreted without the
+  delivery extract; Annexes 08 and 12 do not exist in the API — education and
+  health minimums only appear in Annex 14; population shifts between fiscal
+  years (census effect) and long per-capita series must flag the break.
+- **Not yet proven:** exact legal deadline per report/branch, behaviour under
+  heavy use, years before 2023, and name/package availability on PyPI and the
+  MCP registry.
+
+## Questions the MVP will answer
+
+1. “How much did my city hall collect and spend this year? Surplus or deficit?”
+2. “How much does the city spend on health and education per inhabitant?”
+3. “Is city hall close to the personnel-spending limit of the Fiscal
+   Responsibility Law?”
+4. “How much revenue is its own (property and service taxes) and how much
+   comes from transfers? Does the city depend on the federal government?”
+5. “Did the city file its fiscal reports on time?”
+6. “Does my city spend more or less than similar-sized neighbours?”
+7. “Is the city's debt growing?”
+8. “How much was committed, liquidated and paid — and how much was left in
+   restos a pagar (carry-over payables)?”
+
+## Planned tools (MVP)
+
+Eight tools, following the sibling projects' conventions: a `fonte` (source)
+block in every response including errors, Markdown/CSV `formato`, declared
+partial failure, declared period and population, rich descriptions with a
+tested cap.
+
+| Tool | Answers | Status |
+|---|---|---|
+| `buscar_ente` | Municipality/state name → IBGE code, sphere, population; ambiguous names return candidates | planned |
+| `panorama_fiscal` | Revenue, spending by stage, result, carry-over payables, largest functions | planned |
+| `receitas_do_ente` | Own revenue vs transfers, with each group's share | planned |
+| `despesas_por_funcao` | Health, education and other functions in value, share and per inhabitant | planned |
+| `limites_lrf` | Personnel and debt over net current revenue vs LRF limits, with alert bands | planned |
+| `entregas_e_prazos` | RREO, RGF and DCA filings, delays and rectifications | planned |
+| `historico_fiscal` | Series by fiscal year/period, nominal values declared as nominal | planned |
+| `cobertura_e_metodologia` | What the source covers, freshness, honest limits and official link | **available** |
+
+## Honest limits
+
+- **Self-declared data.** SICONFI receives what the city or state declares; it
+  is not an audit. Cross-annex divergences are shown as they are, with an
+  alert — never silently corrected or treated as proof of wrongdoing.
+- **Delays, absences and rectifications.** An entity that has not filed shows
+  as “not filed as of the query date”, never as zero. Rectification changes
+  the number: the response declares the filing date used.
+- **Unfair comparisons.** Absolute values across very different city sizes
+  mislead; every comparison declares size, population year and period, and
+  refuses rankings with small groups or incomplete denominators.
+- **Jargon that becomes a wrong headline.** Committed ≠ liquidated ≠ paid;
+  budgeted revenue ≠ collected revenue; carry-over payables are not “hidden
+  debt”; an execution surplus is not profit. No alert uses accusatory language.
+- **Low freshness.** RREO is bimonthly, RGF quarterly (semiannual when
+  simplified), DCA annual. The current year is execution in progress and is
+  marked as such; bimonthly data is never presented as “now”.
+- **Nominal values.** Historical series in current reais overstate growth;
+  correcting requires a declared index and base year.
+
+## Sibling projects
+
+This project is part of a set of four MCP connectors for Brazilian public
+data, by the same maintainer, citing one another and using the **municipality
+IBGE code** as the common cross-reference key:
+
+| Project | Answers |
+|---|---|
+| **[Portal da Transparência](https://github.com/gersonfreire/mcp-portal-transparencia)** | How much the federal government paid, to whom, and how much it sent to my city (CGU) |
+| **SICONFI — my city finances** (this one) | How much my city/state collected and spent in total, and whether it is within the limits (National Treasury) |
+| **[Preço na Bomba](https://github.com/gersonfreire/preco-na-bomba-mcp)** | What it costs to live in the city: fuel and LPG by station (ANP) |
+| **[Escola da Minha Cidade](https://github.com/gersonfreire/escola-da-minha-cidade-mcp)** | Schools, IDEB and infrastructure of my city's school network (INEP) |
+
+With the connectors installed side by side, questions none of them answers
+alone become answerable:
+
+- “The amendment that reached my city turned into spending on what?”
+  (Portal + SICONFI)
+- “Of everything my city hall spent, how much came from the federal
+  government?” (Portal + SICONFI)
+- “How much does city hall spend per inhabitant on education — and how is the
+  network's IDEB?” (SICONFI + Escola da Minha Cidade)
+- “Per-inhabitant spending rose — and the LPG cylinder, over the same period?”
+  (SICONFI + Preço na Bomba, cost-of-living context, no implied causality)
+
+No server calls another: responses carrying an entity include a
+`cruzamento_sugerido` block with ready identifiers, and the assistant does the
+cross-referencing with the connectors installed.
+
+## Installation (development)
+
+Not yet published on PyPI. To try the current state:
+
+```bash
+git clone https://github.com/gersonfreire/siconfi-mcp
+cd siconfi-mcp
+python -m pip install -e .
+siconfi-mcp
+```
+
+Transport is stdio. Typical MCP client configuration:
+
+```json
+{
+  "mcpServers": {
+    "siconfi": {
+      "command": "uvx",
+      "args": ["siconfi-mcp"]
+    }
+  }
+}
+```
+
+(the `uvx` form applies once published on PyPI, roadmap item 2.)
+
+## Documentation
+
+- [ROADMAP.md](ROADMAP.md) — items prioritised by value and complexity
+  (Portuguese)
+- [CHANGELOG.md](CHANGELOG.md) — version history (Portuguese)
+- [docs/validacao-fonte-siconfi.md](docs/validacao-fonte-siconfi.md) — source
+  validation spike, what was measured and what remains unproven (Portuguese)
+- [SECURITY.md](SECURITY.md) and [SUPPORT.md](SUPPORT.md) (Portuguese)
+
+## License
+
+MIT. See [LICENSE](LICENSE).

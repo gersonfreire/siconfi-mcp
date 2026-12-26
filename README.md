@@ -1,0 +1,170 @@
+# SICONFI — minha cidade fiscal
+
+<!-- mcp-name: io.github.gersonfreire/siconfi-mcp -->
+
+**Pergunte ao seu assistente quanto a sua prefeitura arrecadou, gastou com
+saúde e educação e se está perto dos limites da Lei de Responsabilidade
+Fiscal — com fonte, período e código IBGE do ente.**
+
+Servidor MCP (Model Context Protocol) em Python para a API pública de dados
+abertos do SICONFI (Sistema de Informações Contábeis e Fiscais do Setor
+Público Brasileiro), da Secretaria do Tesouro Nacional. A proposta não é
+embrulhar anexos: é a camada de interpretação cidadã — per capita, comparação
+entre cidades do mesmo porte, tradução do jargão contábil (RREO, RGF, DCA,
+restos a pagar, RCL) para linguagem comum e proveniência declarada em toda
+resposta.
+
+**Sem chave, sem cadastro e sem custo para quem usa:** a API de dados abertos
+do SICONFI não exige identificação, e o servidor não pede credencial nenhuma.
+
+> **Projeto independente e não oficial.** Sem vínculo com a Secretaria do
+> Tesouro Nacional. Usa apenas a API pública de dados abertos do SICONFI.
+
+## ⭐ Se você baixar ou usar, deixe uma estrela
+
+Se este projeto for útil para você, **dê uma estrela no repositório no GitHub**:
+<https://github.com/gersonfreire/siconfi-mcp>
+
+É rápido, não custa nada e ajuda outras pessoas a encontrar o projeto — e quem
+mantém a saber que ele está sendo usado.
+
+## Estado do projeto e validação
+
+**Em desenvolvimento, ainda não lançado.** O spike de validação da fonte foi
+concluído em 25/12/2026 com consultas reais sem chave: endpoints, mapa
+anexo × pergunta, população para o per capita, retificação e ausência
+provados em [docs/validacao-fonte-siconfi.md](docs/validacao-fonte-siconfi.md).
+O próximo item é o MVP com as oito ferramentas iniciais
+([ROADMAP.md](ROADMAP.md), item 2). Por enquanto o servidor expõe só
+`cobertura_e_metodologia`, que declara o que a fonte cobre e os limites
+honestos; nenhuma ferramenta de consulta fiscal foi anunciada ainda.
+
+- **Provado:** a API responde sem identificação; os totais conferem entre
+  anexos ao centavo nos casos provados; a população do ente vem na própria
+  resposta; os limites da LRF vêm calculados no RGF; o extrato de entregas
+  distingue entrega, retificação e ausência.
+- **Armadilhas registradas:** município pequeno entrega demonstrativo
+  simplificado (RGF semestral); vazio com HTTP 200 é ambíguo e nunca se
+  interpreta sem o extrato; os Anexos 08 e 12 não existem na API — mínimos de
+  educação e saúde só pelo Anexo 14; a população muda de patamar entre
+  exercícios (efeito censo) e série per capita longa avisa da quebra.
+- **Ainda não provado:** prazo legal exato por relatório/poder, comportamento
+  sob uso intenso, anos anteriores a 2023 e nome/pacote livres no PyPI e no
+  registro MCP.
+
+## Perguntas que o MVP vai responder
+
+1. “Quanto minha prefeitura arrecadou e gastou este ano? Sobrou ou faltou?”
+2. “Quanto a cidade gasta com saúde e com educação por habitante?”
+3. “A prefeitura está perto do limite de gasto com pessoal da LRF?”
+4. “Quanto da receita é própria (IPTU, ISS) e quanto vem de transferências
+   (FPM, ICMS)? A cidade depende do governo federal?”
+5. “A cidade entregou os relatórios fiscais em dia?”
+6. “Minha cidade gasta mais ou menos que as vizinhas do mesmo tamanho?”
+7. “A dívida da prefeitura está crescendo?”
+8. “Quanto foi empenhado, liquidado e pago — e quanto ficou em restos a
+   pagar?”
+
+## Ferramentas planejadas (MVP)
+
+Oito ferramentas, no padrão dos projetos irmãos: bloco `fonte` em toda
+resposta (inclusive erro), `formato` Markdown/CSV, falha parcial declarada,
+período e população declarados, descrições ricas com teto testado.
+
+| Ferramenta | Responde | Estado |
+|---|---|---|
+| `buscar_ente` | Nome de município/UF → código IBGE, esfera, população; ambíguo devolve candidatos | planejada |
+| `panorama_fiscal` | Receita, despesa por etapa, resultado, restos a pagar e maiores funções | planejada |
+| `receitas_do_ente` | Receita própria × transferências, com participação de cada grupo | planejada |
+| `despesas_por_funcao` | Saúde, educação e demais funções em valor, percentual e por habitante | planejada |
+| `limites_lrf` | Pessoal e dívida sobre a RCL contra os limites da LRF, com faixa de alerta | planejada |
+| `entregas_e_prazos` | RREO, RGF e DCA entregues, atraso e retificação | planejada |
+| `historico_fiscal` | Série por exercício/período, valores nominais declarados como nominais | planejada |
+| `cobertura_e_metodologia` | O que a fonte cobre, frescor, limites honestos e link oficial | **disponível** |
+
+## Limites honestos
+
+- **Dado autodeclarado pelo ente.** O SICONFI recebe o que a prefeitura ou o
+  estado declara; não é auditoria. Divergência entre anexos é mostrada como
+  está, com alerta — nunca corrigida em silêncio nem tratada como prova de
+  irregularidade.
+- **Atrasos, ausências e retificações.** Ente que não entregou aparece como
+  “não entregou até a data da consulta”, nunca como zero. Retificação muda o
+  número: a resposta declara a data da entrega usada.
+- **Comparações injustas.** Valor absoluto entre cidades de portes distintos
+  engana; toda comparação declara porte, ano da população e período, e recusa
+  ranking com grupo pequeno ou denominador incompleto.
+- **Jargão que vira manchete errada.** Empenhado ≠ liquidado ≠ pago; receita
+  orçada ≠ arrecadada; restos a pagar não é “dívida escondida”; superávit de
+  execução não é lucro. Nenhum alerta usa linguagem acusatória.
+- **Frescor baixo.** RREO bimestral, RGF quadrimestral (semestral no
+  simplificado), DCA anual. Ano corrente é execução em andamento e é marcado
+  assim; nunca apresentar dado bimestral como “agora”.
+- **Valores nominais.** Série histórica em reais correntes superestima
+  crescimento; corrigir exige índice e ano-base declarados.
+
+## Projetos irmãos
+
+Este projeto faz parte de um conjunto de quatro conectores MCP de dados
+públicos brasileiros, do mesmo mantenedor, que se citam mutuamente e usam o
+**código IBGE do município** como chave comum de cruzamento:
+
+| Projeto | Responde |
+|---|---|
+| **[Portal da Transparência](https://github.com/gersonfreire/mcp-portal-transparencia)** | Quanto o governo federal pagou, a quem, e quanto mandou para a minha cidade (CGU) |
+| **SICONFI — minha cidade fiscal** (este) | Quanto a minha prefeitura/estado arrecadou e gastou no total, e se está dentro dos limites (Tesouro Nacional) |
+| **[Preço na Bomba](https://github.com/gersonfreire/preco-na-bomba-mcp)** | Quanto custa viver na cidade: combustível e botijão por posto (ANP) |
+| **[Escola da Minha Cidade](https://github.com/gersonfreire/escola-da-minha-cidade-mcp)** | Escolas, IDEB e infraestrutura da rede da minha cidade (INEP) |
+
+Com os conectores instalados lado a lado, dá para responder perguntas que
+nenhum responde sozinho:
+
+- “A emenda que chegou à minha cidade virou gasto em quê?” (portal + SICONFI)
+- “De tudo que minha prefeitura gastou, quanto veio do governo federal?”
+  (portal + SICONFI)
+- “A prefeitura gasta quanto por habitante com educação — e como está o IDEB
+  da rede?” (SICONFI + Escola da Minha Cidade)
+- “O gasto por habitante subiu — e o botijão, no mesmo período?” (SICONFI +
+  Preço na Bomba, contexto de custo de vida, sem fingir causalidade)
+
+Nenhum servidor chama o outro: as respostas com ente trazem o bloco
+`cruzamento_sugerido` com os identificadores prontos, e quem cruza é o
+assistente, com os conectores instalados.
+
+## Instalação (desenvolvimento)
+
+Ainda não publicado no PyPI. Para experimentar o estado atual:
+
+```bash
+git clone https://github.com/gersonfreire/siconfi-mcp
+cd siconfi-mcp
+python -m pip install -e .
+siconfi-mcp
+```
+
+O transporte é stdio. Configuração típica de cliente MCP:
+
+```json
+{
+  "mcpServers": {
+    "siconfi": {
+      "command": "uvx",
+      "args": ["siconfi-mcp"]
+    }
+  }
+}
+```
+
+(a forma com `uvx` vale a partir da publicação no PyPI, item 2 do roadmap.)
+
+## Documentação
+
+- [ROADMAP.md](ROADMAP.md) — itens priorizados por valor e complexidade
+- [CHANGELOG.md](CHANGELOG.md) — histórico de versões
+- [docs/validacao-fonte-siconfi.md](docs/validacao-fonte-siconfi.md) — spike
+  de validação da fonte, com o que foi medido e o que continua não provado
+- [SECURITY.md](SECURITY.md) e [SUPPORT.md](SUPPORT.md)
+
+## Licença
+
+MIT. Veja [LICENSE](LICENSE).
