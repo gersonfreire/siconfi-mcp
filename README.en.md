@@ -29,20 +29,20 @@ maintainer know it is being used.
 
 ## Project status and validation
 
-**In development, not yet released.** The source-validation spike was
-completed on 2026-12-25 with real keyless queries: endpoints, annex-to-question
-mapping, population for per capita figures, rectification and missing-delivery
-behaviour are documented in
-[docs/validacao-fonte-siconfi.md](docs/validacao-fonte-siconfi.md) (Portuguese).
-Next is the MVP with the eight initial tools ([ROADMAP.md](ROADMAP.md), item 2).
-For now the server only exposes `cobertura_e_metodologia`, which declares what
-the source covers and its honest limits; no fiscal query tool has been
-announced yet. The generic package shared with the sibling projects is
-already wired: Markdown/CSV `formato` with the source inside the content
-and partiality flagged, a star request in the response (once per session,
-on the fifth successful response; `SICONFI_PEDIDO_ESTRELA=0` disables
-it), structured `cruzamento_sugerido` by IBGE code and three prompts
-(roteiros).
+**MVP implemented, not yet released on PyPI.** The source-validation spike
+was completed on 2026-12-25 with real keyless queries: endpoints,
+annex-to-question mapping, population for per capita figures, rectification
+and missing-delivery behaviour are documented in
+[docs/validacao-fonte-siconfi.md](docs/validacao-fonte-siconfi.md)
+(Portuguese). The eight initial tools are implemented and checked against
+the real API (Vitória/ES and Serra da Saudade/MG, Brazil's smallest
+municipality, on the simplified report), with offline tests. The generic
+package shared with the sibling projects is wired: Markdown/CSV `formato`
+with the source inside the content and partiality flagged, a star request
+in the response (once per session, on the fifth successful response;
+`SICONFI_PEDIDO_ESTRELA=0` disables it), structured `cruzamento_sugerido`
+by IBGE code and three prompts (roteiros). Next: publication and client
+tests ([ROADMAP.md](ROADMAP.md)).
 
 - **Proven:** the API answers without identification; totals match across
   annexes to the cent in the tested cases; entity population comes in the
@@ -57,7 +57,7 @@ it), structured `cruzamento_sugerido` by IBGE code and three prompts
   heavy use, years before 2023, and name/package availability on PyPI and the
   MCP registry.
 
-## Questions the MVP will answer
+## Questions the MVP answers
 
 1. “How much did my city hall collect and spend this year? Surplus or deficit?”
 2. “How much does the city spend on health and education per inhabitant?”
@@ -71,7 +71,7 @@ it), structured `cruzamento_sugerido` by IBGE code and three prompts
 8. “How much was committed, liquidated and paid — and how much was left in
    restos a pagar (carry-over payables)?”
 
-## Planned tools (MVP)
+## Tools (MVP)
 
 Eight tools, following the sibling projects' conventions: a `fonte` (source)
 block in every response including errors, Markdown/CSV `formato`, declared
@@ -80,13 +80,13 @@ tested cap.
 
 | Tool | Answers | Status |
 |---|---|---|
-| `buscar_ente` | Municipality/state name → IBGE code, sphere, population; ambiguous names return candidates | planned |
-| `panorama_fiscal` | Revenue, spending by stage, result, carry-over payables, largest functions | planned |
-| `receitas_do_ente` | Own revenue vs transfers, with each group's share | planned |
-| `despesas_por_funcao` | Health, education and other functions in value, share and per inhabitant | planned |
-| `limites_lrf` | Personnel and debt over net current revenue vs LRF limits, with alert bands | planned |
-| `entregas_e_prazos` | RREO, RGF and DCA filings, delays and rectifications | planned |
-| `historico_fiscal` | Series by fiscal year/period, nominal values declared as nominal | planned |
+| `buscar_ente` | Municipality/state name → IBGE code, sphere, population; ambiguous names return candidates | available |
+| `panorama_fiscal` | Revenue, spending by stage, result, carry-over payables, largest functions | available |
+| `receitas_do_ente` | Own revenue vs transfers, with each group's share | available |
+| `despesas_por_funcao` | Health, education and other functions in value, share and per inhabitant | available |
+| `limites_lrf` | Personnel and debt over net current revenue vs LRF limits, with alert bands | available |
+| `entregas_e_prazos` | RREO, RGF and DCA filings, delays and rectifications | available |
+| `historico_fiscal` | Series by fiscal year/period, nominal values declared as nominal | available |
 | `cobertura_e_metodologia` | What the source covers, freshness, honest limits and official link | **available** |
 
 ## Honest limits
@@ -162,7 +162,7 @@ Transport is stdio. Typical MCP client configuration:
 }
 ```
 
-(the `uvx` form applies once published on PyPI, roadmap item 2.)
+(the `uvx` form applies once published on PyPI.)
 
 ## Documentation
 

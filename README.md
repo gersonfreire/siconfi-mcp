@@ -30,19 +30,19 @@ mantém a saber que ele está sendo usado.
 
 ## Estado do projeto e validação
 
-**Em desenvolvimento, ainda não lançado.** O spike de validação da fonte foi
-concluído em 25/12/2026 com consultas reais sem chave: endpoints, mapa
-anexo × pergunta, população para o per capita, retificação e ausência
+**MVP implementado, ainda não lançado no PyPI.** O spike de validação da
+fonte foi concluído em 25/12/2026 com consultas reais sem chave: endpoints,
+mapa anexo × pergunta, população para o per capita, retificação e ausência
 provados em [docs/validacao-fonte-siconfi.md](docs/validacao-fonte-siconfi.md).
-O próximo item é o MVP com as oito ferramentas iniciais
-([ROADMAP.md](ROADMAP.md), item 2). Por enquanto o servidor expõe só
-`cobertura_e_metodologia`, que declara o que a fonte cobre e os limites
-honestos; nenhuma ferramenta de consulta fiscal foi anunciada ainda. O
-pacote genérico dos projetos irmãos já está ligado: `formato`
-Markdown/CSV com a fonte dentro do conteúdo e parcialidade sinalizada,
-pedido de estrela na resposta (uma vez por sessão, na quinta resposta com
-sucesso; `SICONFI_PEDIDO_ESTRELA=0` desliga), `cruzamento_sugerido`
-estruturado pelo código IBGE e três roteiros.
+As oito ferramentas iniciais estão implementadas e conferidas contra a API
+real (Vitória/ES e Serra da Saudade/MG, o menor município do país, com
+demonstrativo simplificado), com testes offline. O pacote genérico dos
+projetos irmãos está ligado: `formato` Markdown/CSV com a fonte dentro do
+conteúdo e parcialidade sinalizada, pedido de estrela na resposta (uma vez
+por sessão, na quinta resposta com sucesso; `SICONFI_PEDIDO_ESTRELA=0`
+desliga), `cruzamento_sugerido` estruturado pelo código IBGE e três
+roteiros. Próximos passos: publicação e testes em clientes
+([ROADMAP.md](ROADMAP.md)).
 
 - **Provado:** a API responde sem identificação; os totais conferem entre
   anexos ao centavo nos casos provados; a população do ente vem na própria
@@ -57,7 +57,7 @@ estruturado pelo código IBGE e três roteiros.
   sob uso intenso, anos anteriores a 2023 e nome/pacote livres no PyPI e no
   registro MCP.
 
-## Perguntas que o MVP vai responder
+## Perguntas que o MVP responde
 
 1. “Quanto minha prefeitura arrecadou e gastou este ano? Sobrou ou faltou?”
 2. “Quanto a cidade gasta com saúde e com educação por habitante?”
@@ -70,7 +70,7 @@ estruturado pelo código IBGE e três roteiros.
 8. “Quanto foi empenhado, liquidado e pago — e quanto ficou em restos a
    pagar?”
 
-## Ferramentas planejadas (MVP)
+## Ferramentas (MVP)
 
 Oito ferramentas, no padrão dos projetos irmãos: bloco `fonte` em toda
 resposta (inclusive erro), `formato` Markdown/CSV, falha parcial declarada,
@@ -78,13 +78,13 @@ período e população declarados, descrições ricas com teto testado.
 
 | Ferramenta | Responde | Estado |
 |---|---|---|
-| `buscar_ente` | Nome de município/UF → código IBGE, esfera, população; ambíguo devolve candidatos | planejada |
-| `panorama_fiscal` | Receita, despesa por etapa, resultado, restos a pagar e maiores funções | planejada |
-| `receitas_do_ente` | Receita própria × transferências, com participação de cada grupo | planejada |
-| `despesas_por_funcao` | Saúde, educação e demais funções em valor, percentual e por habitante | planejada |
-| `limites_lrf` | Pessoal e dívida sobre a RCL contra os limites da LRF, com faixa de alerta | planejada |
-| `entregas_e_prazos` | RREO, RGF e DCA entregues, atraso e retificação | planejada |
-| `historico_fiscal` | Série por exercício/período, valores nominais declarados como nominais | planejada |
+| `buscar_ente` | Nome de município/UF → código IBGE, esfera, população; ambíguo devolve candidatos | disponível |
+| `panorama_fiscal` | Receita, despesa por etapa, resultado, restos a pagar e maiores funções | disponível |
+| `receitas_do_ente` | Receita própria × transferências, com participação de cada grupo | disponível |
+| `despesas_por_funcao` | Saúde, educação e demais funções em valor, percentual e por habitante | disponível |
+| `limites_lrf` | Pessoal e dívida sobre a RCL contra os limites da LRF, com faixa de alerta | disponível |
+| `entregas_e_prazos` | RREO, RGF e DCA entregues, atraso e retificação | disponível |
+| `historico_fiscal` | Série por exercício/período, valores nominais declarados como nominais | disponível |
 | `cobertura_e_metodologia` | O que a fonte cobre, frescor, limites honestos e link oficial | **disponível** |
 
 ## Limites honestos
@@ -160,7 +160,7 @@ O transporte é stdio. Configuração típica de cliente MCP:
 }
 ```
 
-(a forma com `uvx` vale a partir da publicação no PyPI, item 2 do roadmap.)
+(a forma com `uvx` vale a partir da publicação no PyPI.)
 
 ## Documentação
 

@@ -26,8 +26,16 @@ def montar_fonte(
     exercicio: int | None = None,
     periodo: str | None = None,
     metodo: str | None = None,
+    consultas: list[dict[str, Any]] | None = None,
+    entrega: dict[str, Any] | None = None,
+    falhas: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Bloco de proveniência que acompanha toda resposta de consulta."""
+    """Bloco de proveniência que acompanha toda resposta de consulta.
+
+    ``consultas`` é a trilha das chamadas à API (endpoint, parâmetros,
+    registros e se veio do cache), para a consulta poder ser repetida fora
+    do servidor. ``entrega`` declara a entrega/retificação do período usada.
+    """
     fonte: dict[str, Any] = {
         "fonte_oficial": FONTE_OFICIAL,
         "url_fonte": URL_FONTE_OFICIAL,
@@ -39,6 +47,14 @@ def montar_fonte(
         fonte["periodo"] = periodo
     if metodo:
         fonte["metodo"] = metodo
+    if consultas:
+        fonte["consultas"] = consultas
+        if any(consulta.get("cache") for consulta in consultas):
+            fonte["cache"] = True
+    if entrega:
+        fonte["entrega"] = entrega
+    if falhas:
+        fonte["falhas"] = falhas
     return fonte
 
 

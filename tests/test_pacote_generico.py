@@ -120,5 +120,5 @@ def test_tres_roteiros_registrados() -> None:
         "limites_da_lrf_e_entregas",
     }
     texto = server.roteiro_panorama("Vitória", "ES")
-    assert "cobertura_e_metodologia" in texto
+    assert "panorama_fiscal" in texto
     assert "nunca vira zero" in texto

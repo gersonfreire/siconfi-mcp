@@ -11,16 +11,15 @@ por último, com o modo local gratuito e completo.
 
 | Prioridade | Item | Tipo | Valor | Complexidade |
 |---|---|---|---|---|
-| 1 | 2. MVP: 8 ferramentas iniciais, roteiros, exportação, `fonte` | Recurso | 5 | 3 |
-| 2 | 3. Comparar cidades e pares do mesmo porte | Recurso | 4 | 3 |
-| 3 | 4. Dependência de transferências | Recurso | 4 | 2 |
-| 4 | 5. Ranking de municípios da UF com denominador declarado | Recurso | 3 | 3 |
-| 5 | 6. Dinheiro federal na cidade (cruzamento com o portal) | Recurso | 4 | 4 |
-| 6 | 7. Imagem Docker no GHCR | Adoção | 3 | 2 |
-| 7 | 8. Testar clientes MCP de verdade, com versão e data | Validação | 3 | 3 |
-| 8 | 9. HTTP protegido | Fundação | 3 | 4 |
-| 9 | 10. Doações pelo Patreon ligadas ao GitHub | Sustentação | 2 | 1 |
-| 10 | 11. Recursos gratuitos e pagos com autenticação OAuth | Sustentação | 3 | 5 |
+| 1 | 3. Comparar cidades e pares do mesmo porte | Recurso | 4 | 3 |
+| 2 | 4. Dependência de transferências | Recurso | 4 | 2 |
+| 3 | 5. Ranking de municípios da UF com denominador declarado | Recurso | 3 | 3 |
+| 4 | 6. Dinheiro federal na cidade (cruzamento com o portal) | Recurso | 4 | 4 |
+| 5 | 7. Imagem Docker no GHCR | Adoção | 3 | 2 |
+| 6 | 8. Testar clientes MCP de verdade, com versão e data | Validação | 3 | 3 |
+| 7 | 9. HTTP protegido | Fundação | 3 | 4 |
+| 8 | 10. Doações pelo Patreon ligadas ao GitHub | Sustentação | 2 | 1 |
+| 9 | 11. Recursos gratuitos e pagos com autenticação OAuth | Sustentação | 3 | 5 |
 
 ## Já feito
 
@@ -32,6 +31,15 @@ por último, com o modo local gratuito e completo.
   distinguíveis pelo extrato de entregas. Armadilhas registradas: município
   pequeno entrega demonstrativo simplificado; vazio com HTTP 200 é ambíguo e
   nunca se interpreta sem o extrato; Anexos 08 e 12 não existem na API.
+- **2. MVP: 8 ferramentas iniciais** — implementado em 26/12/2026:
+  `buscar_ente`, `panorama_fiscal`, `receitas_do_ente`,
+  `despesas_por_funcao` (per capita com população do próprio relatório),
+  `limites_lrf`, `entregas_e_prazos`, `historico_fiscal` e
+  `cobertura_e_metodologia`, sobre o mapa anexo × pergunta do spike, com
+  extrato de entregas decidindo entregue/retificado/ausente, demonstrativo
+  simplificado semestral para município pequeno, conferências entre anexos
+  e testes offline. Conferido contra a API real (Vitória/ES e Serra da
+  Saudade/MG). Ainda não publicado no PyPI.
 - **Estrutura inicial do repositório** — READMEs PT/EN com pedido de estrela e
   seção “Projetos irmãos” citando os quatro projetos, este roadmap, changelog,
   segurança, suporte, licença MIT, `pyproject.toml`, `server.json`, servidor

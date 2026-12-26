@@ -34,11 +34,25 @@ class Config:
     # Pedido de estrela no GitHub, uma vez por sessão, fora do dado e do
     # bloco fonte. SICONFI_PEDIDO_ESTRELA=0 desliga.
     pedido_estrela: bool = True
+    # Base da API (só para teste/espelho; o padrão é a oficial).
+    api_base: str | None = None
+    # TTL do cache em segundos; None usa o TTL por endpoint do cliente.
+    # SICONFI_CACHE_SEGUNDOS=0 desliga o cache.
+    cache_segundos: int | None = None
 
     @classmethod
     def do_ambiente(cls) -> "Config":
+        cache_bruto = os.environ.get("SICONFI_CACHE_SEGUNDOS")
+        cache: int | None = None
+        if cache_bruto is not None:
+            try:
+                cache = max(0, int(cache_bruto))
+            except ValueError:
+                cache = None
         return cls(
             transporte=os.environ.get(ENV_TRANSPORTE, "stdio").strip().lower() or "stdio",
             porta=_int(ENV_PORTA, 8000),
             pedido_estrela=_ligado("SICONFI_PEDIDO_ESTRELA"),
+            api_base=os.environ.get("SICONFI_API_BASE") or None,
+            cache_segundos=cache,
         )

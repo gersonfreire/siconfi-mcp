@@ -9,6 +9,23 @@ novo sobe a minor, correção e documentação sobem a patch.
 
 ### Adicionado
 
+- MVP com as oito ferramentas iniciais: `buscar_ente` (ambíguo devolve
+  candidatos), `panorama_fiscal` (receita, despesa por etapa, resultado,
+  restos a pagar, mínimos de educação/saúde e maiores funções),
+  `receitas_do_ente` (própria × transferências e detalhe de 12 meses com
+  RCL), `despesas_por_funcao` (28 funções oficiais, percentual e per capita
+  com população do próprio relatório), `limites_lrf` (pessoal e dívida
+  sobre a RCL ajustada, do RGF Anexo 06), `entregas_e_prazos` (entregue,
+  retificado, atraso e ausência pelo extrato), `historico_fiscal` (série
+  nominal declarada, com alerta de quebra populacional) e
+  `cobertura_e_metodologia`. Cliente da API sem chave, com filtro por
+  anexo, paginação e cache longo (erro e vazio nunca cacheados;
+  `SICONFI_CACHE_SEGUNDOS=0` desliga). Vazio nunca se interpreta sem o
+  extrato de entregas; município pequeno usa demonstrativo simplificado
+  (RGF semestral); conferências entre anexos viram alerta com os dois
+  valores quando divergem. Testes offline com linhas no formato real da
+  API e conferência contra a fonte real.
+
 - Estrutura inicial do repositório, espelhando os projetos irmãos: READMEs
   PT/EN com pedido de estrela explícito e seção “Projetos irmãos” citando os
   quatro projetos, roadmap priorizado por valor e complexidade, política de
@@ -26,5 +43,4 @@ novo sobe a minor, correção e documentação sobem a patch.
   `cruzamento_sugerido` estruturado pelo código IBGE para as respostas com
   município e três roteiros.
 - Servidor mínimo via stdio com a ferramenta `cobertura_e_metodologia`, que
-  declara cobertura, frescor e limites da fonte com bloco `fonte`. As demais
-  ferramentas do MVP ainda não foram anunciadas (item 2 do roadmap).
+  declara cobertura, frescor e limites da fonte com bloco `fonte`.

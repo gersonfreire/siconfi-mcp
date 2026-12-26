@@ -1,9 +1,8 @@
 """Servidor MCP das finanças de estados e municípios (SICONFI).
 
-Estado atual: estrutura inicial com a ferramenta de cobertura e metodologia.
-As ferramentas fiscais do MVP entram no item 2 do roadmap, sobre o mapa
-anexo × pergunta provado no spike de validação da fonte. A lógica vive em
-`consultas.py`; aqui ficam só as descrições e o transporte stdio.
+Oito ferramentas do MVP sobre o mapa anexo × pergunta provado no spike de
+validação da fonte. A lógica vive em `consultas.py`; aqui ficam só as
+descrições, o envelope de exportação/pedido de estrela e o transporte stdio.
 """
 
 from __future__ import annotations
@@ -16,6 +15,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
 from . import __version__, consultas, exportacao
+from .cliente import ErroFonte
 from .config import Config
 from .fonte import montar_fonte
 
@@ -26,13 +26,16 @@ arrecadou e gastou, saúde e educação por habitante, limites da Lei de
 Responsabilidade Fiscal e entregas dos relatórios fiscais.
 
 Como usar:
-- Estado atual: em desenvolvimento, ainda não lançado. O spike de validação
-  da fonte foi concluído e a ferramenta disponível é
-  cobertura_e_metodologia, que declara cobertura, frescor e limites. As
-  ferramentas fiscais do MVP ainda não foram anunciadas; não prometa número
-  fiscal a partir deste servidor por enquanto.
+- Resolva o ente primeiro com buscar_ente (nome ambíguo devolve candidatos;
+  nunca escolha sozinho) e use o código IBGE nas demais ferramentas:
+  panorama_fiscal, receitas_do_ente, despesas_por_funcao, limites_lrf,
+  entregas_e_prazos e historico_fiscal. Sem ano/período, vale o último
+  período entregue segundo o extrato de entregas.
 - O dado é autodeclarado pelo ente ao SICONFI, não auditoria. Empenhado,
   liquidado e pago são etapas distintas; empenhado nunca é chamado de pago.
+  Superávit de execução não é lucro e divergência entre anexos não é prova
+  de irregularidade: apresente os alertas como vieram, sem linguagem
+  acusatória.
 - Frescor: RREO bimestral, RGF quadrimestral (semestral no simplificado de
   município pequeno), DCA anual. Toda resposta declara exercício e período;
   dado bimestral nunca é apresentado como tempo real.
@@ -112,7 +115,10 @@ def _com_formato(ferramenta: str):
                 formato_ok = exportacao.normalizar_formato(formato)
             except ValueError as erro:
                 return {"erro": str(erro), "fonte": montar_fonte()}
-            resposta = func(*args, **kwargs)
+            try:
+                resposta = func(*args, **kwargs)
+            except ErroFonte as erro:
+                resposta = {"erro": str(erro), "fonte": montar_fonte()}
             if formato_ok == "json":
                 # Erro não conta nem traz o pedido; exportação também não:
                 # o conteúdo exportado é documento do usuário, com dado e fonte.
@@ -149,12 +155,163 @@ def _com_formato(ferramenta: str):
 @mcp.tool(
     annotations=LEITURA,
     description=(
+        "Resolve o nome de um município ou estado para o ente do SICONFI: "
+        "código IBGE, UF, esfera, população declarada e CNPJ. Nome ambíguo "
+        "(ex.: Santa Rita) devolve candidatos para escolha pelo código, "
+        "nunca um chute. Comece por aqui antes das consultas fiscais. "
+        "Aceita formato='markdown' ou 'csv'."
+    ),
+)
+@_com_formato("buscar_ente")
+def buscar_ente(nome: str = "", uf: str = "", codigo_ibge: str = "") -> dict[str, Any]:
+    return consultas.buscar_ente(nome=nome, uf=uf, codigo_ibge=codigo_ibge)
+
+
+@mcp.tool(
+    annotations=LEITURA,
+    description=(
+        "Raio-X fiscal do ente num bimestre do RREO: receita arrecadada, "
+        "despesa empenhada, liquidada e paga como etapas distintas, "
+        "resultado da execução, restos a pagar, mínimos de educação e "
+        "saúde e maiores funções liquidadas com per capita. Período "
+        "confirmado no extrato de entregas; não entregue nunca vira zero. "
+        "Aceita formato='markdown' ou 'csv'."
+    ),
+)
+@_com_formato("panorama_fiscal")
+def panorama_fiscal(
+    codigo_ibge: str = "", nome: str = "", uf: str = "", ano: int = 0, bimestre: int = 0
+) -> dict[str, Any]:
+    return consultas.panorama_fiscal(
+        codigo_ibge=codigo_ibge, nome=nome, uf=uf, ano=ano, bimestre=bimestre
+    )
+
+
+@mcp.tool(
+    annotations=LEITURA,
+    description=(
+        "De onde vem o dinheiro do ente: receita própria (tributária, "
+        "contribuições, patrimonial) contra transferências, com "
+        "participação de cada grupo no acumulado até o bimestre, e o "
+        "detalhe dos últimos 12 meses (IPTU, ISS, ITBI, FPM, ICMS, IPVA, "
+        "FUNDEB) com a RCL. As duas bases são declaradas e não se "
+        "misturam. Aceita formato='markdown' ou 'csv'."
+    ),
+)
+@_com_formato("receitas_do_ente")
+def receitas_do_ente(
+    codigo_ibge: str = "", nome: str = "", uf: str = "", ano: int = 0, bimestre: int = 0
+) -> dict[str, Any]:
+    return consultas.receitas_do_ente(
+        codigo_ibge=codigo_ibge, nome=nome, uf=uf, ano=ano, bimestre=bimestre
+    )
+
+
+@mcp.tool(
+    annotations=LEITURA,
+    description=(
+        "Para onde vai o dinheiro: despesa por função de governo (saúde, "
+        "educação, urbanismo e as demais 28 funções oficiais) em valor "
+        "empenhado e liquidado, percentual do total e liquidada por "
+        "habitante, com a população do próprio relatório declarada. Com "
+        "funcao informada, traz também as subfunções dela. Aceita "
+        "formato='markdown' ou 'csv'."
+    ),
+)
+@_com_formato("despesas_por_funcao")
+def despesas_por_funcao(
+    codigo_ibge: str = "",
+    nome: str = "",
+    uf: str = "",
+    ano: int = 0,
+    bimestre: int = 0,
+    funcao: str = "",
+) -> dict[str, Any]:
+    return consultas.despesas_por_funcao(
+        codigo_ibge=codigo_ibge, nome=nome, uf=uf, ano=ano,
+        bimestre=bimestre, funcao=funcao,
+    )
+
+
+@mcp.tool(
+    annotations=LEITURA,
+    description=(
+        "Limites da Lei de Responsabilidade Fiscal no RGF: despesa com "
+        "pessoal e dívida consolidada líquida sobre a RCL ajustada, contra "
+        "limite máximo, prudencial e de alerta, já calculados pela fonte "
+        "no mesmo período. Dívida negativa é traduzida, não escondida. "
+        "Município pequeno: RGF simplificado semestral. Aceita "
+        "formato='markdown' ou 'csv'."
+    ),
+)
+@_com_formato("limites_lrf")
+def limites_lrf(
+    codigo_ibge: str = "",
+    nome: str = "",
+    uf: str = "",
+    ano: int = 0,
+    periodo: int = 0,
+    poder: str = "executivo",
+) -> dict[str, Any]:
+    return consultas.limites_lrf(
+        codigo_ibge=codigo_ibge, nome=nome, uf=uf, ano=ano,
+        periodo=periodo, poder=poder,
+    )
+
+
+@mcp.tool(
+    annotations=LEITURA,
+    description=(
+        "O ente entregou os relatórios fiscais? RREO, RGF e DCA do "
+        "Executivo por período do exercício: entregue, retificado, ainda "
+        "não vencido, dentro do prazo ou não entregue, com data e atraso "
+        "contra o prazo de referência declarado. Transparência sobre a "
+        "própria transparência. Aceita formato='markdown' ou 'csv'."
+    ),
+)
+@_com_formato("entregas_e_prazos")
+def entregas_e_prazos(
+    codigo_ibge: str = "", nome: str = "", uf: str = "", ano: int = 0
+) -> dict[str, Any]:
+    return consultas.entregas_e_prazos(
+        codigo_ibge=codigo_ibge, nome=nome, uf=uf, ano=ano
+    )
+
+
+@mcp.tool(
+    annotations=LEITURA,
+    description=(
+        "Série histórica de um indicador do ente por exercício: "
+        "receita_total, despesa_liquidada, saude, educacao, rcl, "
+        "pessoal_rcl ou divida_rcl. Valores nominais declarados como "
+        "nominais, período e população de cada ano, variação ano a ano e "
+        "alerta de quebra de patamar populacional. Ano sem entrega fica "
+        "sem valor, nunca zero. Aceita formato='markdown' ou 'csv'."
+    ),
+)
+@_com_formato("historico_fiscal")
+def historico_fiscal(
+    codigo_ibge: str = "",
+    nome: str = "",
+    uf: str = "",
+    indicador: str = "receita_total",
+    anos: int = 5,
+    ano_final: int = 0,
+) -> dict[str, Any]:
+    return consultas.historico_fiscal(
+        codigo_ibge=codigo_ibge, nome=nome, uf=uf, indicador=indicador,
+        anos=anos, ano_final=ano_final,
+    )
+
+
+@mcp.tool(
+    annotations=LEITURA,
+    description=(
         "O que a fonte cobre e como este servidor trabalha: entes e relatórios "
         "do SICONFI (RREO, RGF, DCA, extrato de entregas), frescor, método do "
         "per capita e dos limites da LRF, e limites honestos (dado "
         "autodeclarado, atrasos, retificações). Traz o bloco fonte e o estado "
-        "do projeto: em desenvolvimento, ferramentas fiscais não anunciadas. "
-        "Aceita formato='markdown' ou 'csv'."
+        "do projeto. Aceita formato='markdown' ou 'csv'."
     ),
 )
 @_com_formato("cobertura_e_metodologia")
@@ -163,9 +320,8 @@ def cobertura_e_metodologia() -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------- roteiros
-# Os roteiros descrevem o caminho das perguntas do cidadão. As ferramentas
-# fiscais do MVP ainda não foram anunciadas: cada roteiro manda conferir a
-# cobertura primeiro e declarar a limitação em vez de inventar número.
+# Os roteiros descrevem o caminho das perguntas do cidadão sobre as
+# ferramentas do MVP, com as ressalvas da fonte em cada passo.
 
 
 @mcp.prompt(
@@ -176,17 +332,18 @@ def cobertura_e_metodologia() -> dict[str, Any]:
 def roteiro_panorama(cidade: str, uf: str = "") -> str:
     onde = f"{cidade}, {uf}" if uf else cidade
     return (
-        f"Para o panorama fiscal de {onde}: primeiro use "
-        "cobertura_e_metodologia e declare o estado do projeto e o frescor "
-        "da fonte. Quando as ferramentas fiscais estiverem disponíveis, "
-        "resolva o ente pelo código IBGE (buscar_ente; ambíguo devolve "
-        "candidatos, nunca escolha sozinho), confira as entregas do "
-        "período (entregas_e_prazos; não entregue nunca vira zero) e só "
-        "então apresente receita, despesa empenhada, liquidada e paga como "
-        "etapas distintas, resultado e restos a pagar, citando exercício, "
-        "período e o bloco fonte. Se a pessoa pedir relatório, chame com "
-        "formato='markdown' e apresente o campo conteudo como veio, com "
-        "fonte e aviso de parcialidade."
+        f"Para o panorama fiscal de {onde}: resolva o ente com buscar_ente "
+        "(ambíguo devolve candidatos, nunca escolha sozinho) e chame "
+        "panorama_fiscal pelo código IBGE, sem ano/bimestre para valer o "
+        "último período entregue. Apresente receita arrecadada, despesa "
+        "empenhada, liquidada e paga como etapas distintas, resultado da "
+        "execução (superávit não é lucro), restos a pagar e maiores "
+        "funções, citando exercício, bimestre e o bloco fonte. Se vier "
+        "entregue=false, diga que o período não foi entregue — nunca "
+        "vira zero — e mostre os períodos entregues. Repasse os alertas "
+        "como vieram, sem linguagem acusatória. Se a pessoa pedir "
+        "relatório, chame com formato='markdown' e apresente o campo "
+        "conteudo como veio, com fonte e aviso de parcialidade."
     )
 
 
@@ -198,16 +355,17 @@ def roteiro_panorama(cidade: str, uf: str = "") -> str:
 def roteiro_saude_educacao(cidade: str, uf: str = "") -> str:
     onde = f"{cidade}, {uf}" if uf else cidade
     return (
-        f"Para saúde e educação por habitante em {onde}: primeiro use "
-        "cobertura_e_metodologia e declare método e limites. Quando as "
-        "ferramentas fiscais estiverem disponíveis, apresente cada função "
-        "em valor, percentual do total e por habitante, sempre com a "
-        "população e o exercício usados; sem população confiável, o per "
-        "capita é recusado com motivo, nunca estimado. Mínimos de "
-        "educação e saúde só pelo Anexo 14 do RREO. Compare só com cidades "
-        "de porte semelhante, declarando porte e período, e use o "
-        "cruzamento_sugerido (código IBGE) para o IDEB no conector "
-        "escola-da-minha-cidade-mcp, se instalado."
+        f"Para saúde e educação por habitante em {onde}: resolva o ente "
+        "com buscar_ente e chame despesas_por_funcao pelo código IBGE, "
+        "com funcao='Saúde' e depois funcao='Educação' para ver também "
+        "as subfunções. Apresente cada função em valor liquidado, "
+        "percentual do total e por habitante, sempre com a população e "
+        "o exercício usados; sem população confiável, o per capita é "
+        "recusado com motivo, nunca estimado. Some os mínimos de "
+        "educação e saúde do panorama_fiscal (Anexo 14 do RREO). "
+        "Compare só com cidades de porte semelhante, declarando porte "
+        "e período, e use o cruzamento_sugerido (código IBGE) para o "
+        "IDEB no conector escola-da-minha-cidade-mcp, se instalado."
     )
 
 
@@ -219,16 +377,16 @@ def roteiro_saude_educacao(cidade: str, uf: str = "") -> str:
 def roteiro_limites(cidade: str, uf: str = "") -> str:
     onde = f"{cidade}, {uf}" if uf else cidade
     return (
-        f"Para os limites da LRF de {onde}: primeiro use "
-        "cobertura_e_metodologia e declare o frescor (RGF quadrimestral, "
-        "semestral no simplificado de município pequeno). Quando as "
-        "ferramentas fiscais estiverem disponíveis, apresente despesa com "
-        "pessoal e dívida sobre a RCL contra o limite máximo e a faixa de "
-        "alerta, com numerador e denominador do mesmo período; percentual "
-        "de período incompatível é recusado, mantendo os valores "
-        "absolutos. Some o extrato de entregas: o que foi entregue, com "
-        "atraso ou retificação, e o que falta — ausência nunca é zero nem "
-        "prova de irregularidade, e dado autodeclarado não é auditoria."
+        f"Para os limites da LRF de {onde}: resolva o ente com "
+        "buscar_ente e chame limites_lrf pelo código IBGE, declarando o "
+        "frescor (RGF quadrimestral, semestral no simplificado de "
+        "município pequeno). Apresente despesa com pessoal e dívida "
+        "sobre a RCL ajustada contra limite máximo, prudencial e faixa "
+        "de alerta, com a situação declarada; dívida líquida negativa "
+        "significa disponibilidades acima da dívida, não erro. Some "
+        "entregas_e_prazos: o que foi entregue, com atraso ou "
+        "retificação, e o que falta — ausência nunca é zero nem prova "
+        "de irregularidade, e dado autodeclarado não é auditoria."
     )
 
 

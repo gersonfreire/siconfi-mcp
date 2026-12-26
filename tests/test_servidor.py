@@ -35,7 +35,16 @@ def test_cobertura_cita_os_quatro_projetos() -> None:
 
 def test_ferramentas_registradas() -> None:
     nomes = {ferramenta.name for ferramenta in mcp._tool_manager.list_tools()}
-    assert nomes == {"cobertura_e_metodologia"}
+    assert nomes == {
+        "buscar_ente",
+        "panorama_fiscal",
+        "receitas_do_ente",
+        "despesas_por_funcao",
+        "limites_lrf",
+        "entregas_e_prazos",
+        "historico_fiscal",
+        "cobertura_e_metodologia",
+    }
 
 
 def test_descricoes_dentro_do_teto() -> None:
