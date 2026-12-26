@@ -11,11 +11,10 @@ por último, com o modo local gratuito e completo.
 
 | Prioridade | Item | Tipo | Valor | Complexidade |
 |---|---|---|---|---|
-| 1 | 6. Dinheiro federal na cidade (cruzamento com o portal) | Recurso | 4 | 4 |
-| 2 | 8. Testar clientes MCP de verdade, com versão e data | Validação | 3 | 3 |
-| 3 | 9. HTTP protegido | Fundação | 3 | 4 |
-| 4 | 10. Doações pelo Patreon ligadas ao GitHub | Sustentação | 2 | 1 |
-| 5 | 11. Recursos gratuitos e pagos com autenticação OAuth | Sustentação | 3 | 5 |
+| 1 | 8. Testar clientes MCP de verdade, com versão e data | Validação | 3 | 3 |
+| 2 | 9. HTTP protegido | Fundação | 3 | 4 |
+| 3 | 10. Doações pelo Patreon ligadas ao GitHub | Sustentação | 2 | 1 |
+| 4 | 11. Recursos gratuitos e pagos com autenticação OAuth | Sustentação | 3 | 5 |
 
 ## Já feito
 
@@ -69,6 +68,21 @@ por último, com o modo local gratuito e completo.
   concorrência limitada e cache longo; UF grande custa centenas de
   consultas na primeira vez. Ranking recusado com menos de dois
   municípios comparáveis.
+- **6. Dinheiro federal na cidade (cruzamento com o portal)** —
+  implementado depois da 0.4.0 (26/12/2026), ainda não lançado:
+  `dinheiro_federal_na_cidade` mostra o que o ente declara ter recebido
+  da União como transferência corrente (Anexo 01, acumulado até o
+  bimestre), percentual da receita e por habitante, capital só como
+  total com origem não detalhada declarada e detalhe de 12 meses do
+  Anexo 03 em base separada (FPM federal; FUNDEB de origem mista, nunca
+  contado como federal). O confronto com um valor do Portal da
+  Transparência informado por quem consulta — nenhum servidor chama o
+  outro — só calcula diferença com recortes comparáveis pelos critérios
+  escritos (mesma natureza, destino, etapa e período acumulado, fonte
+  declarada); convênio, emenda e constitucional são subconjuntos, gasto
+  no território não entra no orçamento do ente e capital não tem origem
+  detalhada provada: fora dos critérios, `comparavel: false`, motivos
+  declarados e nenhum campo de diferença.
 - **7. Imagem Docker no GHCR** — entrou já na 0.1.0: Dockerfile stdio,
   usuário não-root, sem base local, com workflow de publicação a cada
   release, junto dos workflows de testes, publicação no PyPI com

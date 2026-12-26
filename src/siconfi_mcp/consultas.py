@@ -2,10 +2,12 @@
 
 Oito ferramentas do MVP sobre o mapa anexo × pergunta provado no spike
 (docs/validacao-fonte-siconfi.md), mais `comparar_cidades`,
-`dependencia_transferencias` e `ranking_municipios_uf`: comparação lado
-a lado, quanto da receita vem de transferências e o ranking dos
-municípios de uma UF com denominador declarado, sempre com percentual
-só quando os recortes são comparáveis. Regras que atravessam todas:
+`dependencia_transferencias`, `ranking_municipios_uf` e
+`dinheiro_federal_na_cidade`: comparação lado a lado, quanto da receita
+vem de transferências, o ranking dos municípios de uma UF com
+denominador declarado e o dinheiro federal declarado pelo ente, sempre
+com percentual ou diferença só quando os recortes são comparáveis.
+Regras que atravessam todas:
 
 - Vazio nunca se interpreta sozinho: o extrato de entregas decide entre
   entregue, retificado, ainda não vencido, dentro do prazo e não entregue.
@@ -24,6 +26,7 @@ só quando os recortes são comparáveis. Regras que atravessam todas:
 from __future__ import annotations
 
 import datetime as dt
+import math
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
@@ -1291,6 +1294,582 @@ def dependencia_transferencias(
             "indisponível neste período, sem substituir por estimativa."
         )
         resposta["parcial"] = True
+    return resposta
+
+
+# --------------------------------------------- dinheiro federal na cidade
+
+# Critérios de comparabilidade do confronto com o recorte do Portal da
+# Transparência, escritos antes de qualquer número: o lado do SICONFI é
+# a transferência corrente da União e de suas entidades que o ente
+# declara ter recebido (receita realizada, acumulado até o bimestre,
+# RREO Anexo 01). Só confronta com recorte do portal da mesma natureza,
+# do mesmo destino (o orçamento do ente), da mesma etapa (pago/repassado)
+# e do mesmo período acumulado. Convênio e emenda são subconjuntos;
+# gasto federal no território inclui pagamento direto a beneficiários e
+# órgãos federais, que não entra no orçamento do ente; transferência de
+# capital não tem origem detalhada provada nesta fonte. Fora dos
+# critérios: comparavel false, motivos declarados e nenhum campo de
+# diferença — os valores absolutos dos dois lados seguem apresentados,
+# cada um com o seu recorte. Este servidor não chama o irmão: o valor
+# do portal vem de quem consulta, declarado como informado.
+RECORTES_PORTAL_RECUSADOS = {
+    "convenios": (
+        "convênios são um subconjunto dos repasses federais ao ente (com "
+        "contrapartida e execução que pode atravessar exercícios); o "
+        "SICONFI declara o total das transferências correntes da União, "
+        "sem separar convênios — subconjunto não confronta com total"
+    ),
+    "emendas": (
+        "emendas são um subconjunto dos repasses federais e parte do "
+        "valor indicado ou empenhado pode nem chegar ao ente no período; "
+        "o SICONFI declara o total recebido da União, sem separar "
+        "emendas — subconjunto não confronta com total"
+    ),
+    "transferencias_constitucionais": (
+        "transferências constitucionais (como o FPM) são um subconjunto "
+        "das transferências correntes da União declaradas pelo ente, que "
+        "também incluem repasses legais e voluntários — subconjunto não "
+        "confronta com total"
+    ),
+    "fpm": (
+        "o FPM é um subconjunto das transferências correntes da União "
+        "declaradas pelo ente — subconjunto não confronta com total"
+    ),
+    "transferencias_correntes_e_capital_ao_ente": (
+        "o recorte do portal soma transferências de capital, mas nesta "
+        "fonte a origem das transferências de capital não é detalhada "
+        "de forma provada; o lado do SICONFI é só o das correntes da "
+        "União — naturezas diferentes não confrontam"
+    ),
+    "transferencias_ao_ente": (
+        "o recorte do portal não declara a natureza (correntes, capital "
+        "ou as duas); sem essa declaração não dá para saber se é o "
+        "mesmo universo das transferências correntes da União do SICONFI"
+    ),
+    "gasto_federal_no_municipio": (
+        "gasto federal no território do município inclui pagamento "
+        "direto a beneficiários, empresas e órgãos federais, que não "
+        "entra no orçamento do ente; o SICONFI só enxerga o que o ente "
+        "declara ter recebido — universos diferentes não confrontam"
+    ),
+    "gasto_federal_no_territorio": (
+        "gasto federal no território inclui pagamento direto a "
+        "beneficiários, empresas e órgãos federais, que não entra no "
+        "orçamento do ente; o SICONFI só enxerga o que o ente declara "
+        "ter recebido — universos diferentes não confrontam"
+    ),
+    "beneficios_diretos": (
+        "benefícios pagos diretamente a pessoas não entram no orçamento "
+        "do ente; o SICONFI só enxerga o que o ente declara ter "
+        "recebido — universos diferentes não confrontam"
+    ),
+}
+RECORTE_PORTAL_COMPARAVEL = "transferencias_correntes_ao_ente"
+ETAPAS_PORTAL_COMPARAVEIS = {"pago", "repassado", "recebido"}
+ETAPAS_PORTAL_RECUSADAS = {
+    "empenhado": "empenhado é reserva orçamentária da União, não repasse recebido pelo ente",
+    "liquidado": "liquidado reconhece a entrega do lado federal, mas ainda não é o repasse recebido que o ente declara como receita realizada",
+    "indicado": "valor indicado (emenda) não é repasse recebido pelo ente",
+    "previsto": "valor previsto ou autorizado não é repasse recebido pelo ente",
+    "autorizado": "valor previsto ou autorizado não é repasse recebido pelo ente",
+}
+DESTINOS_PORTAL_RECUSADOS = {
+    "municipio": "destino declarado como o município/território, não o orçamento do ente",
+    "territorio": "destino declarado como o território, não o orçamento do ente",
+    "beneficiarios": "destino declarado como beneficiários, não o orçamento do ente",
+    "pessoas": "destino declarado como pessoas, não o orçamento do ente",
+    "empresas": "destino declarado como empresas, não o orçamento do ente",
+}
+
+
+def _chave_recorte(texto: str) -> str:
+    return _normalizar(texto).replace(" ", "_").replace("-", "_")
+
+
+def dinheiro_federal_na_cidade(
+    codigo_ibge: str = "",
+    nome: str = "",
+    uf: str = "",
+    ano: int = 0,
+    bimestre: int = 0,
+    valor_portal: float | None = None,
+    recorte_portal: str = "",
+    ano_portal: int = 0,
+    bimestre_portal: int = 0,
+    etapa_portal: str = "",
+    destino_portal: str = "",
+    fonte_portal: str = "",
+    *,
+    cliente: ClienteSiconfi | None = None,
+    hoje: dt.date | None = None,
+) -> dict[str, Any]:
+    """Dinheiro federal declarado pelo ente, com confronto honesto.
+
+    Lado do SICONFI: transferências correntes da União e de suas
+    entidades que o ente declara ter recebido (RREO Anexo 01, acumulado
+    até o bimestre), percentual da receita e por habitante, origem das
+    demais transferências correntes ao lado, transferências de capital
+    com origem não detalhada declarada e detalhe de 12 meses do Anexo
+    03 (FPM federal; FUNDEB de origem mista, nunca contado como
+    federal) em base separada.
+
+    Confronto opcional com um valor do Portal da Transparência
+    informado por quem consulta (este servidor não chama o irmão):
+    diferença só quando os recortes são comparáveis pelos critérios
+    escritos — mesma natureza (transferências correntes ao ente),
+    mesmo destino (orçamento do ente), mesma etapa (pago/repassado) e
+    mesmo período acumulado, com a fonte do valor declarada. Fora
+    disso, ``comparavel: false``, motivos declarados e nenhum campo
+    de diferença.
+    """
+    cliente = cliente or cliente_padrao()
+    hoje = hoje or _hoje()
+    cliente.limpar_trilha()
+    if bimestre and not 1 <= bimestre <= 6:
+        return {
+            "erro": "Bimestre fora do intervalo: use de 1 a 6 (ou 0 para o último entregue).",
+            "fonte": montar_fonte(),
+        }
+    if bimestre_portal and not 1 <= bimestre_portal <= 6:
+        return {
+            "erro": "Bimestre do recorte do portal fora do intervalo: use de 1 a 6 (ano inteiro é o bimestre 6).",
+            "fonte": montar_fonte(),
+        }
+    if ano and ano > hoje.year:
+        return {
+            "erro": f"Exercício {ano} ainda não começou; o ano corrente é {hoje.year}.",
+            "fonte": montar_fonte(),
+        }
+    if valor_portal is not None and (
+        not math.isfinite(valor_portal) or valor_portal < 0
+    ):
+        return {
+            "erro": "Valor do portal inválido: informe um valor maior ou igual a zero, em reais.",
+            "fonte": montar_fonte(),
+        }
+    ente, erro = _resolver_ente(cliente, codigo_ibge, nome, uf)
+    if erro:
+        return erro
+    prep = _preparar_rreo(cliente, ente, ano, bimestre, hoje)
+    metodo = (
+        "RREO Anexo 01 (acumulado até o bimestre, exceto receitas "
+        "intra-orçamentárias): transferências correntes da União e de "
+        "suas entidades declaradas pelo ente como receita realizada, "
+        "com percentual da receita exceto intra e por habitante "
+        "(população do próprio relatório). Transferências de capital "
+        "entram só como total, com a origem não detalhada declarada. "
+        "Detalhe do Anexo 03 (últimos 12 meses, base separada): FPM "
+        "como repasse federal constitucional e FUNDEB como origem "
+        "mista, nunca contado como federal. O confronto com um valor "
+        "do Portal da Transparência informado por quem consulta só "
+        "calcula diferença com recortes comparáveis: mesma natureza "
+        "(transferências correntes ao ente), mesmo destino (orçamento "
+        "do ente), mesma etapa (pago/repassado) e mesmo período "
+        "acumulado, com a fonte do valor declarada. Este servidor não "
+        "chama o conector irmão."
+    )
+    criterio = (
+        "Comparável só quando os dois lados medem a mesma coisa: "
+        "transferências correntes da União repassadas ao orçamento do "
+        "ente e declaradas por ele como receita realizada, no mesmo "
+        "exercício e no mesmo acumulado até o bimestre, com a fonte do "
+        "valor do portal declarada. Convênio, emenda e transferência "
+        "constitucional são subconjuntos; gasto federal no território "
+        "e benefício direto não entram no orçamento do ente; empenhado "
+        "e liquidado não são repasse recebido; capital não tem origem "
+        "detalhada provada nesta fonte. Fora dos critérios, nenhum "
+        "campo de diferença é calculado."
+    )
+    if not prep["situacao"]["entregue"]:
+        resposta = _resposta_nao_entregue(ente, prep, "RREO", cliente, metodo)
+        resposta["comparavel"] = False
+        resposta["comparabilidade"] = {
+            "comparavel": False,
+            "motivos_recusa": [
+                "o período não foi entregue pelo ente: sem o lado do "
+                "SICONFI, nenhum confronto é calculado e a ausência "
+                "nunca vira zero"
+            ],
+            "criterio": criterio,
+        }
+        return resposta
+
+    codigo = int(ente["codigo_ibge"])
+    balanco = cliente.rreo(
+        codigo, prep["ano"], prep["bimestre"], prep["tipo_demonstrativo"],
+        anexos.ANEXO_RREO_BALANCO,
+    )
+    falhas: list[str] = []
+    try:
+        rcl_linhas = cliente.rreo(
+            codigo, prep["ano"], prep["bimestre"], prep["tipo_demonstrativo"],
+            anexos.ANEXO_RREO_RCL,
+        )
+    except ErroFonte as exc:
+        rcl_linhas, falhas = [], [
+            f"Anexo 03 (detalhe FPM/FUNDEB de 12 meses) indisponível: {exc}"
+        ]
+
+    periodo_nome = f"{prep['bimestre']}º bimestre de {prep['ano']}"
+    resposta = _base_resposta(ente, prep, cliente, metodo, periodo_nome, falhas)
+    resposta["bimestre"] = prep["bimestre"]
+    resposta["tipo_demonstrativo"] = prep["tipo_demonstrativo"]
+    resposta["execucao_em_andamento"] = (
+        prep["ano"] == hoje.year and prep["bimestre"] < 6
+    )
+    alertas: list[str] = resposta["alertas"]
+    if falhas:
+        resposta["falhas_parciais"] = falhas
+        resposta["parcial"] = True
+    if resposta["execucao_em_andamento"]:
+        alertas.append(
+            "Exercício em andamento: valores acumulados até o bimestre, "
+            "não o resultado final do ano."
+        )
+    if not balanco:
+        alertas.append(
+            "O extrato registra a entrega, mas o Anexo 01 voltou vazio na "
+            "API. Nenhum confronto é calculado; tente de novo mais tarde."
+        )
+        resposta["parcial"] = True
+        resposta["comparavel"] = False
+        resposta["comparabilidade"] = {
+            "comparavel": False,
+            "motivos_recusa": [
+                "o Anexo 01 voltou vazio: sem o lado do SICONFI, nenhum "
+                "confronto é calculado"
+            ],
+            "criterio": criterio,
+        }
+        return resposta
+
+    populacao, populacao_origem = _populacao_das_linhas(
+        balanco, ente, prep["ano"], alertas
+    )
+    resposta["populacao"] = populacao
+    resposta["populacao_origem"] = populacao_origem
+    base = (
+        f"acumulado até o {prep['bimestre']}º bimestre de {prep['ano']}, "
+        "exceto receitas intra-orçamentárias (RREO Anexo 01)"
+    )
+    resposta["base"] = base
+
+    total = _valor(
+        balanco, anexos.CONTA_RECEITA_EXCETO_INTRA, anexos.COL_RECEITA_ATE_BIMESTRE
+    )
+    transf_correntes = _valor(
+        balanco, "TransferenciasCorrentes", anexos.COL_RECEITA_ATE_BIMESTRE
+    )
+    uniao = _valor(
+        balanco,
+        "TransferenciasCorrentesDaUniaoEDeSuasEntidades",
+        anexos.COL_RECEITA_ATE_BIMESTRE,
+    )
+    transf_capital = _valor(
+        balanco, "TransferenciasDeCapital", anexos.COL_RECEITA_ATE_BIMESTRE
+    )
+    denominador_ok = total is not None and total > 0
+
+    def percentual_receita(valor: float | None) -> float | None:
+        return _percentual(valor, total) if denominador_ok else None
+
+    # Composição: cada linha com a sua base declarada; percentual só
+    # dentro da mesma base do Anexo 01.
+    composicao: list[dict[str, Any]] = []
+    classificacoes_origem = {
+        "TransferenciasCorrentesDaUniaoEDeSuasEntidades": "federal_declarado",
+        "TransferenciasCorrentesDosEstadosEDoDistritoFederalEDeSuasEntidades": (
+            "estadual_declarado"
+        ),
+    }
+    for conta, nome_origem in anexos.DETALHE_TRANSFERENCIAS:
+        valor = _valor(balanco, conta, anexos.COL_RECEITA_ATE_BIMESTRE)
+        if valor is None:
+            continue
+        composicao.append(
+            {
+                "componente": nome_origem,
+                "classificacao": classificacoes_origem.get(conta, "outra_origem"),
+                "valor": valor,
+                "base": base,
+                "percentual_do_total_exceto_intra": percentual_receita(valor),
+                "por_habitante": _per_capita(valor, populacao),
+            }
+        )
+    if transf_capital is not None:
+        composicao.append(
+            {
+                "componente": "Transferências de capital (total, origem não detalhada)",
+                "classificacao": "capital_origem_nao_detalhada",
+                "valor": transf_capital,
+                "base": base,
+                "percentual_do_total_exceto_intra": percentual_receita(transf_capital),
+                "por_habitante": _per_capita(transf_capital, populacao),
+            }
+        )
+        alertas.append(
+            "Transferências de capital entram só como total: a origem "
+            "(União, estados ou outra) não é detalhada de forma provada "
+            "nesta fonte, então nenhuma parte delas é contada como "
+            "dinheiro federal declarado."
+        )
+
+    fpm_12 = fundeb_12 = None
+    if rcl_linhas:
+        fpm_12 = _valor(
+            rcl_linhas, "RREO3CotaParteDoFPM", anexos.COL_RCL_12_MESES
+        )
+        fundeb_12 = _valor(
+            rcl_linhas, "RREO3TransferenciasDoFUNDEB", anexos.COL_RCL_12_MESES
+        )
+        base_12 = "últimos 12 meses até o bimestre (RREO Anexo 03)"
+        if fpm_12 is not None:
+            composicao.append(
+                {
+                    "componente": "Cota-parte do FPM (União)",
+                    "classificacao": "federal_constitucional_detalhe_12_meses",
+                    "valor": fpm_12,
+                    "base": base_12,
+                    "percentual_do_total_exceto_intra": None,
+                    "por_habitante": None,
+                }
+            )
+        if fundeb_12 is not None:
+            composicao.append(
+                {
+                    "componente": "Transferências do FUNDEB (origem mista)",
+                    "classificacao": "origem_mista_nao_contado_como_federal",
+                    "valor": fundeb_12,
+                    "base": base_12,
+                    "percentual_do_total_exceto_intra": None,
+                    "por_habitante": None,
+                }
+            )
+            alertas.append(
+                "FUNDEB é redistribuição de origem mista (impostos "
+                "estaduais e municipais, com complementação federal que "
+                "este recorte não separa): nunca é contado como dinheiro "
+                "federal declarado."
+            )
+    elif not falhas:
+        alertas.append(
+            "Anexo 03 voltou vazio: detalhe FPM/FUNDEB de 12 meses "
+            "indisponível neste período, sem substituir por estimativa."
+        )
+        resposta["parcial"] = True
+    resposta["composicao"] = composicao
+
+    resposta["resumo"] = {
+        "receita_exceto_intra_orcamentarias": total,
+        "transferencias_correntes_total": transf_correntes,
+        "transferencias_correntes_da_uniao_declaradas": uniao,
+        "percentual_uniao_na_receita_exceto_intra": percentual_receita(uniao),
+        "percentual_uniao_nas_transferencias_correntes": (
+            _percentual(uniao, transf_correntes)
+            if uniao is not None
+            and transf_correntes is not None
+            and transf_correntes > 0
+            else None
+        ),
+        "uniao_por_habitante": _per_capita(uniao, populacao),
+        "transferencias_de_capital_total_origem_nao_detalhada": transf_capital,
+        "fpm_ultimos_12_meses": fpm_12,
+        "fundeb_ultimos_12_meses_origem_mista": fundeb_12,
+        "leitura": (
+            "O dinheiro federal declarado é o que o ente registra ter "
+            "recebido da União e de suas entidades como transferência "
+            "corrente no período — FPM e demais repasses constitucionais "
+            "e legais são repartição de receita, não favor "
+            "discricionário. Gasto federal direto no território "
+            "(benefícios a pessoas, órgãos federais, contratos pagos a "
+            "empresas) não passa pelo orçamento do ente e não aparece "
+            "aqui; quem enxerga esse lado é o conector irmão do Portal "
+            "da Transparência."
+        ),
+    }
+    if uniao is None:
+        alertas.append(
+            "Transferências correntes da União não constam nas linhas "
+            "retornadas do Anexo 01: o dinheiro federal declarado fica "
+            "indisponível neste período, sem tratar ausência como zero."
+        )
+        resposta["parcial"] = True
+    if not denominador_ok:
+        alertas.append(
+            "Receita exceto intra-orçamentárias ausente ou não positiva "
+            "no período: percentuais sobre a receita recusados, com os "
+            "valores absolutos mantidos."
+        )
+        resposta["parcial"] = True
+
+    # Confronto com o recorte do portal informado por quem consulta.
+    motivos: list[str] = []
+    if valor_portal is None:
+        motivos.append(
+            "valor do Portal da Transparência não informado: sem o "
+            "outro lado, nenhum confronto é calculado — obtenha o "
+            "recorte no conector irmão e informe valor, natureza, "
+            "período, etapa, destino e fonte"
+        )
+    else:
+        resposta["recorte_portal_informado"] = {
+            "valor": round(valor_portal, 2),
+            "recorte": recorte_portal or None,
+            "ano": ano_portal or None,
+            "bimestre_acumulado": bimestre_portal or None,
+            "etapa": etapa_portal or None,
+            "destino": destino_portal or None,
+            "fonte_declarada": fonte_portal or None,
+            "nota": (
+                "Valor informado por quem consulta, não verificado por "
+                "este servidor, que não chama o conector irmão."
+            ),
+        }
+        recorte = _chave_recorte(recorte_portal)
+        if not recorte:
+            motivos.append(
+                "natureza do recorte do portal não declarada (informe "
+                "recorte_portal; o comparável é "
+                "'transferencias_correntes_ao_ente')"
+            )
+        elif recorte in RECORTES_PORTAL_RECUSADOS:
+            motivos.append(RECORTES_PORTAL_RECUSADOS[recorte])
+        elif recorte != RECORTE_PORTAL_COMPARAVEL:
+            motivos.append(
+                f"recorte do portal não reconhecido ({recorte_portal!r}): "
+                "o comparável é 'transferencias_correntes_ao_ente'; "
+                "convênios, emendas, constitucionais e gasto no "
+                "território são recortes diferentes e também recusam"
+            )
+        etapa = _chave_recorte(etapa_portal)
+        if not etapa:
+            motivos.append(
+                "etapa do valor do portal não declarada (informe "
+                "etapa_portal; o comparável é pago/repassado)"
+            )
+        elif etapa in ETAPAS_PORTAL_RECUSADAS:
+            motivos.append(ETAPAS_PORTAL_RECUSADAS[etapa])
+        elif etapa not in ETAPAS_PORTAL_COMPARAVEIS:
+            motivos.append(
+                f"etapa do valor do portal não reconhecida "
+                f"({etapa_portal!r}): o comparável é pago/repassado, a "
+                "etapa do repasse recebido que o ente declara"
+            )
+        destino = _chave_recorte(destino_portal)
+        if not destino:
+            motivos.append(
+                "destino do valor do portal não declarado (informe "
+                "destino_portal; o comparável é o orçamento do ente)"
+            )
+        elif destino in DESTINOS_PORTAL_RECUSADOS:
+            motivos.append(DESTINOS_PORTAL_RECUSADOS[destino])
+        elif destino == "prefeitura" and ente["esfera"] != "M":
+            motivos.append(
+                "destino declarado como prefeitura, mas o ente "
+                "consultado não é município"
+            )
+        elif destino in ("governo_estadual", "estado") and ente["esfera"] != "E":
+            motivos.append(
+                "destino declarado como governo estadual, mas o ente "
+                "consultado não é estado"
+            )
+        elif destino not in ("ente", "prefeitura", "governo_estadual", "estado"):
+            motivos.append(
+                f"destino do valor do portal não reconhecido "
+                f"({destino_portal!r}): o comparável é o orçamento do "
+                "ente (destino_portal='ente')"
+            )
+        if not ano_portal or not bimestre_portal:
+            motivos.append(
+                "período do recorte do portal não declarado por "
+                "completo (informe ano_portal e bimestre_portal "
+                "acumulado; ano inteiro é o bimestre 6)"
+            )
+        elif ano_portal != prep["ano"] or bimestre_portal != prep["bimestre"]:
+            motivos.append(
+                f"períodos diferentes: o portal cobre o acumulado até "
+                f"o {bimestre_portal}º bimestre de {ano_portal} e o "
+                f"SICONFI, até o {prep['bimestre']}º bimestre de "
+                f"{prep['ano']} — acumulado de períodos diferentes não "
+                "confronta"
+            )
+        if not (fonte_portal or "").strip():
+            motivos.append(
+                "fonte do valor do portal não declarada (informe "
+                "fonte_portal, por exemplo a ferramenta e a consulta do "
+                "conector irmão): valor sem origem declarada não "
+                "confronta"
+            )
+    if uniao is None:
+        motivos.append(
+            "o lado do SICONFI está indisponível neste período "
+            "(transferências correntes da União não constam no Anexo "
+            "01): nenhum confronto é calculado"
+        )
+
+    comparavel = valor_portal is not None and not motivos
+    resposta["comparavel"] = comparavel
+    resposta["comparabilidade"] = {
+        "comparavel": comparavel,
+        "motivos_recusa": motivos,
+        "criterio": criterio,
+    }
+    if comparavel:
+        diferenca = round(valor_portal - uniao, 2)
+        confronto: dict[str, Any] = {
+            "base_siconfi": base,
+            "valor_declarado_uniao_correntes": uniao,
+            "valor_portal_informado": round(valor_portal, 2),
+            "diferenca_portal_menos_declarado": diferenca,
+            "diferenca_percentual_sobre_declarado": (
+                _percentual(diferenca, uniao) if uniao > 0 else None
+            ),
+            "leitura": (
+                "Recortes comparáveis pelos critérios escritos. "
+                "Diferença diferente de zero pode refletir defasagem "
+                "entre repasse e registro, deduções, classificação "
+                "contábil ou retificação do relatório — é ponto de "
+                "partida para conferir, não prova de irregularidade."
+            ),
+        }
+        if uniao <= 0:
+            confronto["percentual_recusado_motivo"] = (
+                "declarado da União não positivo no período: diferença "
+                "percentual sobre ele não tem leitura, só a absoluta é "
+                "apresentada"
+            )
+        resposta["confronto"] = confronto
+    else:
+        alertas.append(
+            "Confronto com o recorte do portal recusado: "
+            + "; ".join(motivos)
+            + ". Nenhum campo de diferença é calculado; apresente os "
+            "valores absolutos de cada lado com o seu recorte, sem "
+            "calcular a diferença por fora."
+        )
+        if valor_portal is not None:
+            resposta["parcial"] = True
+
+    resposta["cruzamento_com_portal"] = {
+        "projeto_irmao": "mcp-portal-transparencia",
+        "identificador": {
+            "tipo": "codigo_ibge",
+            "valor": ente["codigo_ibge"],
+        },
+        "o_que_pedir": (
+            "No conector irmão, o total de transferências federais "
+            "correntes pagas/repassadas ao orçamento deste ente "
+            f"(código IBGE {ente['codigo_ibge']}), acumulado até o "
+            f"{prep['bimestre']}º bimestre de {prep['ano']}, e informe "
+            "aqui valor_portal com recorte_portal="
+            "'transferencias_correntes_ao_ente', ano_portal, "
+            "bimestre_portal, etapa_portal='pago', destino_portal="
+            "'ente' e fonte_portal declarada. Convênios, emendas e "
+            "gasto federal no território são recortes diferentes: "
+            "apresente-os ao lado, sem diferença calculada."
+        ),
+    }
     return resposta
 
 
@@ -3173,7 +3752,8 @@ def cobertura_e_metodologia() -> dict[str, Any]:
             "MCP: onze ferramentas publicadas, com comparar_cidades "
             "(0.2.0), dependencia_transferencias (0.3.0) e "
             "ranking_municipios_uf somadas às oito iniciais do MVP "
-            "(0.1.0). "
+            "(0.1.0). dinheiro_federal_na_cidade foi implementada "
+            "depois da 0.4.0 e ainda não foi lançada. "
             "Spike de validação da fonte concluído em 25/12/2026."
         ),
         "ferramentas": [
@@ -3187,6 +3767,7 @@ def cobertura_e_metodologia() -> dict[str, Any]:
             "comparar_cidades",
             "dependencia_transferencias",
             "ranking_municipios_uf",
+            "dinheiro_federal_na_cidade",
             "cobertura_e_metodologia",
         ],
         "fonte": montar_fonte(
@@ -3246,6 +3827,7 @@ def cobertura_e_metodologia() -> dict[str, Any]:
             "Comparação entre cidades usa o mesmo exercício e bimestre para todas, na ordem informada e sem ranking; diferença percentual só com recortes comparáveis (mesmo período entregue, mesma esfera), per capita só com população do exercício de todas e pontos percentuais da LRF só com RGF de mesmo fim de período — recorte diferente recusa o percentual e declara o motivo.",
             "Dependência de transferências usa o Anexo 01 no acumulado até o bimestre, exceto intra-orçamentárias, com a receita própria ao lado; percentual só com numerador e denominador do mesmo recorte (conta ausente ou total não positivo recusa com motivo). O detalhe FPM/ICMS/IPVA/FUNDEB e IPTU/ISS/ITBI/IRRF é dos últimos 12 meses (Anexo 03), base separada, com participação só entre as linhas detalhadas da mesma natureza.",
             "Ranking de municípios da UF usa o mesmo exercício e bimestre para todos, com denominador declarado (incluídos de quantos municípios da UF) e excluídos com motivo; per capita usa a população do próprio relatório e município sem recorte comparável é excluído, nunca estimado. A varredura consulta extrato e anexo por município com concorrência limitada e cache longo.",
+            "Dinheiro federal na cidade é o que o ente declara ter recebido da União como transferência corrente (Anexo 01, acumulado até o bimestre); transferência de capital entra só como total, com origem não detalhada declarada, e FUNDEB (12 meses, Anexo 03) é origem mista, nunca contado como federal. O confronto com um valor do Portal da Transparência informado por quem consulta só calcula diferença com recortes comparáveis (mesma natureza, destino, etapa e período acumulado, fonte declarada); fora disso, comparavel false, motivos declarados e nenhum campo de diferença. Nenhum servidor chama o outro.",
             "Cache longo por endpoint (dado bimestral), erro e vazio nunca cacheados; SICONFI_CACHE_SEGUNDOS=0 desliga.",
         ],
         "limitacoes": [

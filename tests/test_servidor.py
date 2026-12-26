@@ -46,6 +46,7 @@ def test_ferramentas_registradas() -> None:
         "comparar_cidades",
         "dependencia_transferencias",
         "ranking_municipios_uf",
+        "dinheiro_federal_na_cidade",
         "cobertura_e_metodologia",
     }
 

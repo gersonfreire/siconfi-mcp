@@ -30,6 +30,7 @@ TITULOS = {
     "comparar_cidades": "SICONFI — comparar cidades",
     "dependencia_transferencias": "SICONFI — dependência de transferências",
     "ranking_municipios_uf": "SICONFI — ranking de municípios da UF",
+    "dinheiro_federal_na_cidade": "SICONFI — dinheiro federal na cidade",
 }
 
 # Chaves que nunca viram seção própria: a fonte vai no cabeçalho do conteúdo

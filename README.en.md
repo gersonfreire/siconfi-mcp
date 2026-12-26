@@ -32,7 +32,8 @@ maintainer know it is being used.
 **Version 0.4.0 (2026-12-26)**: eleven published tools — the eight initial
 MVP tools (0.1.0) plus `comparar_cidades` (0.2.0),
 `dependencia_transferencias` (0.3.0) and `ranking_municipios_uf` —
-published on PyPI and the MCP registry. The source-validation spike
+published on PyPI and the MCP registry. `dinheiro_federal_na_cidade` is
+implemented after 0.4.0 and not yet released. The source-validation spike
 was completed on 2026-12-25 with real keyless queries: endpoints,
 annex-to-question mapping, population for per capita figures, rectification
 and missing-delivery behaviour are documented in
@@ -73,12 +74,16 @@ by IBGE code and three prompts (roteiros). Next: client tests
 7. “Is the city's debt growing?”
 8. “How much was committed, liquidated and paid — and how much was left in
    restos a pagar (carry-over payables)?”
+9. “How much federal money did my city declare receiving — and does it
+   match what the Portal da Transparência shows?”
 
 ## Tools
 
 Eleven published tools (the eight MVP tools plus `comparar_cidades`, from
 0.2.0, `dependencia_transferencias`, from 0.3.0, and
-`ranking_municipios_uf`, from 0.4.0), following the sibling projects'
+`ranking_municipios_uf`, from 0.4.0) plus `dinheiro_federal_na_cidade`,
+implemented after 0.4.0 and not yet released, following the sibling
+projects'
 conventions: a `fonte` (source) block in every response including errors, Markdown/CSV `formato`, declared
 partial failure, declared period and population, rich descriptions with a
 tested cap.
@@ -95,6 +100,7 @@ tested cap.
 | `comparar_cidades` | Two to five cities in the same fiscal year and bimester: revenue, function spending per inhabitant, LRF limits and filings, no ranking; percentage differences only when the cuts are comparable | available |
 | `dependencia_transferencias` | How much revenue comes from transfers (current and capital) and how much is own revenue, with origin (Union, states) and a 12-month detail of FPM, ICMS, IPVA and FUNDEB against IPTU, ISS, ITBI and IRRF; percentages only on a comparable cut, refused with a reason otherwise | available |
 | `ranking_municipios_uf` | Ranking of a state's municipalities on one indicator (revenue, liquidated spending, health or education per inhabitant, or transfer dependence), same fiscal year and bimester, with a declared denominator — included out of how many municipalities —, exclusions with reasons and a highlighted city | available |
+| `dinheiro_federal_na_cidade` | Federal money the entity declares receiving (current transfers from the Union), share of revenue and per inhabitant, 12-month FPM on a separate basis and an optional confrontation with a Portal da Transparência value supplied by the caller; a difference only on comparable cuts, refused with reasons and no difference field otherwise | implemented, not yet released |
 | `cobertura_e_metodologia` | What the source covers, freshness, honest limits and official link | **available** |
 
 ## Honest limits
@@ -117,6 +123,13 @@ tested cap.
 - **Low freshness.** RREO is bimonthly, RGF quarterly (semiannual when
   simplified), DCA annual. The current year is execution in progress and is
   marked as such; bimonthly data is never presented as “now”.
+- **Cross-source confrontation.** Constitutional transfers, agreements
+  (convênios) and amendments (emendas) are different things, and direct
+  federal spending in the territory never passes through the entity's
+  budget. Confronting a Portal da Transparência value only computes a
+  difference on comparable cuts (same nature, destination, stage and
+  accumulated period); otherwise it returns `comparavel: false` with
+  reasons and no difference field. No server calls another.
 - **Nominal values.** Historical series in current reais overstate growth;
   correcting requires a declared index and base year.
 

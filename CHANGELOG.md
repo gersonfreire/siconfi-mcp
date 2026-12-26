@@ -7,6 +7,30 @@ novo sobe a minor, correção e documentação sobem a patch.
 
 ## [Não lançado]
 
+### Adicionado
+
+- `dinheiro_federal_na_cidade`: o dinheiro federal que o ente declara
+  ter recebido — transferências correntes da União e de suas entidades
+  no acumulado até o bimestre do RREO Anexo 01, percentual da receita
+  exceto intra-orçamentárias e por habitante (população do próprio
+  relatório), origem das demais transferências correntes ao lado,
+  transferências de capital só como total com a origem não detalhada
+  declarada e detalhe de 12 meses do Anexo 03 em base separada (FPM
+  como repasse federal constitucional; FUNDEB como origem mista, nunca
+  contado como federal). Confronto opcional com um valor do Portal da
+  Transparência informado por quem consulta — este servidor não chama
+  o irmão —, com critérios de comparabilidade escritos: diferença só
+  com mesma natureza (transferências correntes ao ente), mesmo destino
+  (orçamento do ente), mesma etapa (pago/repassado), mesmo período
+  acumulado e fonte declarada. Convênio, emenda e transferência
+  constitucional são subconjuntos, gasto federal no território e
+  benefício direto não entram no orçamento do ente e capital não tem
+  origem detalhada provada nesta fonte: fora dos critérios,
+  `comparavel: false`, motivos declarados e nenhum campo de diferença,
+  com os absolutos de cada lado no seu recorte. Roteiro
+  `dinheiro_federal_na_minha_cidade`, exportação Markdown/CSV por
+  seções, bloco `fonte` e `cruzamento_sugerido` pelo código IBGE.
+
 ## [0.4.0] - 2026-12-26
 
 ### Adicionado

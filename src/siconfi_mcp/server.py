@@ -2,7 +2,8 @@
 
 Oito ferramentas do MVP sobre o mapa anexo × pergunta provado no spike de
 validação da fonte, mais `comparar_cidades`,
-`dependencia_transferencias` e `ranking_municipios_uf`. A lógica vive em
+`dependencia_transferencias`, `ranking_municipios_uf` e
+`dinheiro_federal_na_cidade`. A lógica vive em
 `consultas.py`; aqui ficam só as descrições, o envelope de
 exportação/pedido de estrela e o transporte stdio.
 """
@@ -55,6 +56,15 @@ Como usar:
   capita alto de município pequeno não é qualidade. Informe
   codigo_ibge para destacar a cidade da pessoa mesmo fora do limite
   de posições devolvidas.
+- Para o dinheiro federal que o ente declara ter recebido, use
+  dinheiro_federal_na_cidade. O confronto com um valor do Portal da
+  Transparência é opcional e o valor vem de quem consulta (este
+  servidor não chama o irmão): informe valor, natureza, período,
+  etapa, destino e fonte do recorte. Diferença só sai com recortes
+  comparáveis; convênio, emenda, gasto no território, etapa
+  empenhado/liquidado ou período diferente recusa com motivos e
+  nenhum campo de diferença — apresente os absolutos de cada lado
+  com o seu recorte, sem calcular a diferença por fora.
 - O dado é autodeclarado pelo ente ao SICONFI, não auditoria. Empenhado,
   liquidado e pago são etapas distintas; empenhado nunca é chamado de pago.
   Superávit de execução não é lucro e divergência entre anexos não é prova
@@ -402,6 +412,49 @@ def ranking_municipios_uf(
 @mcp.tool(
     annotations=LEITURA,
     description=(
+        "Dinheiro federal declarado pelo ente: transferências "
+        "correntes da União no acumulado do bimestre, percentual da "
+        "receita e por habitante, FPM de 12 meses em base separada e "
+        "confronto opcional com valor do Portal da Transparência "
+        "informado por quem consulta. Diferença só com recortes "
+        "comparáveis; fora disso, recusa com motivos e nenhum campo "
+        "de diferença. Aceita formato='markdown' ou 'csv'."
+    ),
+)
+@_com_formato("dinheiro_federal_na_cidade")
+def dinheiro_federal_na_cidade(
+    codigo_ibge: str = "",
+    nome: str = "",
+    uf: str = "",
+    ano: int = 0,
+    bimestre: int = 0,
+    valor_portal: float | None = None,
+    recorte_portal: str = "",
+    ano_portal: int = 0,
+    bimestre_portal: int = 0,
+    etapa_portal: str = "",
+    destino_portal: str = "",
+    fonte_portal: str = "",
+) -> dict[str, Any]:
+    return consultas.dinheiro_federal_na_cidade(
+        codigo_ibge=codigo_ibge,
+        nome=nome,
+        uf=uf,
+        ano=ano,
+        bimestre=bimestre,
+        valor_portal=valor_portal,
+        recorte_portal=recorte_portal,
+        ano_portal=ano_portal,
+        bimestre_portal=bimestre_portal,
+        etapa_portal=etapa_portal,
+        destino_portal=destino_portal,
+        fonte_portal=fonte_portal,
+    )
+
+
+@mcp.tool(
+    annotations=LEITURA,
+    description=(
         "O que a fonte cobre e como este servidor trabalha: entes e relatórios "
         "do SICONFI (RREO, RGF, DCA, extrato de entregas), frescor, método do "
         "per capita e dos limites da LRF, e limites honestos (dado "
@@ -482,6 +535,32 @@ def roteiro_limites(cidade: str, uf: str = "") -> str:
         "entregas_e_prazos: o que foi entregue, com atraso ou "
         "retificação, e o que falta — ausência nunca é zero nem prova "
         "de irregularidade, e dado autodeclarado não é auditoria."
+    )
+
+
+@mcp.prompt(
+    name="dinheiro_federal_na_minha_cidade",
+    title="Dinheiro federal na minha cidade",
+    description="O que o ente declara ter recebido da União, e o confronto honesto com o portal.",
+)
+def roteiro_dinheiro_federal(cidade: str, uf: str = "") -> str:
+    onde = f"{cidade}, {uf}" if uf else cidade
+    return (
+        f"Para o dinheiro federal em {onde}: resolva o ente com "
+        "buscar_ente e chame dinheiro_federal_na_cidade pelo código "
+        "IBGE. Apresente as transferências correntes da União "
+        "declaradas pelo ente no acumulado do bimestre, o percentual "
+        "da receita e o valor por habitante, com exercício e período; "
+        "o FPM de 12 meses é base separada e o FUNDEB é origem mista, "
+        "nunca contado como federal. Se o conector "
+        "mcp-portal-transparencia estiver instalado, obtenha nele o "
+        "total de transferências federais correntes pagas ao orçamento "
+        "do ente no mesmo período acumulado e chame a ferramenta de "
+        "novo informando valor e recorte; diferença só sai com "
+        "recortes comparáveis — convênio, emenda e gasto federal no "
+        "território são recortes diferentes e vêm ao lado, sem "
+        "diferença calculada por fora. Repasse a recusa e os motivos "
+        "como vieram, sem linguagem acusatória."
     )
 
 

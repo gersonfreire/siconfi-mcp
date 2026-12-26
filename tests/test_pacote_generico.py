@@ -111,13 +111,14 @@ def test_cruzamento_sugerido_estruturado() -> None:
     assert cruzamento_sugerido("32.053-09")["identificador"]["valor"] == "3205309"
 
 
-def test_tres_roteiros_registrados() -> None:
+def test_roteiros_registrados() -> None:
     prompts = asyncio.run(server.mcp.list_prompts())
     nomes = {prompt.name for prompt in prompts}
     assert nomes == {
         "panorama_fiscal_da_minha_cidade",
         "saude_e_educacao_por_habitante",
         "limites_da_lrf_e_entregas",
+        "dinheiro_federal_na_minha_cidade",
     }
     texto = server.roteiro_panorama("Vitória", "ES")
     assert "panorama_fiscal" in texto
