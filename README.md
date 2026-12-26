@@ -41,7 +41,8 @@ projetos irmãos está ligado: `formato` Markdown/CSV com a fonte dentro do
 conteúdo e parcialidade sinalizada, pedido de estrela na resposta (uma vez
 por sessão, na quinta resposta com sucesso; `SICONFI_PEDIDO_ESTRELA=0`
 desliga), `cruzamento_sugerido` estruturado pelo código IBGE e três
-roteiros. Próximos passos: comparar cidades e testes em clientes
+roteiros. `comparar_cidades` foi implementada depois da 0.1.0 e ainda
+não foi lançada. Próximo passo: testes em clientes
 ([ROADMAP.md](ROADMAP.md)).
 
 - **Provado:** a API responde sem identificação; os totais conferem entre
@@ -70,9 +71,10 @@ roteiros. Próximos passos: comparar cidades e testes em clientes
 8. “Quanto foi empenhado, liquidado e pago — e quanto ficou em restos a
    pagar?”
 
-## Ferramentas (MVP)
+## Ferramentas
 
-Oito ferramentas, no padrão dos projetos irmãos: bloco `fonte` em toda
+Nove ferramentas (as oito do MVP e `comparar_cidades`, ainda não lançada),
+no padrão dos projetos irmãos: bloco `fonte` em toda
 resposta (inclusive erro), `formato` Markdown/CSV, falha parcial declarada,
 período e população declarados, descrições ricas com teto testado.
 
@@ -85,6 +87,7 @@ período e população declarados, descrições ricas com teto testado.
 | `limites_lrf` | Pessoal e dívida sobre a RCL contra os limites da LRF, com faixa de alerta | disponível |
 | `entregas_e_prazos` | RREO, RGF e DCA entregues, atraso e retificação | disponível |
 | `historico_fiscal` | Série por exercício/período, valores nominais declarados como nominais | disponível |
+| `comparar_cidades` | Duas a cinco cidades no mesmo exercício e bimestre: receita, função com per capita, limites e entregas, sem ranking; diferença percentual só com recortes comparáveis | implementada, ainda não lançada |
 | `cobertura_e_metodologia` | O que a fonte cobre, frescor, limites honestos e link oficial | **disponível** |
 
 ## Limites honestos

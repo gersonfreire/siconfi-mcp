@@ -1,8 +1,9 @@
 """Servidor MCP das finanças de estados e municípios (SICONFI).
 
 Oito ferramentas do MVP sobre o mapa anexo × pergunta provado no spike de
-validação da fonte. A lógica vive em `consultas.py`; aqui ficam só as
-descrições, o envelope de exportação/pedido de estrela e o transporte stdio.
+validação da fonte, mais `comparar_cidades`. A lógica vive em
+`consultas.py`; aqui ficam só as descrições, o envelope de
+exportação/pedido de estrela e o transporte stdio.
 """
 
 from __future__ import annotations
@@ -31,6 +32,12 @@ Como usar:
   panorama_fiscal, receitas_do_ente, despesas_por_funcao, limites_lrf,
   entregas_e_prazos e historico_fiscal. Sem ano/período, vale o último
   período entregue segundo o extrato de entregas.
+- Para comparar cidades, use comparar_cidades com duas a cinco cidades
+  (código IBGE ou "Nome/UF"): mesmo exercício e bimestre para todas, lado
+  a lado na ordem informada e sem ranking. Diferença percentual só sai
+  quando os recortes são comparáveis; recorte diferente, ausência ou
+  esfera distinta recusa o percentual e declara o motivo — apresente a
+  recusa como veio, sem calcular o percentual por fora.
 - O dado é autodeclarado pelo ente ao SICONFI, não auditoria. Empenhado,
   liquidado e pago são etapas distintas; empenhado nunca é chamado de pago.
   Superávit de execução não é lucro e divergência entre anexos não é prova
@@ -302,6 +309,24 @@ def historico_fiscal(
         codigo_ibge=codigo_ibge, nome=nome, uf=uf, indicador=indicador,
         anos=anos, ano_final=ano_final,
     )
+
+
+@mcp.tool(
+    annotations=LEITURA,
+    description=(
+        "Compara duas a cinco cidades no mesmo exercício e bimestre do "
+        "RREO: receita, despesa por função com per capita, limites da LRF "
+        "e entregas, lado a lado na ordem informada e sem ranking. "
+        "Diferença percentual só quando os recortes são comparáveis; "
+        "recorte diferente, ausência ou esfera distinta recusa o "
+        "percentual e declara o motivo. Aceita formato='markdown' ou 'csv'."
+    ),
+)
+@_com_formato("comparar_cidades")
+def comparar_cidades(
+    cidades: list[str], ano: int = 0, bimestre: int = 0
+) -> dict[str, Any]:
+    return consultas.comparar_cidades(cidades=cidades, ano=ano, bimestre=bimestre)
 
 
 @mcp.tool(

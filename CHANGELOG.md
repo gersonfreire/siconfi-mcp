@@ -7,6 +7,22 @@ novo sobe a minor, correção e documentação sobem a patch.
 
 ## Não lançado
 
+### Adicionado
+
+- `comparar_cidades`: duas a cinco cidades no mesmo exercício e bimestre
+  do RREO, lado a lado na ordem informada e sem ranking — receita, despesa
+  por função com per capita (população do próprio relatório), limites da
+  LRF e entregas de cada cidade, com `cruzamento_sugerido` por cidade e
+  exportação Markdown/CSV por seções. Comparabilidade declarada:
+  diferença percentual contra a primeira cidade só quando os recortes são
+  comparáveis (mesmo período entregue por todas, mesma esfera, valores
+  presentes); per capita comparativo só com população do exercício de
+  todas; diferença de pontos percentuais da LRF só com RGF entregue de
+  mesmo fim de período. Recorte diferente, ausência ou esfera distinta
+  recusa o percentual e declara o motivo, mantendo os valores absolutos
+  de cada cidade com o recorte declarado; tipo de demonstrativo
+  (simplificado × padrão) e porte muito diferente são declarados.
+
 ## [0.1.0] - 2026-12-26
 
 ### Adicionado

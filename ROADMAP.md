@@ -11,14 +11,13 @@ por último, com o modo local gratuito e completo.
 
 | Prioridade | Item | Tipo | Valor | Complexidade |
 |---|---|---|---|---|
-| 1 | 3. Comparar cidades e pares do mesmo porte | Recurso | 4 | 3 |
-| 2 | 4. Dependência de transferências | Recurso | 4 | 2 |
-| 3 | 5. Ranking de municípios da UF com denominador declarado | Recurso | 3 | 3 |
-| 4 | 6. Dinheiro federal na cidade (cruzamento com o portal) | Recurso | 4 | 4 |
-| 5 | 8. Testar clientes MCP de verdade, com versão e data | Validação | 3 | 3 |
-| 6 | 9. HTTP protegido | Fundação | 3 | 4 |
-| 7 | 10. Doações pelo Patreon ligadas ao GitHub | Sustentação | 2 | 1 |
-| 8 | 11. Recursos gratuitos e pagos com autenticação OAuth | Sustentação | 3 | 5 |
+| 1 | 4. Dependência de transferências | Recurso | 4 | 2 |
+| 2 | 5. Ranking de municípios da UF com denominador declarado | Recurso | 3 | 3 |
+| 3 | 6. Dinheiro federal na cidade (cruzamento com o portal) | Recurso | 4 | 4 |
+| 4 | 8. Testar clientes MCP de verdade, com versão e data | Validação | 3 | 3 |
+| 5 | 9. HTTP protegido | Fundação | 3 | 4 |
+| 6 | 10. Doações pelo Patreon ligadas ao GitHub | Sustentação | 2 | 1 |
+| 7 | 11. Recursos gratuitos e pagos com autenticação OAuth | Sustentação | 3 | 5 |
 
 ## Já feito
 
@@ -40,6 +39,16 @@ por último, com o modo local gratuito e completo.
   e testes offline. Conferido contra a API real (Vitória/ES e Serra da
   Saudade/MG). Publicado na 0.1.0 (26/12/2026) no GitHub, no PyPI e no
   registro MCP.
+- **3. Comparar cidades e pares do mesmo porte** — implementado em
+  26/12/2026, ainda não lançado: `comparar_cidades` põe de duas a cinco
+  cidades no mesmo exercício e bimestre do RREO, na ordem informada e sem
+  ranking, com receita, despesa por função com per capita, limites da LRF
+  e entregas de cada uma. Diferença percentual só com recortes comparáveis
+  (mesmo período entregue, mesma esfera); per capita só com população do
+  exercício de todas; pontos percentuais da LRF só com RGF de mesmo fim de
+  período (quadrimestre e semestre que fecham em 31/12 comparáveis, tipo
+  de demonstrativo e porte declarados). Recorte diferente recusa o
+  percentual e declara o motivo, mantendo os valores de cada cidade.
 - **7. Imagem Docker no GHCR** — entrou já na 0.1.0: Dockerfile stdio,
   usuário não-root, sem base local, com workflow de publicação a cada
   release, junto dos workflows de testes, publicação no PyPI com

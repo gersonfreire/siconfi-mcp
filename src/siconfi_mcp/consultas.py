@@ -1,7 +1,10 @@
 """Regras de negócio e tradução cidadã das consultas ao SICONFI.
 
 Oito ferramentas do MVP sobre o mapa anexo × pergunta provado no spike
-(docs/validacao-fonte-siconfi.md). Regras que atravessam todas:
+(docs/validacao-fonte-siconfi.md), mais `comparar_cidades`: duas ou mais
+cidades no mesmo exercício e bimestre, lado a lado e sem ranking, com
+diferença percentual só quando os recortes são comparáveis. Regras que
+atravessam todas:
 
 - Vazio nunca se interpreta sozinho: o extrato de entregas decide entre
   entregue, retificado, ainda não vencido, dentro do prazo e não entregue.
@@ -491,6 +494,19 @@ def _valor(linhas: list[dict[str, Any]], cod_conta: str, coluna: str) -> float |
         if linha.get("cod_conta") == cod_conta and linha.get("coluna") == coluna:
             return _numero(linha.get("valor"))
     return None
+
+
+def _valor_e_percentual(
+    linhas: list[dict[str, Any]], cod_conta: str
+) -> tuple[float | None, float | None]:
+    """Valor e percentual sobre a RCL ajustada de uma conta do RGF Anexo 06."""
+    percentual = _valor(linhas, cod_conta, anexos.COL_PERCENTUAL_RCL)
+    valor = None
+    for linha in linhas:
+        if linha.get("cod_conta") == cod_conta and linha.get("coluna") != anexos.COL_PERCENTUAL_RCL:
+            valor = _numero(linha.get("valor"))
+            break
+    return valor, percentual
 
 
 def _conferencia(
@@ -1060,13 +1076,7 @@ def limites_lrf(
         return resposta
 
     def valor_e_percentual(conta: str) -> tuple[float | None, float | None]:
-        percentual = _valor(linhas, conta, anexos.COL_PERCENTUAL_RCL)
-        valor = None
-        for linha in linhas:
-            if linha.get("cod_conta") == conta and linha.get("coluna") != anexos.COL_PERCENTUAL_RCL:
-                valor = _numero(linha.get("valor"))
-                break
-        return valor, percentual
+        return _valor_e_percentual(linhas, conta)
 
     resposta["rcl"] = valor_e_percentual(anexos.CONTA_RGF_RCL)[0]
     resposta["rcl_ajustada_endividamento"] = valor_e_percentual(
@@ -1426,6 +1436,740 @@ def historico_fiscal(
     return resposta
 
 
+# ---------------------------------------------------------- comparar cidades
+#
+# Duas ou mais cidades no mesmo exercício e bimestre do RREO, lado a lado e
+# na ordem informada — sem ranking. A diferença percentual entre cidades só
+# sai quando os recortes são comparáveis: mesmo exercício e bimestre
+# entregues por todas, mesma esfera e valores presentes. Recorte diferente
+# (uma não entregou o bimestre, esferas distintas, anexo vazio) recusa o
+# percentual e declara o motivo; os valores absolutos de cada cidade
+# continuam, cada um com o seu recorte. Per capita e limites da LRF têm
+# comparabilidade própria: per capita exige população do exercício de
+# todas; limites exigem RGF entregue com o mesmo fim de período (o
+# quadrimestre e o semestre que terminam em 31/12 são comparáveis entre si,
+# com o tipo de demonstrativo declarado).
+
+
+def _parse_cidade(item: str) -> tuple[str, str, str]:
+    """'3205309', 'Vitória/ES', 'Vitória, ES' ou 'Vitória' -> (código, nome, UF)."""
+    texto = str(item or "").strip()
+    digitos = "".join(c for c in texto if c.isdigit())
+    if digitos and all(c.isdigit() or c in ".- " for c in texto):
+        return digitos, "", ""
+    for separador in ("/", ",", " - "):
+        if separador in texto:
+            nome, _, uf = texto.rpartition(separador)
+            uf = uf.strip().upper()
+            if len(uf) == 2 and uf.isalpha() and nome.strip():
+                return "", nome.strip(), uf
+    return "", texto, ""
+
+
+def _periodos_rreo(entregas: list[dict[str, Any]]) -> list[int]:
+    return _tipo_e_periodos(entregas, "RREO")[2]
+
+
+def _limites_resumo(
+    cliente: ClienteSiconfi,
+    ente: dict[str, Any],
+    entregas: list[dict[str, Any]],
+    ano: int,
+    bimestre: int,
+    hoje: dt.date,
+    falhas: list[str],
+) -> dict[str, Any]:
+    """Limites da LRF no RGF que fecha junto (ou logo antes) do bimestre."""
+    tipo, periodicidade, periodos = _tipo_e_periodos(entregas, "RGF")
+    meses = 4 if periodicidade == "Q" else 6
+    mes_fim_rreo = bimestre * 2
+    if mes_fim_rreo % meses == 0:
+        periodo: int | None = mes_fim_rreo // meses
+    else:
+        encerrados = [p for p in periodos if p * meses <= mes_fim_rreo]
+        periodo = max(encerrados) if encerrados else None
+    base: dict[str, Any] = {
+        "tipo_demonstrativo": tipo,
+        "periodicidade": periodicidade,
+        "periodo": periodo,
+        "periodos_entregues": periodos,
+    }
+    if periodo is None:
+        return {
+            **base,
+            "entregue": False,
+            "situacao": "sem_periodo_rgf_encerrado_no_recorte",
+            "fim_do_periodo": None,
+            "nota": (
+                "Nenhum período do RGF termina até o fim deste bimestre "
+                f"para este ente (periodicidade {periodicidade}); limite "
+                "indisponível neste recorte, nunca zero."
+            ),
+        }
+    entrega = next(
+        (e for e in entregas if e["relatorio"] == "RGF" and e.get("periodo") == periodo),
+        None,
+    )
+    situacao = _situacao_periodo(entrega, ano, periodicidade, periodo, "RGF", hoje)
+    base["fim_do_periodo"] = situacao["fim_do_periodo"]
+    base["situacao"] = situacao["situacao"]
+    if not situacao["entregue"]:
+        return {**base, "entregue": False}
+    try:
+        linhas = cliente.rgf(
+            int(ente["codigo_ibge"]), ano, periodo, periodicidade,
+            tipo, ente["esfera"], "E",
+        )
+    except ErroFonte as exc:
+        falhas.append(f"{ente['nome']}: RGF Anexo 06 indisponível ({exc})")
+        return {**base, "entregue": True, "parcial": True}
+    if not linhas:
+        falhas.append(
+            f"{ente['nome']}: o extrato registra a entrega do RGF, mas o "
+            "Anexo 06 voltou vazio; limites indisponíveis, nunca zero."
+        )
+        return {**base, "entregue": True, "parcial": True}
+
+    pessoal_valor, pessoal_pct = _valor_e_percentual(linhas, anexos.CONTA_PESSOAL)
+    _max_valor, maximo_pct = _valor_e_percentual(linhas, anexos.CONTA_PESSOAL_MAXIMO)
+    _prud_valor, prudencial_pct = _valor_e_percentual(linhas, anexos.CONTA_PESSOAL_PRUDENCIAL)
+    _alerta_valor, alerta_pct = _valor_e_percentual(linhas, anexos.CONTA_PESSOAL_ALERTA)
+    divida_valor, divida_pct = _valor_e_percentual(linhas, anexos.CONTA_DIVIDA)
+    _div_lim_valor, divida_limite_pct = _valor_e_percentual(linhas, anexos.CONTA_DIVIDA_LIMITE)
+    resultado = {
+        **base,
+        "entregue": True,
+        "poder": "Executivo",
+        "despesa_com_pessoal": {
+            "valor": pessoal_valor,
+            "percentual_sobre_rcl_ajustada": pessoal_pct,
+            "limite_maximo_percentual": maximo_pct,
+            "limite_prudencial_percentual": prudencial_pct,
+            "limite_de_alerta_percentual": alerta_pct,
+            "situacao": _situacao_limite(pessoal_pct, alerta_pct, prudencial_pct, maximo_pct),
+        },
+        "divida_consolidada_liquida": None,
+    }
+    if divida_valor is not None or divida_pct is not None:
+        divida: dict[str, Any] = {
+            "valor": divida_valor,
+            "percentual_sobre_rcl_ajustada": divida_pct,
+            "limite_senado_percentual": divida_limite_pct,
+            "situacao": _situacao_limite(divida_pct, None, None, divida_limite_pct),
+        }
+        if divida_valor is not None and divida_valor < 0:
+            divida["leitura"] = (
+                "Dívida consolidada líquida negativa: as disponibilidades "
+                "superam a dívida consolidada no cálculo da fonte."
+            )
+        resultado["divida_consolidada_liquida"] = divida
+    return resultado
+
+
+def _entregas_resumo(
+    entregas: list[dict[str, Any]], ano: int, hoje: dt.date
+) -> list[dict[str, Any]]:
+    """Entregas do Executivo por relatório: períodos, último e faltantes."""
+    resumo = []
+    for sigla in ("RREO", "RGF", "DCA"):
+        tipo, periodicidade, periodos = _tipo_e_periodos(entregas, sigla)
+        if sigla == "RREO":
+            periodicidade, esperados = "B", list(range(1, 7))
+        elif sigla == "RGF":
+            esperados = [1, 2] if periodicidade == "S" else [1, 2, 3]
+        else:
+            periodicidade, esperados = "A", [1]
+        faltando = []
+        for periodo in esperados:
+            entrega = next(
+                (e for e in entregas if e["relatorio"] == sigla and e.get("periodo") == periodo),
+                None,
+            )
+            situacao = _situacao_periodo(entrega, ano, periodicidade, periodo, sigla, hoje)
+            if situacao["situacao"] == "nao_entregue":
+                faltando.append(periodo)
+        ultimo = max(periodos) if periodos else None
+        entrega_ultimo = next(
+            (e for e in entregas if e["relatorio"] == sigla and e.get("periodo") == ultimo),
+            None,
+        )
+        resumo.append(
+            {
+                "relatorio": sigla,
+                "tipo_demonstrativo": tipo,
+                "periodicidade": periodicidade,
+                "simplificado": tipo.endswith("Simplificado"),
+                "periodos_entregues": periodos,
+                "ultimo_periodo_entregue": ultimo,
+                "situacao_ultimo_periodo": (
+                    "retificado"
+                    if entrega_ultimo and entrega_ultimo.get("status") == "RE"
+                    else "entregue" if entrega_ultimo else None
+                ),
+                "data_ultima_entrega": (
+                    str(entrega_ultimo.get("data_status") or "")[:10] or None
+                    if entrega_ultimo
+                    else None
+                ),
+                "faltando_apos_prazo_referencia": faltando,
+            }
+        )
+    return resumo
+
+
+def _coletar_cidade(
+    cliente: ClienteSiconfi,
+    ente: dict[str, Any],
+    entregas: list[dict[str, Any]],
+    ano: int,
+    bimestre: int,
+    hoje: dt.date,
+    falhas: list[str],
+) -> dict[str, Any]:
+    tipo, _periodicidade, periodos = _tipo_e_periodos(entregas, "RREO")
+    entrega = next(
+        (e for e in entregas if e["relatorio"] == "RREO" and e.get("periodo") == bimestre),
+        None,
+    )
+    situacao = _situacao_periodo(entrega, ano, "B", bimestre, "RREO", hoje)
+    cidade: dict[str, Any] = {
+        "ente": ente,
+        "entregue": situacao["entregue"],
+        "situacao": situacao["situacao"],
+        "tipo_demonstrativo": tipo,
+        "simplificado": tipo.endswith("Simplificado"),
+        "periodos_entregues_rreo": periodos,
+        "alertas": [],
+    }
+    if entrega and entrega.get("status") == "RE":
+        cidade["alertas"].append(
+            "RREO deste bimestre retificado em "
+            f"{str(entrega.get('data_status') or '')[:10]}; valores da "
+            "versão vigente na fonte."
+        )
+    if situacao["entregue"]:
+        codigo = int(ente["codigo_ibge"])
+        balanco: list[dict[str, Any]] = []
+        funcao_linhas: list[dict[str, Any]] = []
+        try:
+            balanco = cliente.rreo(codigo, ano, bimestre, tipo, anexos.ANEXO_RREO_BALANCO)
+        except ErroFonte as exc:
+            falhas.append(f"{ente['nome']}: RREO Anexo 01 indisponível ({exc})")
+        try:
+            funcao_linhas = cliente.rreo(codigo, ano, bimestre, tipo, anexos.ANEXO_RREO_FUNCAO)
+        except ErroFonte as exc:
+            falhas.append(f"{ente['nome']}: RREO Anexo 02 indisponível ({exc})")
+        if not balanco:
+            cidade["alertas"].append(
+                "O extrato registra a entrega, mas o Anexo 01 voltou vazio "
+                "ou indisponível: nenhum número de receita/despesa é "
+                "apresentado para esta cidade."
+            )
+        populacao, populacao_origem = _populacao_das_linhas(
+            balanco or funcao_linhas, ente, ano, cidade["alertas"]
+        )
+        receita = _valor(balanco, anexos.CONTA_RECEITA_TOTAL, anexos.COL_RECEITA_ATE_BIMESTRE)
+        empenhada = _valor(balanco, anexos.CONTA_DESPESA_TOTAL, anexos.COL_EMPENHADA_ATE_BIMESTRE)
+        liquidada = _valor(balanco, anexos.CONTA_DESPESA_TOTAL, anexos.COL_LIQUIDADA_ATE_BIMESTRE)
+        paga = _valor(balanco, anexos.CONTA_DESPESA_TOTAL, anexos.COL_PAGA_ATE_BIMESTRE)
+        cidade["populacao"] = populacao
+        cidade["populacao_origem"] = populacao_origem
+        cidade["receita_arrecadada"] = receita
+        cidade["receita_por_habitante"] = _per_capita(receita, populacao)
+        cidade["despesa_empenhada"] = empenhada
+        cidade["despesa_liquidada"] = liquidada
+        cidade["despesa_liquidada_por_habitante"] = _per_capita(liquidada, populacao)
+        cidade["despesa_paga"] = paga
+        cidade["resultado_execucao"] = (
+            round(receita - empenhada, 2)
+            if receita is not None and empenhada is not None
+            else None
+        )
+        funcoes, total_funcao, sem_registro = _funcoes_do_anexo02(funcao_linhas)
+        ordenadas = sorted(
+            funcoes.values(),
+            key=lambda f: f["liquidada"] if f["liquidada"] is not None else -1,
+            reverse=True,
+        )
+        cidade["total_liquidada_exceto_intra"] = total_funcao
+        cidade["funcoes"] = [
+            {
+                "codigo": f["codigo"],
+                "funcao": f["funcao"],
+                "empenhada": f["empenhada"],
+                "liquidada": f["liquidada"],
+                "percentual_do_total": _percentual(f["liquidada"], total_funcao),
+                "liquidada_por_habitante": _per_capita(f["liquidada"], populacao),
+            }
+            for f in ordenadas
+        ]
+        if sem_registro:
+            cidade["funcoes_sem_registro"] = sem_registro
+    else:
+        cidade["alertas"].append(
+            f"RREO do {bimestre}º bimestre de {ano} não consta no extrato "
+            f"de entregas ({situacao['situacao']}): ausência não é zero e "
+            "nenhum número fiscal é apresentado para esta cidade neste "
+            "recorte."
+        )
+    cidade["limites_lrf"] = _limites_resumo(
+        cliente, ente, entregas, ano, bimestre, hoje, falhas
+    )
+    cidade["entregas"] = _entregas_resumo(entregas, ano, hoje)
+    if len(ente["codigo_ibge"]) == 7:
+        cidade["cruzamento_sugerido"] = cruzamento_sugerido(ente["codigo_ibge"])
+    return cidade
+
+
+def _diferenca_percentual(valor: float | None, base: float | None) -> float | None:
+    if valor is None or base is None or base <= 0:
+        return None
+    return round(100.0 * (valor - base) / base, 2)
+
+
+def _funcao_por_habitante(cidade: dict[str, Any], nome_funcao: str) -> float | None:
+    for funcao in cidade.get("funcoes") or []:
+        if funcao["funcao"] == nome_funcao:
+            return funcao["liquidada_por_habitante"]
+    return None
+
+
+def comparar_cidades(
+    cidades: list[str] | str,
+    ano: int = 0,
+    bimestre: int = 0,
+    *,
+    cliente: ClienteSiconfi | None = None,
+    hoje: dt.date | None = None,
+) -> dict[str, Any]:
+    """Duas ou mais cidades no mesmo exercício e bimestre, sem ranking."""
+    cliente = cliente or cliente_padrao()
+    hoje = hoje or _hoje()
+    cliente.limpar_trilha()
+    if isinstance(cidades, str):
+        cidades = [parte.strip() for parte in cidades.split(";")]
+    pedidos = [str(c).strip() for c in (cidades or []) if str(c).strip()]
+    if not 2 <= len(pedidos) <= 5:
+        return {
+            "erro": (
+                "Informe de duas a cinco cidades para comparar, cada uma "
+                "pelo código IBGE ou por 'Nome/UF'."
+            ),
+            "fonte": montar_fonte(),
+        }
+    if bimestre and not 1 <= bimestre <= 6:
+        return {
+            "erro": "Bimestre fora do intervalo: use de 1 a 6 (ou 0 para o último entregue por todas).",
+            "fonte": montar_fonte(),
+        }
+    if ano and ano > hoje.year:
+        return {
+            "erro": f"Exercício {ano} ainda não começou; o ano corrente é {hoje.year}.",
+            "fonte": montar_fonte(),
+        }
+
+    entes: list[dict[str, Any]] = []
+    for pedido in pedidos:
+        codigo, nome, uf = _parse_cidade(pedido)
+        ente, erro = _resolver_ente(cliente, codigo, nome, uf)
+        if erro:
+            erro["cidade_informada"] = pedido
+            return erro
+        if any(e["codigo_ibge"] == ente["codigo_ibge"] for e in entes):
+            return {
+                "erro": f"Cidade repetida na comparação: {ente['nome']} ({ente['codigo_ibge']}).",
+                "fonte": montar_fonte(consultas=list(cliente.trilha)),
+            }
+        entes.append(ente)
+
+    # Exercício/bimestre comuns: sem ano, o exercício mais recente com
+    # bimestre entregue por todas; sem bimestre, o último comum entregue.
+    def entregas_do_ano(ano_tentativa: int) -> dict[str, list[dict[str, Any]]]:
+        return {
+            ente["codigo_ibge"]: _entregas_executivo(cliente, ente, ano_tentativa)
+            for ente in entes
+        }
+
+    def comuns(entregas_por_ente: dict[str, list[dict[str, Any]]]) -> list[int]:
+        conjuntos = [set(_periodos_rreo(e)) for e in entregas_por_ente.values()]
+        return sorted(set.intersection(*conjuntos)) if conjuntos else []
+
+    alertas: list[str] = []
+    if ano:
+        ano_escolhido = ano
+        entregas_por_ente = entregas_do_ano(ano_escolhido)
+    else:
+        ano_escolhido = hoje.year
+        entregas_por_ente = entregas_do_ano(ano_escolhido)
+        if bimestre:
+            todas_entregaram = all(
+                bimestre in _periodos_rreo(e) for e in entregas_por_ente.values()
+            )
+        else:
+            todas_entregaram = bool(comuns(entregas_por_ente))
+        if not todas_entregaram:
+            anteriores = entregas_do_ano(hoje.year - 1)
+            if bimestre:
+                serve = all(
+                    bimestre in _periodos_rreo(e) for e in anteriores.values()
+                )
+            else:
+                serve = bool(comuns(anteriores))
+            if serve:
+                ano_escolhido = hoje.year - 1
+                entregas_por_ente = anteriores
+                alertas.append(
+                    "Sem exercício informado, vale o mais recente com o "
+                    f"recorte entregue por todas as cidades: {ano_escolhido}."
+                )
+    if bimestre:
+        bimestre_escolhido = bimestre
+    else:
+        comuns_ano = comuns(entregas_por_ente)
+        if comuns_ano:
+            bimestre_escolhido = max(comuns_ano)
+        else:
+            todos = [
+                periodo
+                for entregas in entregas_por_ente.values()
+                for periodo in _periodos_rreo(entregas)
+            ]
+            bimestre_escolhido = (
+                max(todos)
+                if todos
+                else 6 if ano_escolhido < hoje.year
+                else max(1, min(6, (hoje.month - 1) // 2))
+            )
+            alertas.append(
+                "Nenhum bimestre foi entregue por todas as cidades neste "
+                f"exercício; o recorte mostrado é o {bimestre_escolhido}º "
+                "bimestre e a diferença percentual é recusada."
+            )
+
+    falhas: list[str] = []
+    coletadas = [
+        _coletar_cidade(
+            cliente, ente, entregas_por_ente[ente["codigo_ibge"]],
+            ano_escolhido, bimestre_escolhido, hoje, falhas,
+        )
+        for ente in entes
+    ]
+
+    # Comparabilidade: percentual comparativo só com recortes iguais.
+    motivos: list[str] = []
+    motivos_per_capita: list[str] = []
+    motivos_limites: list[str] = []
+    declaradas: list[str] = []
+    esferas = {c["ente"]["esfera"] for c in coletadas}
+    if len(esferas) > 1:
+        motivos.append(
+            "esferas diferentes ("
+            + ", ".join(sorted({c['ente']['esfera_nome'] for c in coletadas}))
+            + "): responsabilidades distintas, percentual comparativo recusado"
+        )
+        motivos_limites.append("esferas diferentes")
+    nao_entregues = [c for c in coletadas if not c["entregue"]]
+    if nao_entregues:
+        motivos.append(
+            "recorte não entregue por "
+            + ", ".join(
+                f"{c['ente']['nome']} ({c['situacao']})" for c in nao_entregues
+            )
+            + ": ausência não é zero"
+        )
+    sem_valores = [
+        c for c in coletadas
+        if c["entregue"]
+        and (c.get("receita_arrecadada") is None or c.get("despesa_liquidada") is None)
+    ]
+    if sem_valores:
+        motivos.append(
+            "Anexo 01 vazio ou indisponível em "
+            + ", ".join(c["ente"]["nome"] for c in sem_valores)
+        )
+    sem_populacao = [c for c in coletadas if c["entregue"] and not c.get("populacao")]
+    if sem_populacao:
+        motivos_per_capita.append(
+            "sem população confiável do exercício em "
+            + ", ".join(c["ente"]["nome"] for c in sem_populacao)
+            + ": per capita comparativo recusado, nunca estimado"
+        )
+    tipos = {c["tipo_demonstrativo"] for c in coletadas}
+    if len(tipos) > 1:
+        declaradas.append(
+            "tipos de demonstrativo diferentes ("
+            + " × ".join(sorted(tipos))
+            + "): os anexos usados são os mesmos conceitos, com menos "
+            "detalhe no simplificado"
+        )
+    populacoes = [c["populacao"] for c in coletadas if c.get("populacao")]
+    if len(populacoes) == len(coletadas) and min(populacoes) > 0:
+        razao = max(populacoes) / min(populacoes)
+        if razao >= 10:
+            declaradas.append(
+                f"portes muito diferentes (maior população {razao:.1f}× a "
+                "menor): valor absoluto engana, leia o per capita"
+            )
+            alertas.append(
+                "Cidades de portes muito diferentes: a comparação honesta "
+                "é a por habitante, com porte e população declarados."
+            )
+    fins_rgf = {
+        c["limites_lrf"].get("fim_do_periodo")
+        for c in coletadas
+        if c["limites_lrf"].get("entregue")
+    }
+    limites_todas = all(
+        c["limites_lrf"].get("entregue")
+        and (c["limites_lrf"].get("despesa_com_pessoal") or {}).get(
+            "percentual_sobre_rcl_ajustada"
+        )
+        is not None
+        for c in coletadas
+    )
+    if not limites_todas:
+        motivos_limites.append(
+            "RGF do recorte não entregue ou sem percentual de pessoal em "
+            + ", ".join(
+                c["ente"]["nome"]
+                for c in coletadas
+                if not c["limites_lrf"].get("entregue")
+                or (c["limites_lrf"].get("despesa_com_pessoal") or {}).get(
+                    "percentual_sobre_rcl_ajustada"
+                )
+                is None
+            )
+        )
+    elif len(fins_rgf) > 1:
+        motivos_limites.append(
+            "períodos do RGF terminam em datas diferentes ("
+            + ", ".join(sorted(f for f in fins_rgf if f))
+            + "): diferença de pontos percentuais recusada"
+        )
+
+    comparavel = not motivos
+    comparavel_per_capita = comparavel and not motivos_per_capita
+    comparavel_limites = not motivos_limites
+    base = coletadas[0]
+    diferencas: list[dict[str, Any]] = []
+    if comparavel or comparavel_limites:
+        for cidade in coletadas[1:]:
+            linha: dict[str, Any] = {
+                "codigo_ibge": cidade["ente"]["codigo_ibge"],
+                "cidade": cidade["ente"]["nome"],
+                "uf": cidade["ente"]["uf"],
+                "base_codigo_ibge": base["ente"]["codigo_ibge"],
+                "base_cidade": base["ente"]["nome"],
+            }
+            if comparavel:
+                linha["receita_diferenca_percentual_vs_base"] = _diferenca_percentual(
+                    cidade.get("receita_arrecadada"), base.get("receita_arrecadada")
+                )
+                linha["despesa_liquidada_diferenca_percentual_vs_base"] = (
+                    _diferenca_percentual(
+                        cidade.get("despesa_liquidada"), base.get("despesa_liquidada")
+                    )
+                )
+            if comparavel_per_capita:
+                linha["receita_por_habitante_diferenca_percentual_vs_base"] = (
+                    _diferenca_percentual(
+                        cidade.get("receita_por_habitante"),
+                        base.get("receita_por_habitante"),
+                    )
+                )
+                linha["despesa_liquidada_por_habitante_diferenca_percentual_vs_base"] = (
+                    _diferenca_percentual(
+                        cidade.get("despesa_liquidada_por_habitante"),
+                        base.get("despesa_liquidada_por_habitante"),
+                    )
+                )
+                linha["saude_por_habitante_diferenca_percentual_vs_base"] = (
+                    _diferenca_percentual(
+                        _funcao_por_habitante(cidade, "Saúde"),
+                        _funcao_por_habitante(base, "Saúde"),
+                    )
+                )
+                linha["educacao_por_habitante_diferenca_percentual_vs_base"] = (
+                    _diferenca_percentual(
+                        _funcao_por_habitante(cidade, "Educação"),
+                        _funcao_por_habitante(base, "Educação"),
+                    )
+                )
+            if comparavel_limites:
+                pessoal = cidade["limites_lrf"]["despesa_com_pessoal"][
+                    "percentual_sobre_rcl_ajustada"
+                ]
+                pessoal_base = base["limites_lrf"]["despesa_com_pessoal"][
+                    "percentual_sobre_rcl_ajustada"
+                ]
+                linha["pessoal_diferenca_pontos_percentuais_vs_base"] = round(
+                    pessoal - pessoal_base, 2
+                )
+                divida = (cidade["limites_lrf"].get("divida_consolidada_liquida") or {}).get(
+                    "percentual_sobre_rcl_ajustada"
+                )
+                divida_base = (
+                    base["limites_lrf"].get("divida_consolidada_liquida") or {}
+                ).get("percentual_sobre_rcl_ajustada")
+                linha["divida_diferenca_pontos_percentuais_vs_base"] = (
+                    round(divida - divida_base, 2)
+                    if divida is not None and divida_base is not None
+                    else None
+                )
+            diferencas.append(linha)
+
+    if ano_escolhido == hoje.year and bimestre_escolhido < 6:
+        alertas.append(
+            "Exercício em andamento: valores acumulados até o bimestre, "
+            "não o resultado final do ano."
+        )
+    if not comparavel:
+        alertas.append(
+            "Diferença percentual entre as cidades recusada: "
+            + "; ".join(motivos)
+            + ". Os valores de cada cidade seguem com o recorte declarado."
+        )
+
+    metodo = (
+        "Mesmo exercício e bimestre do RREO para todas as cidades, "
+        "confirmados no extrato de entregas de cada uma: receita e despesa "
+        "por etapa do Anexo 01, despesa por função com per capita do "
+        "Anexo 02 (população do próprio relatório), limites da LRF do RGF "
+        "Anexo 06 no período que fecha junto ou logo antes do bimestre, e "
+        "entregas do extrato. Diferença percentual contra a primeira "
+        "cidade só quando os recortes são comparáveis; percentual dentro "
+        "de cada cidade (função sobre o total, limite sobre a RCL) é da "
+        "própria fonte e não é comparação entre cidades. Ordem informada, "
+        "sem ranking."
+    )
+    resposta: dict[str, Any] = {
+        "exercicio": ano_escolhido,
+        "bimestre": bimestre_escolhido,
+        "periodo": f"{bimestre_escolhido}º bimestre de {ano_escolhido}",
+        "execucao_em_andamento": ano_escolhido == hoje.year and bimestre_escolhido < 6,
+        "comparabilidade": {
+            "comparavel": comparavel,
+            "comparavel_per_capita": comparavel_per_capita,
+            "comparavel_limites_lrf": comparavel_limites,
+            "motivos_recusa": motivos,
+            "motivos_recusa_per_capita": motivos_per_capita,
+            "motivos_recusa_limites_lrf": motivos_limites,
+            "diferencas_declaradas": declaradas,
+            "criterio": (
+                "Mesmo exercício e bimestre entregues por todas, mesma "
+                "esfera e valores presentes; per capita exige população "
+                "do exercício de todas; limites exigem RGF entregue com "
+                "o mesmo fim de período."
+            ),
+        },
+        "cidades": coletadas,
+        "resumo_por_cidade": [
+            {
+                "codigo_ibge": c["ente"]["codigo_ibge"],
+                "cidade": c["ente"]["nome"],
+                "uf": c["ente"]["uf"],
+                "esfera": c["ente"]["esfera_nome"],
+                "populacao": c.get("populacao"),
+                "entregue": c["entregue"],
+                "situacao": c["situacao"],
+                "tipo_demonstrativo": c["tipo_demonstrativo"],
+                "receita_arrecadada": c.get("receita_arrecadada"),
+                "receita_por_habitante": c.get("receita_por_habitante"),
+                "despesa_empenhada": c.get("despesa_empenhada"),
+                "despesa_liquidada": c.get("despesa_liquidada"),
+                "despesa_liquidada_por_habitante": c.get(
+                    "despesa_liquidada_por_habitante"
+                ),
+                "despesa_paga": c.get("despesa_paga"),
+                "resultado_execucao": c.get("resultado_execucao"),
+            }
+            for c in coletadas
+        ],
+        "funcoes_por_cidade": [
+            {
+                "codigo_ibge": c["ente"]["codigo_ibge"],
+                "cidade": c["ente"]["nome"],
+                "uf": c["ente"]["uf"],
+                **funcao,
+            }
+            for c in coletadas
+            for funcao in c.get("funcoes") or []
+        ],
+        "limites_por_cidade": [
+            {
+                "codigo_ibge": c["ente"]["codigo_ibge"],
+                "cidade": c["ente"]["nome"],
+                "uf": c["ente"]["uf"],
+                "entregue": c["limites_lrf"].get("entregue"),
+                "situacao": c["limites_lrf"].get("situacao"),
+                "tipo_demonstrativo": c["limites_lrf"].get("tipo_demonstrativo"),
+                "periodicidade": c["limites_lrf"].get("periodicidade"),
+                "periodo": c["limites_lrf"].get("periodo"),
+                "fim_do_periodo": c["limites_lrf"].get("fim_do_periodo"),
+                "pessoal_percentual_sobre_rcl_ajustada": (
+                    c["limites_lrf"].get("despesa_com_pessoal") or {}
+                ).get("percentual_sobre_rcl_ajustada"),
+                "pessoal_situacao": (
+                    c["limites_lrf"].get("despesa_com_pessoal") or {}
+                ).get("situacao"),
+                "divida_percentual_sobre_rcl_ajustada": (
+                    c["limites_lrf"].get("divida_consolidada_liquida") or {}
+                ).get("percentual_sobre_rcl_ajustada"),
+            }
+            for c in coletadas
+        ],
+        "entregas_por_cidade": [
+            {
+                "codigo_ibge": c["ente"]["codigo_ibge"],
+                "cidade": c["ente"]["nome"],
+                "uf": c["ente"]["uf"],
+                "relatorio": entrega["relatorio"],
+                "tipo_demonstrativo": entrega["tipo_demonstrativo"],
+                "periodicidade": entrega["periodicidade"],
+                "periodos_entregues": ",".join(
+                    str(p) for p in entrega["periodos_entregues"]
+                ),
+                "ultimo_periodo_entregue": entrega["ultimo_periodo_entregue"],
+                "situacao_ultimo_periodo": entrega["situacao_ultimo_periodo"],
+                "data_ultima_entrega": entrega["data_ultima_entrega"],
+                "faltando_apos_prazo_referencia": ",".join(
+                    str(p) for p in entrega["faltando_apos_prazo_referencia"]
+                ),
+            }
+            for c in coletadas
+            for entrega in c["entregas"]
+        ],
+        "comparacao": {
+            "base_codigo_ibge": base["ente"]["codigo_ibge"],
+            "base_cidade": base["ente"]["nome"],
+            "leitura": (
+                "Diferenças contra a primeira cidade informada, na ordem "
+                "informada e sem ranking: porte, responsabilidades e "
+                "contexto local diferem, e número maior não é número "
+                "melhor. Pontos percentuais são diferença de percentuais "
+                "da LRF, não variação percentual."
+            ),
+        },
+        "diferencas_vs_base": diferencas,
+        "cruzamentos_sugeridos": [
+            c["cruzamento_sugerido"] for c in coletadas if "cruzamento_sugerido" in c
+        ],
+        "alertas": alertas,
+        "fonte": montar_fonte(
+            exercicio=ano_escolhido,
+            periodo=f"{bimestre_escolhido}º bimestre de {ano_escolhido}",
+            metodo=metodo,
+            consultas=list(cliente.trilha),
+            falhas=falhas or None,
+        ),
+    }
+    if falhas:
+        resposta["falhas_parciais"] = falhas
+    if falhas or nao_entregues:
+        resposta["parcial"] = True
+    return resposta
+
+
 # ------------------------------------------------------- cobertura/método
 
 
@@ -1435,8 +2179,9 @@ def cobertura_e_metodologia() -> dict[str, Any]:
         "estado_do_projeto": (
             "Versão 0.1.0 (26/12/2026): MVP com as oito ferramentas "
             "iniciais, publicado no PyPI e no registro MCP. Spike de "
-            "validação da fonte concluído em 25/12/2026; comparar cidades "
-            "e testes em clientes são os próximos passos do roadmap."
+            "validação da fonte concluído em 25/12/2026. "
+            "comparar_cidades implementada depois da 0.1.0, ainda não "
+            "lançada; testes em clientes são o próximo passo do roadmap."
         ),
         "ferramentas": [
             "buscar_ente",
@@ -1446,6 +2191,7 @@ def cobertura_e_metodologia() -> dict[str, Any]:
             "limites_lrf",
             "entregas_e_prazos",
             "historico_fiscal",
+            "comparar_cidades",
             "cobertura_e_metodologia",
         ],
         "fonte": montar_fonte(
@@ -1484,7 +2230,7 @@ def cobertura_e_metodologia() -> dict[str, Any]:
                     "responde": "entrega, atraso, retificação e ausência — vazio nunca se interpreta sem ele",
                 },
             ],
-            "fora_do_mvp": "MSC (Matriz de Saldos Contábeis), detalhe contábil mensal de valor cidadão baixo; comparação entre cidades e ranking são itens seguintes do roadmap.",
+            "fora_do_mvp": "MSC (Matriz de Saldos Contábeis), detalhe contábil mensal de valor cidadão baixo; ranking de municípios da UF é item seguinte do roadmap, sempre com denominador declarado.",
         },
         "identificadores": {
             "chave_principal": "código IBGE do município (7 dígitos) ou da UF (2 dígitos)",
@@ -1502,6 +2248,7 @@ def cobertura_e_metodologia() -> dict[str, Any]:
             "Tipo de demonstrativo e periodicidade vêm do extrato de entregas; município pequeno entrega simplificado, com RGF semestral.",
             "Função e subfunção do Anexo 02 são separadas pela lista oficial das 28 funções, nunca somando a lista plana inteira.",
             "Valores em série histórica são nominais e declarados como nominais, sem correção monetária embutida.",
+            "Comparação entre cidades usa o mesmo exercício e bimestre para todas, na ordem informada e sem ranking; diferença percentual só com recortes comparáveis (mesmo período entregue, mesma esfera), per capita só com população do exercício de todas e pontos percentuais da LRF só com RGF de mesmo fim de período — recorte diferente recusa o percentual e declara o motivo.",
             "Cache longo por endpoint (dado bimestral), erro e vazio nunca cacheados; SICONFI_CACHE_SEGUNDOS=0 desliga.",
         ],
         "limitacoes": [

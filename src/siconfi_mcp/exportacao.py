@@ -27,6 +27,7 @@ TITULOS = {
     "limites_lrf": "SICONFI — limites da LRF",
     "entregas_e_prazos": "SICONFI — entregas e prazos",
     "historico_fiscal": "SICONFI — histórico fiscal",
+    "comparar_cidades": "SICONFI — comparar cidades",
 }
 
 # Chaves que nunca viram seção própria: a fonte vai no cabeçalho do conteúdo

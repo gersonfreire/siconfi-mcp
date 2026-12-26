@@ -43,6 +43,7 @@ def test_ferramentas_registradas() -> None:
         "limites_lrf",
         "entregas_e_prazos",
         "historico_fiscal",
+        "comparar_cidades",
         "cobertura_e_metodologia",
     }
 

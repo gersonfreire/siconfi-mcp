@@ -41,8 +41,9 @@ package shared with the sibling projects is wired: Markdown/CSV `formato`
 with the source inside the content and partiality flagged, a star request
 in the response (once per session, on the fifth successful response;
 `SICONFI_PEDIDO_ESTRELA=0` disables it), structured `cruzamento_sugerido`
-by IBGE code and three prompts (roteiros). Next: city comparisons and client
-tests ([ROADMAP.md](ROADMAP.md)).
+by IBGE code and three prompts (roteiros). `comparar_cidades` was
+implemented after 0.1.0 and is not released yet. Next: client tests
+([ROADMAP.md](ROADMAP.md)).
 
 - **Proven:** the API answers without identification; totals match across
   annexes to the cent in the tested cases; entity population comes in the
@@ -71,9 +72,10 @@ tests ([ROADMAP.md](ROADMAP.md)).
 8. “How much was committed, liquidated and paid — and how much was left in
    restos a pagar (carry-over payables)?”
 
-## Tools (MVP)
+## Tools
 
-Eight tools, following the sibling projects' conventions: a `fonte` (source)
+Nine tools (the eight MVP tools plus `comparar_cidades`, not released yet),
+following the sibling projects' conventions: a `fonte` (source)
 block in every response including errors, Markdown/CSV `formato`, declared
 partial failure, declared period and population, rich descriptions with a
 tested cap.
@@ -87,6 +89,7 @@ tested cap.
 | `limites_lrf` | Personnel and debt over net current revenue vs LRF limits, with alert bands | available |
 | `entregas_e_prazos` | RREO, RGF and DCA filings, delays and rectifications | available |
 | `historico_fiscal` | Series by fiscal year/period, nominal values declared as nominal | available |
+| `comparar_cidades` | Two to five cities in the same fiscal year and bimester: revenue, function spending per inhabitant, LRF limits and filings, no ranking; percentage differences only when the cuts are comparable | implemented, not released yet |
 | `cobertura_e_metodologia` | What the source covers, freshness, honest limits and official link | **available** |
 
 ## Honest limits
