@@ -29,11 +29,11 @@ maintainer know it is being used.
 
 ## Project status and validation
 
-**Version 0.4.0 (2026-12-26)**: eleven published tools — the eight initial
+**Version 0.5.0 (2026-12-26)**: twelve published tools — the eight initial
 MVP tools (0.1.0) plus `comparar_cidades` (0.2.0),
-`dependencia_transferencias` (0.3.0) and `ranking_municipios_uf` —
-published on PyPI and the MCP registry. `dinheiro_federal_na_cidade` is
-implemented after 0.4.0 and not yet released. The source-validation spike
+`dependencia_transferencias` (0.3.0), `ranking_municipios_uf` (0.4.0)
+and `dinheiro_federal_na_cidade` — published on PyPI and the MCP
+registry. The source-validation spike
 was completed on 2026-12-25 with real keyless queries: endpoints,
 annex-to-question mapping, population for per capita figures, rectification
 and missing-delivery behaviour are documented in
@@ -45,7 +45,7 @@ package shared with the sibling projects is wired: Markdown/CSV `formato`
 with the source inside the content and partiality flagged, a star request
 in the response (once per session, on the fifth successful response;
 `SICONFI_PEDIDO_ESTRELA=0` disables it), structured `cruzamento_sugerido`
-by IBGE code and three prompts (roteiros). Next: client tests
+by IBGE code and four prompts (roteiros). Next: client tests
 ([ROADMAP.md](ROADMAP.md)).
 
 - **Proven:** the API answers without identification; totals match across
@@ -79,12 +79,10 @@ by IBGE code and three prompts (roteiros). Next: client tests
 
 ## Tools
 
-Eleven published tools (the eight MVP tools plus `comparar_cidades`, from
-0.2.0, `dependencia_transferencias`, from 0.3.0, and
-`ranking_municipios_uf`, from 0.4.0) plus `dinheiro_federal_na_cidade`,
-implemented after 0.4.0 and not yet released, following the sibling
-projects'
-conventions: a `fonte` (source) block in every response including errors, Markdown/CSV `formato`, declared
+Twelve published tools (the eight MVP tools plus `comparar_cidades`, from
+0.2.0, `dependencia_transferencias`, from 0.3.0,
+`ranking_municipios_uf`, from 0.4.0, and `dinheiro_federal_na_cidade`,
+from 0.5.0), following the sibling projects' conventions: a `fonte` (source) block in every response including errors, Markdown/CSV `formato`, declared
 partial failure, declared period and population, rich descriptions with a
 tested cap.
 
@@ -100,7 +98,7 @@ tested cap.
 | `comparar_cidades` | Two to five cities in the same fiscal year and bimester: revenue, function spending per inhabitant, LRF limits and filings, no ranking; percentage differences only when the cuts are comparable | available |
 | `dependencia_transferencias` | How much revenue comes from transfers (current and capital) and how much is own revenue, with origin (Union, states) and a 12-month detail of FPM, ICMS, IPVA and FUNDEB against IPTU, ISS, ITBI and IRRF; percentages only on a comparable cut, refused with a reason otherwise | available |
 | `ranking_municipios_uf` | Ranking of a state's municipalities on one indicator (revenue, liquidated spending, health or education per inhabitant, or transfer dependence), same fiscal year and bimester, with a declared denominator — included out of how many municipalities —, exclusions with reasons and a highlighted city | available |
-| `dinheiro_federal_na_cidade` | Federal money the entity declares receiving (current transfers from the Union), share of revenue and per inhabitant, 12-month FPM on a separate basis and an optional confrontation with a Portal da Transparência value supplied by the caller; a difference only on comparable cuts, refused with reasons and no difference field otherwise | implemented, not yet released |
+| `dinheiro_federal_na_cidade` | Federal money the entity declares receiving (current transfers from the Union), share of revenue and per inhabitant, 12-month FPM on a separate basis and an optional confrontation with a Portal da Transparência value supplied by the caller; a difference only on comparable cuts, refused with reasons and no difference field otherwise | available |
 | `cobertura_e_metodologia` | What the source covers, freshness, honest limits and official link | **available** |
 
 ## Honest limits

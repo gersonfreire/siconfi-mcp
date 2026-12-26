@@ -30,12 +30,11 @@ mantém a saber que ele está sendo usado.
 
 ## Estado do projeto e validação
 
-**Versão 0.4.0 (26/12/2026)**, publicada no PyPI e no registro MCP: onze
+**Versão 0.5.0 (26/12/2026)**, publicada no PyPI e no registro MCP: doze
 ferramentas publicadas — as oito iniciais do MVP (0.1.0),
-`comparar_cidades` (0.2.0), `dependencia_transferencias` (0.3.0) e
-`ranking_municipios_uf`. `dinheiro_federal_na_cidade` está implementada
-depois da 0.4.0 e ainda não foi lançada. O spike de validação da
-fonte foi concluído em 25/12/2026 com consultas reais sem chave: endpoints,
+`comparar_cidades` (0.2.0), `dependencia_transferencias` (0.3.0),
+`ranking_municipios_uf` (0.4.0) e `dinheiro_federal_na_cidade`. O spike de
+validação da fonte foi concluído em 25/12/2026 com consultas reais sem chave: endpoints,
 mapa anexo × pergunta, população para o per capita, retificação e ausência
 provados em [docs/validacao-fonte-siconfi.md](docs/validacao-fonte-siconfi.md).
 As ferramentas estão implementadas e as oito iniciais conferidas contra a API
@@ -44,7 +43,7 @@ demonstrativo simplificado), com testes offline. O pacote genérico dos
 projetos irmãos está ligado: `formato` Markdown/CSV com a fonte dentro do
 conteúdo e parcialidade sinalizada, pedido de estrela na resposta (uma vez
 por sessão, na quinta resposta com sucesso; `SICONFI_PEDIDO_ESTRELA=0`
-desliga), `cruzamento_sugerido` estruturado pelo código IBGE e três
+desliga), `cruzamento_sugerido` estruturado pelo código IBGE e quatro
 roteiros. Próximo passo: testes em clientes de verdade
 ([ROADMAP.md](ROADMAP.md)).
 
@@ -78,11 +77,10 @@ roteiros. Próximo passo: testes em clientes de verdade
 
 ## Ferramentas
 
-Onze ferramentas publicadas (as oito do MVP, `comparar_cidades`, da
-0.2.0, `dependencia_transferencias`, da 0.3.0, e
-`ranking_municipios_uf`, da 0.4.0) e `dinheiro_federal_na_cidade`
-implementada depois da 0.4.0, ainda não lançada, no padrão dos projetos
-irmãos:
+Doze ferramentas publicadas (as oito do MVP, `comparar_cidades`, da
+0.2.0, `dependencia_transferencias`, da 0.3.0,
+`ranking_municipios_uf`, da 0.4.0, e `dinheiro_federal_na_cidade`, da
+0.5.0), no padrão dos projetos irmãos:
 bloco `fonte` em toda resposta (inclusive erro), `formato` Markdown/CSV, falha parcial declarada,
 período e população declarados, descrições ricas com teto testado.
 
@@ -98,7 +96,7 @@ período e população declarados, descrições ricas com teto testado.
 | `comparar_cidades` | Duas a cinco cidades no mesmo exercício e bimestre: receita, função com per capita, limites e entregas, sem ranking; diferença percentual só com recortes comparáveis | disponível |
 | `dependencia_transferencias` | Quanto da receita vem de transferências (correntes e de capital) e quanto é receita própria, com origem (União, estados) e detalhe de 12 meses de FPM, ICMS, IPVA e FUNDEB contra IPTU, ISS, ITBI e IRRF; percentual só com recorte comparável, recusado com motivo fora disso | disponível |
 | `ranking_municipios_uf` | Posição dos municípios da UF num indicador (receita, despesa liquidada, saúde ou educação por habitante, ou dependência de transferências), mesmo exercício e bimestre, com denominador declarado — incluídos de quantos municípios da UF —, excluídos com motivo e cidade destacada | disponível |
-| `dinheiro_federal_na_cidade` | Dinheiro federal declarado pelo ente (transferências correntes da União), percentual da receita e por habitante, FPM de 12 meses em base separada e confronto opcional com valor do Portal da Transparência informado por quem consulta; diferença só com recortes comparáveis, recusada com motivos e nenhum campo de diferença fora disso | implementada, ainda não lançada |
+| `dinheiro_federal_na_cidade` | Dinheiro federal declarado pelo ente (transferências correntes da União), percentual da receita e por habitante, FPM de 12 meses em base separada e confronto opcional com valor do Portal da Transparência informado por quem consulta; diferença só com recortes comparáveis, recusada com motivos e nenhum campo de diferença fora disso | disponível |
 | `cobertura_e_metodologia` | O que a fonte cobre, frescor, limites honestos e link oficial | **disponível** |
 
 ## Limites honestos

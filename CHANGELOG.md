@@ -7,6 +7,8 @@ novo sobe a minor, correção e documentação sobem a patch.
 
 ## [Não lançado]
 
+## [0.5.0] - 2026-12-26
+
 ### Adicionado
 
 - `dinheiro_federal_na_cidade`: o dinheiro federal que o ente declara
@@ -135,6 +137,7 @@ novo sobe a minor, correção e documentação sobem a patch.
   no GHCR (stdio, usuário não-root, sem base local), com actions fixadas
   por SHA de commit e Dependabot semanal.
 
+[0.5.0]: https://github.com/gersonfreire/siconfi-mcp/releases/tag/v0.5.0
 [0.4.0]: https://github.com/gersonfreire/siconfi-mcp/releases/tag/v0.4.0
 [0.3.0]: https://github.com/gersonfreire/siconfi-mcp/releases/tag/v0.3.0
 [0.2.0]: https://github.com/gersonfreire/siconfi-mcp/releases/tag/v0.2.0

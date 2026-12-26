@@ -69,7 +69,7 @@ por último, com o modo local gratuito e completo.
   consultas na primeira vez. Ranking recusado com menos de dois
   municípios comparáveis.
 - **6. Dinheiro federal na cidade (cruzamento com o portal)** —
-  implementado depois da 0.4.0 (26/12/2026), ainda não lançado:
+  publicado na 0.5.0 (26/12/2026) no GitHub, no PyPI e no registro MCP:
   `dinheiro_federal_na_cidade` mostra o que o ente declara ter recebido
   da União como transferência corrente (Anexo 01, acumulado até o
   bimestre), percentual da receita e por habitante, capital só como
