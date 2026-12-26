@@ -48,8 +48,9 @@ por último, com o modo local gratuito e completo.
   período (quadrimestre e semestre que fecham em 31/12 comparáveis, tipo
   de demonstrativo e porte declarados). Recorte diferente recusa o
   percentual e declara o motivo, mantendo os valores de cada cidade.
-- **4. Dependência de transferências** — implementado em 26/12/2026,
-  depois da 0.2.0 e ainda não lançado: `dependencia_transferencias` põe
+- **4. Dependência de transferências** — publicado na 0.3.0
+  (26/12/2026) no GitHub, no PyPI e no registro MCP:
+  `dependencia_transferencias` põe
   transferências correntes e de capital sobre a receita exceto
   intra-orçamentárias do mesmo bimestre (RREO Anexo 01), com a receita
   própria ao lado, origem das correntes com resíduo não detalhado

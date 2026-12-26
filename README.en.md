@@ -29,10 +29,9 @@ maintainer know it is being used.
 
 ## Project status and validation
 
-**Version 0.2.0 (2026-12-26)**: nine tools — the eight initial MVP tools
-(0.1.0) plus `comparar_cidades` — published on PyPI and the MCP registry.
-`dependencia_transferencias` is implemented after 0.2.0, not yet
-released. The source-validation spike
+**Version 0.3.0 (2026-12-26)**: ten tools — the eight initial MVP tools
+(0.1.0) plus `comparar_cidades` (0.2.0) and `dependencia_transferencias`
+— published on PyPI and the MCP registry. The source-validation spike
 was completed on 2026-12-25 with real keyless queries: endpoints,
 annex-to-question mapping, population for per capita figures, rectification
 and missing-delivery behaviour are documented in
@@ -76,9 +75,8 @@ by IBGE code and three prompts (roteiros). Next: client tests
 
 ## Tools
 
-Nine published tools (the eight MVP tools plus `comparar_cidades`, from
-0.2.0), plus `dependencia_transferencias` implemented and not yet
-released,
+Ten published tools (the eight MVP tools plus `comparar_cidades`, from
+0.2.0, and `dependencia_transferencias`, from 0.3.0),
 following the sibling projects' conventions: a `fonte` (source)
 block in every response including errors, Markdown/CSV `formato`, declared
 partial failure, declared period and population, rich descriptions with a
@@ -94,7 +92,7 @@ tested cap.
 | `entregas_e_prazos` | RREO, RGF and DCA filings, delays and rectifications | available |
 | `historico_fiscal` | Series by fiscal year/period, nominal values declared as nominal | available |
 | `comparar_cidades` | Two to five cities in the same fiscal year and bimester: revenue, function spending per inhabitant, LRF limits and filings, no ranking; percentage differences only when the cuts are comparable | available |
-| `dependencia_transferencias` | How much revenue comes from transfers (current and capital) and how much is own revenue, with origin (Union, states) and a 12-month detail of FPM, ICMS, IPVA and FUNDEB against IPTU, ISS, ITBI and IRRF; percentages only on a comparable cut, refused with a reason otherwise | implemented, not yet released |
+| `dependencia_transferencias` | How much revenue comes from transfers (current and capital) and how much is own revenue, with origin (Union, states) and a 12-month detail of FPM, ICMS, IPVA and FUNDEB against IPTU, ISS, ITBI and IRRF; percentages only on a comparable cut, refused with a reason otherwise | available |
 | `cobertura_e_metodologia` | What the source covers, freshness, honest limits and official link | **available** |
 
 ## Honest limits
