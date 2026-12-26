@@ -37,7 +37,12 @@ provados em [docs/validacao-fonte-siconfi.md](docs/validacao-fonte-siconfi.md).
 O próximo item é o MVP com as oito ferramentas iniciais
 ([ROADMAP.md](ROADMAP.md), item 2). Por enquanto o servidor expõe só
 `cobertura_e_metodologia`, que declara o que a fonte cobre e os limites
-honestos; nenhuma ferramenta de consulta fiscal foi anunciada ainda.
+honestos; nenhuma ferramenta de consulta fiscal foi anunciada ainda. O
+pacote genérico dos projetos irmãos já está ligado: `formato`
+Markdown/CSV com a fonte dentro do conteúdo e parcialidade sinalizada,
+pedido de estrela na resposta (uma vez por sessão, na quinta resposta com
+sucesso; `SICONFI_PEDIDO_ESTRELA=0` desliga), `cruzamento_sugerido`
+estruturado pelo código IBGE e três roteiros.
 
 - **Provado:** a API responde sem identificação; os totais conferem entre
   anexos ao centavo nos casos provados; a população do ente vem na própria

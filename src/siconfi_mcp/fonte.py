@@ -6,10 +6,12 @@ do servidor, com período, população e limitações declarados.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
+from .config import URL_FONTE_OFICIAL
+
 FONTE_OFICIAL = "Secretaria do Tesouro Nacional — SICONFI, API de dados abertos"
-URL_FONTE_OFICIAL = "https://apidatalake.tesouro.gov.br/docs/siconfi/"
 
 LIMITACOES = [
     "Dado autodeclarado pelo ente ao SICONFI; não é auditoria.",
@@ -38,3 +40,29 @@ def montar_fonte(
     if metodo:
         fonte["metodo"] = metodo
     return fonte
+
+
+PROJETOS_IRMAOS = [
+    "mcp-portal-transparencia",
+    "preco-na-bomba-mcp",
+    "escola-da-minha-cidade-mcp",
+]
+
+
+def cruzamento_sugerido(codigo_ibge: str) -> dict[str, Any]:
+    """Handoff estruturado para os projetos irmãos, pelo código IBGE.
+
+    Vai nas respostas com município. Nenhum servidor chama o outro: quem
+    cruza é o assistente, com os conectores instalados lado a lado.
+    """
+    digitos = re.sub(r"\D", "", codigo_ibge or "")
+    return {
+        "identificador": {"tipo": "codigo_ibge_municipio", "valor": digitos},
+        "projetos_irmaos": list(PROJETOS_IRMAOS),
+        "pergunta": (
+            "Consultar este município nos conectores irmãos: dinheiro federal "
+            "que chegou à cidade (Portal da Transparência), custo de "
+            "abastecer e cozinhar (Preço na Bomba) e escolas e IDEB da rede "
+            "(Escola da Minha Cidade)."
+        ),
+    }

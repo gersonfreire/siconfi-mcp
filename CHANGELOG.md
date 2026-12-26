@@ -18,6 +18,13 @@ novo sobe a minor, correção e documentação sobem a patch.
   em 25/12/2026 com consultas reais sem chave: endpoints, mapa anexo ×
   pergunta, população para o per capita, retificação, ausência e limites
   honestos medidos.
+- Pacote genérico dos projetos irmãos ligado: exportação Markdown/CSV
+  (`formato`, fonte dentro do conteúdo, parcialidade sinalizada, coluna
+  `secao` no CSV), pedido de estrela na resposta (quinta resposta com
+  sucesso, uma vez por sessão, `SICONFI_PEDIDO_ESTRELA=0` desliga;
+  exportação e erro não contam nem carregam o pedido),
+  `cruzamento_sugerido` estruturado pelo código IBGE para as respostas com
+  município e três roteiros.
 - Servidor mínimo via stdio com a ferramenta `cobertura_e_metodologia`, que
   declara cobertura, frescor e limites da fonte com bloco `fonte`. As demais
   ferramentas do MVP ainda não foram anunciadas (item 2 do roadmap).

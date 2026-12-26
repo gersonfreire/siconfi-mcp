@@ -37,7 +37,12 @@ behaviour are documented in
 Next is the MVP with the eight initial tools ([ROADMAP.md](ROADMAP.md), item 2).
 For now the server only exposes `cobertura_e_metodologia`, which declares what
 the source covers and its honest limits; no fiscal query tool has been
-announced yet.
+announced yet. The generic package shared with the sibling projects is
+already wired: Markdown/CSV `formato` with the source inside the content
+and partiality flagged, a star request in the response (once per session,
+on the fifth successful response; `SICONFI_PEDIDO_ESTRELA=0` disables
+it), structured `cruzamento_sugerido` by IBGE code and three prompts
+(roteiros).
 
 - **Proven:** the API answers without identification; totals match across
   annexes to the cent in the tested cases; entity population comes in the
