@@ -11,6 +11,7 @@ dependência nova para falar com uma API JSON simples.
 from __future__ import annotations
 
 import json
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -97,6 +98,9 @@ class ClienteSiconfi:
         # Trilha da consulta em andamento: cada chamada vira uma entrada do
         # bloco fonte (endpoint, parâmetros, registros, cache).
         self.trilha: list[dict[str, Any]] = []
+        # O ranking da UF consulta municípios em paralelo (concorrência
+        # limitada): cache e trilha são protegidos por trava.
+        self._trava = threading.Lock()
 
     def limpar_trilha(self) -> None:
         self.trilha = []
@@ -118,18 +122,22 @@ class ClienteSiconfi:
         chave = (caminho, tuple(sorted((k, str(v)) for k, v in limpos.items())))
         ttl = self._ttl(caminho)
         agora = self._relogio()
-        if ttl > 0 and chave in self._cache:
-            guardado_em, linhas = self._cache[chave]
-            if agora - guardado_em < ttl:
-                self.trilha.append(
-                    {
-                        "consulta": caminho,
-                        "parametros": dict(limpos),
-                        "registros": len(linhas),
-                        "cache": True,
-                    }
-                )
-                return [dict(linha) for linha in linhas]
+        if ttl > 0:
+            with self._trava:
+                guardado = self._cache.get(chave)
+            if guardado is not None:
+                guardado_em, linhas = guardado
+                if agora - guardado_em < ttl:
+                    with self._trava:
+                        self.trilha.append(
+                            {
+                                "consulta": caminho,
+                                "parametros": dict(limpos),
+                                "registros": len(linhas),
+                                "cache": True,
+                            }
+                        )
+                    return [dict(linha) for linha in linhas]
 
         linhas: list[dict[str, Any]] = []
         offset = 0
@@ -147,17 +155,18 @@ class ClienteSiconfi:
                 break
             offset += len(itens)
 
-        self.trilha.append(
-            {
-                "consulta": caminho,
-                "parametros": dict(limpos),
-                "registros": len(linhas),
-                "paginas_lidas": paginas,
-                "cache": False,
-            }
-        )
-        if ttl > 0 and linhas:
-            self._cache[chave] = (agora, [dict(linha) for linha in linhas])
+        with self._trava:
+            self.trilha.append(
+                {
+                    "consulta": caminho,
+                    "parametros": dict(limpos),
+                    "registros": len(linhas),
+                    "paginas_lidas": paginas,
+                    "cache": False,
+                }
+            )
+            if ttl > 0 and linhas:
+                self._cache[chave] = (agora, [dict(linha) for linha in linhas])
         return linhas
 
     # Atalhos por endpoint, com os parâmetros obrigatórios sempre completos

@@ -11,12 +11,11 @@ por último, com o modo local gratuito e completo.
 
 | Prioridade | Item | Tipo | Valor | Complexidade |
 |---|---|---|---|---|
-| 1 | 5. Ranking de municípios da UF com denominador declarado | Recurso | 3 | 3 |
-| 2 | 6. Dinheiro federal na cidade (cruzamento com o portal) | Recurso | 4 | 4 |
-| 3 | 8. Testar clientes MCP de verdade, com versão e data | Validação | 3 | 3 |
-| 4 | 9. HTTP protegido | Fundação | 3 | 4 |
-| 5 | 10. Doações pelo Patreon ligadas ao GitHub | Sustentação | 2 | 1 |
-| 6 | 11. Recursos gratuitos e pagos com autenticação OAuth | Sustentação | 3 | 5 |
+| 1 | 6. Dinheiro federal na cidade (cruzamento com o portal) | Recurso | 4 | 4 |
+| 2 | 8. Testar clientes MCP de verdade, com versão e data | Validação | 3 | 3 |
+| 3 | 9. HTTP protegido | Fundação | 3 | 4 |
+| 4 | 10. Doações pelo Patreon ligadas ao GitHub | Sustentação | 2 | 1 |
+| 5 | 11. Recursos gratuitos e pagos com autenticação OAuth | Sustentação | 3 | 5 |
 
 ## Já feito
 
@@ -58,6 +57,18 @@ por último, com o modo local gratuito e completo.
   IPVA e FUNDEB contra IPTU, ISS, ITBI e IRRF) em base separada.
   Percentual só com recorte comparável; conta ausente ou denominador não
   positivo recusa com motivo, mantendo os absolutos.
+- **5. Ranking de municípios da UF com denominador declarado** —
+  implementado depois da 0.3.0, ainda não lançado:
+  `ranking_municipios_uf` põe os municípios da UF no mesmo exercício e
+  bimestre num indicador (receita, despesa liquidada, saúde ou educação
+  por habitante, ou dependência de transferências), com denominador
+  declarado (incluídos de quantos municípios, cobertura e excluídos com
+  motivo), per capita com população do próprio relatório, empate
+  dividindo a posição, mediana e cidade destacada. É a exceção de
+  varredura declarada no spike: extrato e anexo por município, com
+  concorrência limitada e cache longo; UF grande custa centenas de
+  consultas na primeira vez. Ranking recusado com menos de dois
+  municípios comparáveis.
 - **7. Imagem Docker no GHCR** — entrou já na 0.1.0: Dockerfile stdio,
   usuário não-root, sem base local, com workflow de publicação a cada
   release, junto dos workflows de testes, publicação no PyPI com

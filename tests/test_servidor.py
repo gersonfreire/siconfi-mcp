@@ -45,6 +45,7 @@ def test_ferramentas_registradas() -> None:
         "historico_fiscal",
         "comparar_cidades",
         "dependencia_transferencias",
+        "ranking_municipios_uf",
         "cobertura_e_metodologia",
     }
 

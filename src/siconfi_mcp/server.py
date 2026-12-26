@@ -1,8 +1,8 @@
 """Servidor MCP das finanças de estados e municípios (SICONFI).
 
 Oito ferramentas do MVP sobre o mapa anexo × pergunta provado no spike de
-validação da fonte, mais `comparar_cidades` e
-`dependencia_transferencias`. A lógica vive em
+validação da fonte, mais `comparar_cidades`,
+`dependencia_transferencias` e `ranking_municipios_uf`. A lógica vive em
 `consultas.py`; aqui ficam só as descrições, o envelope de
 exportação/pedido de estrela e o transporte stdio.
 """
@@ -46,6 +46,15 @@ Como usar:
   veio, sem calcular por fora nem misturar o acumulado do Anexo 01 com
   o detalhe de 12 meses do Anexo 03. Dependência é fato estrutural,
   não acusação.
+- Para a posição dos municípios de uma UF num indicador (receita,
+  despesa liquidada, saúde ou educação por habitante, ou dependência
+  de transferências), use ranking_municipios_uf: mesmo exercício e
+  bimestre para todos, denominador declarado (incluídos de quantos
+  municípios da UF) e excluídos com motivo. Apresente sempre a
+  cobertura junto da posição; excluído não é último lugar, e per
+  capita alto de município pequeno não é qualidade. Informe
+  codigo_ibge para destacar a cidade da pessoa mesmo fora do limite
+  de posições devolvidas.
 - O dado é autodeclarado pelo ente ao SICONFI, não auditoria. Empenhado,
   liquidado e pago são etapas distintas; empenhado nunca é chamado de pago.
   Superávit de execução não é lucro e divergência entre anexos não é prova
@@ -357,6 +366,38 @@ def dependencia_transferencias(
         codigo_ibge=codigo_ibge, nome=nome, uf=uf, ano=ano, bimestre=bimestre
     )
 
+
+@mcp.tool(
+    annotations=LEITURA,
+    description=(
+        "Ranking dos municípios de uma UF num indicador fiscal, no "
+        "mesmo exercício e bimestre: receita, despesa liquidada, "
+        "saúde ou educação por habitante, ou dependência de "
+        "transferências. Denominador declarado (incluídos de quantos "
+        "municípios da UF), excluídos com motivo — não entregue nunca "
+        "vira zero — e posição da cidade destacada. Aceita "
+        "formato='markdown' ou 'csv'."
+    ),
+)
+@_com_formato("ranking_municipios_uf")
+def ranking_municipios_uf(
+    uf: str = "",
+    indicador: str = "receita_por_habitante",
+    ano: int = 0,
+    bimestre: int = 0,
+    limite: int = 20,
+    ordem: str = "descendente",
+    codigo_ibge: str = "",
+) -> dict[str, Any]:
+    return consultas.ranking_municipios_uf(
+        uf=uf,
+        indicador=indicador,
+        ano=ano,
+        bimestre=bimestre,
+        limite=limite,
+        ordem=ordem,
+        codigo_ibge=codigo_ibge,
+    )
 
 @mcp.tool(
     annotations=LEITURA,

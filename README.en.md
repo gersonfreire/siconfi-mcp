@@ -29,9 +29,11 @@ maintainer know it is being used.
 
 ## Project status and validation
 
-**Version 0.3.0 (2026-12-26)**: ten tools — the eight initial MVP tools
-(0.1.0) plus `comparar_cidades` (0.2.0) and `dependencia_transferencias`
-— published on PyPI and the MCP registry. The source-validation spike
+**Version 0.3.0 (2026-12-26)**: ten published tools — the eight initial
+MVP tools (0.1.0) plus `comparar_cidades` (0.2.0) and
+`dependencia_transferencias` — published on PyPI and the MCP registry.
+`ranking_municipios_uf` was implemented after 0.3.0 and is not released
+yet. The source-validation spike
 was completed on 2026-12-25 with real keyless queries: endpoints,
 annex-to-question mapping, population for per capita figures, rectification
 and missing-delivery behaviour are documented in
@@ -76,7 +78,8 @@ by IBGE code and three prompts (roteiros). Next: client tests
 ## Tools
 
 Ten published tools (the eight MVP tools plus `comparar_cidades`, from
-0.2.0, and `dependencia_transferencias`, from 0.3.0),
+0.2.0, and `dependencia_transferencias`, from 0.3.0) and
+`ranking_municipios_uf` implemented after 0.3.0, not released yet,
 following the sibling projects' conventions: a `fonte` (source)
 block in every response including errors, Markdown/CSV `formato`, declared
 partial failure, declared period and population, rich descriptions with a
@@ -93,6 +96,7 @@ tested cap.
 | `historico_fiscal` | Series by fiscal year/period, nominal values declared as nominal | available |
 | `comparar_cidades` | Two to five cities in the same fiscal year and bimester: revenue, function spending per inhabitant, LRF limits and filings, no ranking; percentage differences only when the cuts are comparable | available |
 | `dependencia_transferencias` | How much revenue comes from transfers (current and capital) and how much is own revenue, with origin (Union, states) and a 12-month detail of FPM, ICMS, IPVA and FUNDEB against IPTU, ISS, ITBI and IRRF; percentages only on a comparable cut, refused with a reason otherwise | available |
+| `ranking_municipios_uf` | Ranking of a state's municipalities on one indicator (revenue, liquidated spending, health or education per inhabitant, or transfer dependence), same fiscal year and bimester, with a declared denominator — included out of how many municipalities —, exclusions with reasons and a highlighted city | implemented, not released yet |
 | `cobertura_e_metodologia` | What the source covers, freshness, honest limits and official link | **available** |
 
 ## Honest limits
@@ -104,8 +108,11 @@ tested cap.
   as “not filed as of the query date”, never as zero. Rectification changes
   the number: the response declares the filing date used.
 - **Unfair comparisons.** Absolute values across very different city sizes
-  mislead; every comparison declares size, population year and period, and
-  refuses rankings with small groups or incomplete denominators.
+  mislead; every comparison declares size, population year and period.
+  Rankings ship only with a declared denominator and coverage (included out
+  of how many municipalities, exclusions with reasons) and are refused with
+  fewer than two comparable municipalities; high per-capita figures in small
+  municipalities reflect revenue sharing and fixed costs, not quality.
 - **Jargon that becomes a wrong headline.** Committed ≠ liquidated ≠ paid;
   budgeted revenue ≠ collected revenue; carry-over payables are not “hidden
   debt”; an execution surplus is not profit. No alert uses accusatory language.

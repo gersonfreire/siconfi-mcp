@@ -7,6 +7,25 @@ novo sobe a minor, correção e documentação sobem a patch.
 
 ## [Não lançado]
 
+### Adicionado
+
+- `ranking_municipios_uf`: posição dos municípios de uma UF num indicador
+  fiscal — receita, despesa liquidada, saúde ou educação por habitante, ou
+  dependência de transferências — no mesmo exercício e bimestre do RREO,
+  com **denominador declarado**: incluídos de quantos municípios da UF,
+  cobertura percentual e excluídos listados com motivo (não entregue,
+  anexo vazio, conta ausente, sem população/denominador ou falha na
+  fonte; ausência nunca vira zero nem último lugar). Per capita com a
+  população do próprio relatório, empate dividindo a posição, mediana dos
+  incluídos e cidade destacada por código IBGE mesmo fora do limite de
+  posições devolvidas. Sem exercício informado vale o anterior fechado,
+  com mais entregas. Ranking recusado com menos de dois municípios
+  comparáveis; per capita alto de município pequeno é declarado como
+  efeito de repartição e custo fixo, não qualidade. A varredura consulta
+  extrato e anexo por município com concorrência limitada e cache longo,
+  e o bloco `fonte` resume as chamadas por endpoint. Exportação
+  Markdown/CSV por seções e `cruzamento_sugerido` pelo código IBGE.
+
 ## [0.3.0] - 2026-12-26
 
 ### Adicionado

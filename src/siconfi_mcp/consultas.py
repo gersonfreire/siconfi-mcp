@@ -1,11 +1,11 @@
 """Regras de negócio e tradução cidadã das consultas ao SICONFI.
 
 Oito ferramentas do MVP sobre o mapa anexo × pergunta provado no spike
-(docs/validacao-fonte-siconfi.md), mais `comparar_cidades` e
-`dependencia_transferencias`: comparação lado a lado e sem ranking, e
-quanto da receita vem de transferências, sempre com percentual só
-quando os recortes são comparáveis. Regras que
-atravessam todas:
+(docs/validacao-fonte-siconfi.md), mais `comparar_cidades`,
+`dependencia_transferencias` e `ranking_municipios_uf`: comparação lado
+a lado, quanto da receita vem de transferências e o ranking dos
+municípios de uma UF com denominador declarado, sempre com percentual
+só quando os recortes são comparáveis. Regras que atravessam todas:
 
 - Vazio nunca se interpreta sozinho: o extrato de entregas decide entre
   entregue, retificado, ainda não vencido, dentro do prazo e não entregue.
@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import datetime as dt
 import unicodedata
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -2595,6 +2596,572 @@ def comparar_cidades(
     return resposta
 
 
+# ------------------------------------------------- ranking de municípios
+#
+# A exceção declarada do spike: ranking estadual varre os municípios da UF
+# (extrato + um anexo por município), com concorrência limitada e cache
+# longo. O denominador é o coração da resposta: posição só sai com
+# incluídos de quantos municípios da UF, excluídos listados com motivo
+# (não entregue nunca vira zero nem entra disfarçado) e cobertura
+# percentual. Mesmo exercício e bimestre para todos, mesma esfera (só
+# municípios), tipo de demonstrativo declarado por município. Ranking de
+# per capita não é ranking de qualidade: município pequeno tende a per
+# capita alto por repartição mínima de transferências, e isso é dito.
+
+INDICADORES_RANKING = {
+    "receita_por_habitante": {
+        "nome": "Receita arrecadada por habitante",
+        "unidade": "R$/habitante",
+        "anexo": anexos.ANEXO_RREO_BALANCO,
+        "leitura": (
+            "Receita total arrecadada (Anexo 01, acumulado até o "
+            "bimestre) dividida pela população do próprio relatório."
+        ),
+    },
+    "despesa_liquidada_por_habitante": {
+        "nome": "Despesa liquidada por habitante",
+        "unidade": "R$/habitante",
+        "anexo": anexos.ANEXO_RREO_BALANCO,
+        "leitura": (
+            "Despesa total liquidada (Anexo 01, acumulado até o "
+            "bimestre) dividida pela população do próprio relatório. "
+            "Liquidado é entrega reconhecida, não pagamento."
+        ),
+    },
+    "saude_por_habitante": {
+        "nome": "Despesa liquidada em saúde por habitante",
+        "unidade": "R$/habitante",
+        "anexo": anexos.ANEXO_RREO_FUNCAO,
+        "funcao": "Saúde",
+        "leitura": (
+            "Função Saúde liquidada exceto intra-orçamentárias (Anexo "
+            "02, acumulado até o bimestre) dividida pela população do "
+            "próprio relatório."
+        ),
+    },
+    "educacao_por_habitante": {
+        "nome": "Despesa liquidada em educação por habitante",
+        "unidade": "R$/habitante",
+        "anexo": anexos.ANEXO_RREO_FUNCAO,
+        "funcao": "Educação",
+        "leitura": (
+            "Função Educação liquidada exceto intra-orçamentárias "
+            "(Anexo 02, acumulado até o bimestre) dividida pela "
+            "população do próprio relatório."
+        ),
+    },
+    "dependencia_transferencias": {
+        "nome": "Dependência de transferências",
+        "unidade": "% da receita exceto intra-orçamentárias",
+        "anexo": anexos.ANEXO_RREO_BALANCO,
+        "leitura": (
+            "Transferências correntes e de capital sobre a receita "
+            "exceto intra-orçamentárias do mesmo bimestre (Anexo 01). "
+            "Dependência é fato estrutural, não acusação: FPM/ICMS são "
+            "repartição constitucional e FUNDEB é redistribuição."
+        ),
+    },
+}
+
+_ALIASES_RANKING = {
+    "receita": "receita_por_habitante",
+    "despesa": "despesa_liquidada_por_habitante",
+    "despesa_liquidada": "despesa_liquidada_por_habitante",
+    "saude": "saude_por_habitante",
+    "educacao": "educacao_por_habitante",
+    "dependencia": "dependencia_transferencias",
+    "dependencia_de_transferencias": "dependencia_transferencias",
+}
+
+# Varredura da UF com concorrência limitada: a fonte não publica limite de
+# taxa, o spike respeitou ~1 requisição/s e o desenho é cache longo. Quatro
+# em paralelo encurtam a espera sem transformar a consulta em enxame; na
+# repetição dentro da sessão, o cache responde.
+_CONCORRENCIA_RANKING = 4
+
+
+def _coletar_municipio_ranking(
+    cliente: ClienteSiconfi,
+    ente: dict[str, Any],
+    ano: int,
+    bimestre: int,
+    indicador: str,
+    hoje: dt.date,
+) -> dict[str, Any]:
+    """Um município do ranking: incluído com valor, ou excluído com motivo."""
+    meta = INDICADORES_RANKING[indicador]
+    base: dict[str, Any] = {
+        "codigo_ibge": ente["codigo_ibge"],
+        "cidade": ente["nome"],
+        "uf": ente["uf"],
+        "capital": ente["capital"],
+    }
+    try:
+        entregas = _entregas_executivo(cliente, ente, ano)
+    except ErroFonte as exc:
+        return {
+            **base,
+            "incluido": False,
+            "motivo_exclusao": "falha_na_fonte",
+            "situacao": "extrato_indisponivel",
+            "detalhe": f"Extrato de entregas indisponível ({exc})",
+        }
+    tipo, _periodicidade, _periodos = _tipo_e_periodos(entregas, "RREO")
+    entrega = next(
+        (e for e in entregas if e["relatorio"] == "RREO" and e.get("periodo") == bimestre),
+        None,
+    )
+    situacao = _situacao_periodo(entrega, ano, "B", bimestre, "RREO", hoje)
+    base.update(
+        {
+            "tipo_demonstrativo": tipo,
+            "simplificado": tipo.endswith("Simplificado"),
+            "situacao": situacao["situacao"],
+            "retificado": bool(entrega and entrega.get("status") == "RE"),
+        }
+    )
+    if not situacao["entregue"]:
+        return {
+            **base,
+            "incluido": False,
+            "motivo_exclusao": "nao_entregue",
+            "detalhe": (
+                f"RREO do {bimestre}º bimestre de {ano} não consta no "
+                f"extrato ({situacao['situacao']}): ausência não é zero."
+            ),
+        }
+    try:
+        linhas = cliente.rreo(
+            int(ente["codigo_ibge"]), ano, bimestre, tipo, meta["anexo"]
+        )
+    except ErroFonte as exc:
+        return {
+            **base,
+            "incluido": False,
+            "motivo_exclusao": "falha_na_fonte",
+            "detalhe": f"{meta['anexo']} indisponível ({exc})",
+        }
+    if not linhas:
+        return {
+            **base,
+            "incluido": False,
+            "motivo_exclusao": "anexo_vazio",
+            "detalhe": (
+                f"O extrato registra a entrega, mas o {meta['anexo']} "
+                "voltou vazio: nenhum número é apresentado."
+            ),
+        }
+    populacao, populacao_origem = _populacao_das_linhas(linhas, ente, ano, [])
+    numerador: float | None
+    denominador: float | int | None
+    denominador_nome: str
+    if indicador == "receita_por_habitante":
+        numerador = _valor(
+            linhas, anexos.CONTA_RECEITA_TOTAL, anexos.COL_RECEITA_ATE_BIMESTRE
+        )
+        denominador, denominador_nome = populacao, "população do exercício"
+    elif indicador == "despesa_liquidada_por_habitante":
+        numerador = _valor(
+            linhas, anexos.CONTA_DESPESA_TOTAL, anexos.COL_LIQUIDADA_ATE_BIMESTRE
+        )
+        denominador, denominador_nome = populacao, "população do exercício"
+    elif "funcao" in meta:
+        funcoes, _total, _sem = _funcoes_do_anexo02(linhas)
+        funcao = funcoes.get(meta["funcao"])
+        numerador = funcao["liquidada"] if funcao else None
+        denominador, denominador_nome = populacao, "população do exercício"
+    else:  # dependencia_transferencias
+        correntes = _valor(
+            linhas, "TransferenciasCorrentes", anexos.COL_RECEITA_ATE_BIMESTRE
+        )
+        capital = _valor(
+            linhas, "TransferenciasDeCapital", anexos.COL_RECEITA_ATE_BIMESTRE
+        )
+        numerador = (
+            round(correntes + capital, 2)
+            if correntes is not None and capital is not None
+            else None
+        )
+        denominador = _valor(
+            linhas,
+            anexos.CONTA_RECEITA_EXCETO_INTRA,
+            anexos.COL_RECEITA_ATE_BIMESTRE,
+        )
+        denominador_nome = "receita exceto intra-orçamentárias do bimestre"
+    if numerador is None:
+        return {
+            **base,
+            "incluido": False,
+            "motivo_exclusao": "conta_ausente",
+            "detalhe": (
+                f"Conta do indicador ausente no {meta['anexo']} "
+                "entregue: ausência nunca vira zero."
+            ),
+            "populacao": populacao,
+        }
+    if denominador is None or denominador <= 0:
+        motivo = (
+            "sem_populacao_confiavel"
+            if denominador_nome.startswith("população")
+            else "denominador_nao_positivo"
+        )
+        return {
+            **base,
+            "incluido": False,
+            "motivo_exclusao": motivo,
+            "detalhe": (
+                f"Sem {denominador_nome} confiável no recorte: "
+                "indicador recusado, nunca estimado."
+            ),
+            "populacao": populacao,
+            "valor_absoluto": numerador,
+        }
+    valor = (
+        _percentual(numerador, float(denominador))
+        if indicador == "dependencia_transferencias"
+        else _per_capita(numerador, int(denominador))
+    )
+    return {
+        **base,
+        "incluido": True,
+        "populacao": populacao,
+        "populacao_origem": populacao_origem,
+        "valor_indicador": valor,
+        "valor_absoluto": numerador,
+        "denominador": denominador,
+        "denominador_nome": denominador_nome,
+    }
+
+
+def _consultas_resumidas(cliente: ClienteSiconfi) -> list[dict[str, Any]]:
+    """Trilha agregada por endpoint: a varredura da UF não despeja centenas
+    de entradas no bloco fonte, mas o custo da consulta fica declarado."""
+    por_endpoint: dict[str, dict[str, Any]] = {}
+    for consulta in cliente.trilha:
+        resumo = por_endpoint.setdefault(
+            consulta["consulta"],
+            {
+                "consulta": consulta["consulta"],
+                "chamadas": 0,
+                "registros": 0,
+                "chamadas_do_cache": 0,
+            },
+        )
+        resumo["chamadas"] += 1
+        resumo["registros"] += consulta.get("registros") or 0
+        if consulta.get("cache"):
+            resumo["chamadas_do_cache"] += 1
+    return list(por_endpoint.values())
+
+
+def ranking_municipios_uf(
+    uf: str = "",
+    indicador: str = "receita_por_habitante",
+    ano: int = 0,
+    bimestre: int = 0,
+    limite: int = 20,
+    ordem: str = "descendente",
+    codigo_ibge: str = "",
+    *,
+    cliente: ClienteSiconfi | None = None,
+    hoje: dt.date | None = None,
+) -> dict[str, Any]:
+    """Ranking dos municípios da UF, com denominador e excluídos declarados."""
+    cliente = cliente or cliente_padrao()
+    hoje = hoje or _hoje()
+    cliente.limpar_trilha()
+    uf_norm = (uf or "").strip().upper()
+    indicador_norm = _normalizar(indicador).replace(" ", "_")
+    indicador_norm = _ALIASES_RANKING.get(indicador_norm, indicador_norm)
+    ordem_norm = _normalizar(ordem)
+    if len(uf_norm) != 2 or not uf_norm.isalpha():
+        return {
+            "erro": "Informe a UF com duas letras (ex.: ES, MG, SP).",
+            "fonte": montar_fonte(),
+        }
+    if indicador_norm not in INDICADORES_RANKING:
+        return {
+            "erro": (
+                "Indicador desconhecido. Use um de: "
+                + ", ".join(sorted(INDICADORES_RANKING))
+                + "."
+            ),
+            "fonte": montar_fonte(),
+        }
+    if ordem_norm not in ("descendente", "ascendente", "desc", "asc"):
+        return {
+            "erro": "Ordem desconhecida: use 'descendente' (maior primeiro) ou 'ascendente'.",
+            "fonte": montar_fonte(),
+        }
+    descendente = ordem_norm in ("descendente", "desc")
+    if not 1 <= int(limite) <= 700:
+        return {
+            "erro": "Limite de posições fora do intervalo: use de 1 a 700.",
+            "fonte": montar_fonte(),
+        }
+    if bimestre and not 1 <= bimestre <= 6:
+        return {
+            "erro": "Bimestre fora do intervalo: use de 1 a 6 (ou 0 para o padrão declarado).",
+            "fonte": montar_fonte(),
+        }
+    if ano and ano > hoje.year:
+        return {
+            "erro": f"Exercício {ano} ainda não começou; o ano corrente é {hoje.year}.",
+            "fonte": montar_fonte(),
+        }
+
+    municipios = [
+        _ente_publico(linha)
+        for linha in cliente.entes()
+        if str(linha.get("esfera") or "").strip() == "M"
+        and str(linha.get("uf") or "").strip().upper() == uf_norm
+    ]
+    if not municipios:
+        detalhe = (
+            "O Distrito Federal não tem municípios: use panorama_fiscal "
+            "para o ente distrital."
+            if uf_norm == "DF"
+            else f"Nenhum município da UF {uf_norm} na lista oficial de entes."
+        )
+        return {"erro": detalhe, "fonte": montar_fonte(consultas=_consultas_resumidas(cliente))}
+
+    destaque_codigo = "".join(c for c in (codigo_ibge or "") if c.isdigit())
+    if destaque_codigo and not any(
+        m["codigo_ibge"] == destaque_codigo for m in municipios
+    ):
+        return {
+            "erro": (
+                f"O município destacado ({destaque_codigo}) não é município "
+                f"da UF {uf_norm} na lista oficial de entes."
+            ),
+            "fonte": montar_fonte(consultas=_consultas_resumidas(cliente)),
+        }
+
+    alertas: list[str] = []
+    if not ano:
+        # Ranking pede cobertura: o padrão é o exercício anterior fechado,
+        # com mais entregas do 6º bimestre que o ano em andamento.
+        ano = hoje.year - 1
+        bimestre = bimestre or 6
+        alertas.append(
+            "Sem exercício informado, vale o exercício anterior fechado "
+            f"({ano}, {bimestre}º bimestre), com mais entregas que o ano "
+            "em andamento."
+        )
+    elif not bimestre:
+        if ano < hoje.year:
+            bimestre = 6
+        else:
+            bimestre = (hoje.month - 1) // 2
+            if bimestre < 1:
+                return {
+                    "erro": (
+                        f"Nenhum bimestre de {ano} terminou ainda; informe "
+                        "um exercício anterior para o ranking."
+                    ),
+                    "fonte": montar_fonte(consultas=_consultas_resumidas(cliente)),
+                }
+            alertas.append(
+                f"Exercício em andamento: ranking do {bimestre}º bimestre "
+                f"de {ano}, execução parcial acumulada, não o ano fechado."
+            )
+
+    meta = INDICADORES_RANKING[indicador_norm]
+    with ThreadPoolExecutor(max_workers=_CONCORRENCIA_RANKING) as executor:
+        coletados = list(
+            executor.map(
+                lambda ente: _coletar_municipio_ranking(
+                    cliente, ente, ano, bimestre, indicador_norm, hoje
+                ),
+                municipios,
+            )
+        )
+    incluidos = [c for c in coletados if c["incluido"]]
+    excluidos = [c for c in coletados if not c["incluido"]]
+    incluidos.sort(
+        key=lambda c: (
+            -c["valor_indicador"] if descendente else c["valor_indicador"],
+            _normalizar(c["cidade"]),
+        )
+    )
+    posicao = 0
+    valor_anterior: float | None = None
+    for indice, cidade in enumerate(incluidos, start=1):
+        if cidade["valor_indicador"] != valor_anterior:
+            posicao = indice
+            valor_anterior = cidade["valor_indicador"]
+        cidade["posicao"] = posicao
+        cidade["posicao_de"] = len(incluidos)
+
+    motivos: dict[str, int] = {}
+    for excluido in excluidos:
+        motivos[excluido["motivo_exclusao"]] = (
+            motivos.get(excluido["motivo_exclusao"], 0) + 1
+        )
+    universo = len(municipios)
+    cobertura = _percentual(len(incluidos), universo)
+    denominador = {
+        "uf": uf_norm,
+        "universo_municipios_uf": universo,
+        "incluidos_no_ranking": len(incluidos),
+        "excluidos": len(excluidos),
+        "cobertura_percentual": cobertura,
+        "motivos_exclusao": motivos,
+        "leitura": (
+            f"Posição entre os {len(incluidos)} municípios incluídos, de "
+            f"{universo} municípios da UF {uf_norm} no mesmo exercício e "
+            "bimestre. Excluído não é zero nem último lugar: é ausência "
+            "de recorte comparável, com motivo listado."
+        ),
+    }
+    simplificados = sum(1 for c in incluidos if c.get("simplificado"))
+    retificados = sum(1 for c in incluidos if c.get("retificado"))
+    comparabilidade = {
+        "comparavel": len(incluidos) >= 2,
+        "criterio": (
+            "Mesmo exercício e bimestre do RREO entregues, mesma esfera "
+            "(só municípios da UF), mesmo anexo e conta, denominador do "
+            "próprio recorte (população do relatório ou receita exceto "
+            "intra do bimestre). Fora disso, o município é excluído com "
+            "motivo, nunca estimado."
+        ),
+        "incluidos_com_demonstrativo_simplificado": simplificados,
+        "incluidos_retificados": retificados,
+        "diferencas_declaradas": [
+            "tipos de demonstrativo diferentes entre os incluídos "
+            "(padrão × simplificado): os conceitos do anexo são os "
+            "mesmos, com menos detalhe no simplificado"
+        ]
+        if 0 < simplificados < len(incluidos)
+        else [],
+    }
+    if excluidos:
+        alertas.append(
+            f"{len(excluidos)} de {universo} municípios fora do ranking "
+            f"(cobertura de {cobertura}%): motivos em "
+            "denominador.motivos_exclusao e lista em excluidos."
+        )
+    if cobertura is not None and cobertura < 50:
+        alertas.append(
+            "Cobertura abaixo da metade dos municípios da UF: o ranking "
+            "representa a minoria que entregou o recorte, não o estado."
+        )
+    if indicador_norm != "dependencia_transferencias":
+        alertas.append(
+            "Per capita alto não é qualidade nem desperdício: município "
+            "pequeno tende a valor por habitante maior pela repartição "
+            "mínima de transferências e pelo custo fixo da estrutura. "
+            "Leia junto do porte (população declarada em cada linha)."
+        )
+    else:
+        alertas.append(
+            "Dependência alta não é acusação: municípios pequenos são "
+            "estruturalmente financiados por repartição constitucional "
+            "(FPM/ICMS) e FUNDEB."
+        )
+    if retificados:
+        alertas.append(
+            f"{retificados} município(s) incluído(s) com o RREO do "
+            "bimestre retificado; valores da versão vigente na fonte."
+        )
+
+    valores = sorted(c["valor_indicador"] for c in incluidos)
+    estatisticas: dict[str, Any] = {}
+    if valores:
+        meio = len(valores) // 2
+        mediana = (
+            valores[meio]
+            if len(valores) % 2
+            else round((valores[meio - 1] + valores[meio]) / 2, 2)
+        )
+        estatisticas = {
+            "mediana": mediana,
+            "minimo": valores[0],
+            "maximo": valores[-1],
+            "unidade": meta["unidade"],
+        }
+    destaque: dict[str, Any] | None = None
+    if destaque_codigo:
+        achado = next(
+            (c for c in coletados if c["codigo_ibge"] == destaque_codigo), None
+        )
+        destaque = dict(achado) if achado else None
+        if destaque and destaque.get("incluido") and estatisticas:
+            destaque["diferenca_percentual_vs_mediana"] = _diferenca_percentual(
+                destaque["valor_indicador"], estatisticas["mediana"]
+            )
+    metodo = (
+        f"Ranking de {meta['nome'].lower()} dos municípios da UF "
+        f"{uf_norm}, mesmo exercício e bimestre para todos: extrato de "
+        f"entregas de cada município confirma a entrega e o tipo de "
+        f"demonstrativo, e o {meta['anexo']} traz o valor. "
+        f"{meta['leitura']} Denominador declarado: incluídos de quantos "
+        "municípios da UF, excluídos com motivo (não entregue, anexo "
+        "vazio, conta ausente, sem população/denominador ou falha na "
+        "fonte). Empate divide a posição. A varredura consulta extrato "
+        "e anexo por município com concorrência limitada e cache longo; "
+        "o bloco fonte resume as chamadas por endpoint."
+    )
+    resposta: dict[str, Any] = {
+        "uf": uf_norm,
+        "indicador": indicador_norm,
+        "indicador_nome": meta["nome"],
+        "unidade": meta["unidade"],
+        "ordem": "descendente" if descendente else "ascendente",
+        "exercicio": ano,
+        "bimestre": bimestre,
+        "periodo": f"{bimestre}º bimestre de {ano}",
+        "execucao_em_andamento": ano == hoje.year and bimestre < 6,
+        "denominador": denominador,
+        "comparabilidade": comparabilidade,
+        "estatisticas_incluidos": estatisticas,
+        "ranking": incluidos[: int(limite)],
+        "posicoes_devolvidas": min(int(limite), len(incluidos)),
+        "excluidos": sorted(
+            excluidos, key=lambda c: _normalizar(c["cidade"])
+        ),
+        "alertas": alertas,
+        "fonte": montar_fonte(
+            exercicio=ano,
+            periodo=f"{bimestre}º bimestre de {ano}",
+            metodo=metodo,
+            consultas=_consultas_resumidas(cliente),
+        ),
+    }
+    if len(incluidos) < 2:
+        resposta["alertas"].append(
+            "Ranking recusado: menos de dois municípios com recorte "
+            "comparável neste exercício e bimestre. Os incluídos e "
+            "excluídos seguem listados com o denominador."
+        )
+        resposta["ranking"] = []
+        resposta["posicoes_devolvidas"] = 0
+    if destaque is not None:
+        resposta["destaque"] = destaque
+    referencia_cruzamento = (
+        destaque
+        if destaque and destaque.get("incluido")
+        else (incluidos[0] if incluidos else None)
+    )
+    if referencia_cruzamento:
+        resposta["cruzamento_sugerido"] = cruzamento_sugerido(
+            referencia_cruzamento["codigo_ibge"]
+        )
+        resposta["cruzamentos_sugeridos"] = [resposta["cruzamento_sugerido"]]
+    falhas = [
+        f"{c['cidade']}: {c['detalhe']}"
+        for c in excluidos
+        if c["motivo_exclusao"] == "falha_na_fonte"
+    ]
+    if falhas:
+        resposta["falhas_parciais"] = falhas
+    if excluidos or len(incluidos) < 2:
+        resposta["parcial"] = True
+    if len(incluidos) > int(limite):
+        resposta["pode_haver_mais"] = True
+    return resposta
+
+
 # ------------------------------------------------------- cobertura/método
 
 
@@ -2603,12 +3170,11 @@ def cobertura_e_metodologia() -> dict[str, Any]:
     return {
         "estado_do_projeto": (
             "Versão 0.3.0 (26/12/2026), publicada no PyPI e no registro "
-            "MCP: dez ferramentas, com comparar_cidades (0.2.0) e "
-            "dependencia_transferencias somadas às oito iniciais do MVP "
-            "(0.1.0). Spike de "
-            "validação da fonte "
-            "concluído em 25/12/2026; testes em clientes são o próximo "
-            "passo do roadmap."
+            "MCP: dez ferramentas publicadas, com comparar_cidades "
+            "(0.2.0) e dependencia_transferencias somadas às oito "
+            "iniciais do MVP (0.1.0). ranking_municipios_uf foi "
+            "implementado depois da 0.3.0 e ainda não foi lançado. "
+            "Spike de validação da fonte concluído em 25/12/2026."
         ),
         "ferramentas": [
             "buscar_ente",
@@ -2620,6 +3186,7 @@ def cobertura_e_metodologia() -> dict[str, Any]:
             "historico_fiscal",
             "comparar_cidades",
             "dependencia_transferencias",
+            "ranking_municipios_uf",
             "cobertura_e_metodologia",
         ],
         "fonte": montar_fonte(
@@ -2658,7 +3225,7 @@ def cobertura_e_metodologia() -> dict[str, Any]:
                     "responde": "entrega, atraso, retificação e ausência — vazio nunca se interpreta sem ele",
                 },
             ],
-            "fora_do_mvp": "MSC (Matriz de Saldos Contábeis), detalhe contábil mensal de valor cidadão baixo; ranking de municípios da UF é item seguinte do roadmap, sempre com denominador declarado.",
+            "fora_do_mvp": "MSC (Matriz de Saldos Contábeis), detalhe contábil mensal de valor cidadão baixo.",
         },
         "identificadores": {
             "chave_principal": "código IBGE do município (7 dígitos) ou da UF (2 dígitos)",
@@ -2678,12 +3245,13 @@ def cobertura_e_metodologia() -> dict[str, Any]:
             "Valores em série histórica são nominais e declarados como nominais, sem correção monetária embutida.",
             "Comparação entre cidades usa o mesmo exercício e bimestre para todas, na ordem informada e sem ranking; diferença percentual só com recortes comparáveis (mesmo período entregue, mesma esfera), per capita só com população do exercício de todas e pontos percentuais da LRF só com RGF de mesmo fim de período — recorte diferente recusa o percentual e declara o motivo.",
             "Dependência de transferências usa o Anexo 01 no acumulado até o bimestre, exceto intra-orçamentárias, com a receita própria ao lado; percentual só com numerador e denominador do mesmo recorte (conta ausente ou total não positivo recusa com motivo). O detalhe FPM/ICMS/IPVA/FUNDEB e IPTU/ISS/ITBI/IRRF é dos últimos 12 meses (Anexo 03), base separada, com participação só entre as linhas detalhadas da mesma natureza.",
+            "Ranking de municípios da UF usa o mesmo exercício e bimestre para todos, com denominador declarado (incluídos de quantos municípios da UF) e excluídos com motivo; per capita usa a população do próprio relatório e município sem recorte comparável é excluído, nunca estimado. A varredura consulta extrato e anexo por município com concorrência limitada e cache longo.",
             "Cache longo por endpoint (dado bimestral), erro e vazio nunca cacheados; SICONFI_CACHE_SEGUNDOS=0 desliga.",
         ],
         "limitacoes": [
             "Dado autodeclarado pelo ente; não é auditoria e divergência não é prova de irregularidade.",
             "Atrasos, ausências e retificações existem: não entregue nunca vira zero, e a data da entrega usada é declarada.",
-            "Comparação entre cidades de portes muito diferentes é frágil; porte, ano da população e período são declarados, e ranking sem denominador não sai.",
+            "Comparação entre cidades de portes muito diferentes é frágil; porte, ano da população e período são declarados. Ranking sai só com denominador declarado e cobertura; per capita alto de município pequeno é efeito de repartição e custo fixo, não qualidade.",
             "Empenhado, liquidado e pago são etapas distintas; superávit de execução não é lucro; restos a pagar não é dívida escondida.",
             "Anexos 08 e 12 não existem na API: mínimos de educação (MDE/FUNDEB) e saúde (ASPS) só pelo Anexo 14 do RREO.",
             "População muda de patamar entre exercícios (efeito censo); série per capita longa avisa da quebra.",
