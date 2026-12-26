@@ -31,7 +31,9 @@ mantém a saber que ele está sendo usado.
 ## Estado do projeto e validação
 
 **Versão 0.2.0 (26/12/2026)**, publicada no PyPI e no registro MCP: nove
-ferramentas — as oito iniciais do MVP (0.1.0) e `comparar_cidades`. O spike de validação da
+ferramentas — as oito iniciais do MVP (0.1.0) e `comparar_cidades`.
+`dependencia_transferencias` está implementada depois da 0.2.0, ainda não
+lançada. O spike de validação da
 fonte foi concluído em 25/12/2026 com consultas reais sem chave: endpoints,
 mapa anexo × pergunta, população para o per capita, retificação e ausência
 provados em [docs/validacao-fonte-siconfi.md](docs/validacao-fonte-siconfi.md).
@@ -73,7 +75,9 @@ roteiros. Próximo passo: testes em clientes
 
 ## Ferramentas
 
-Nove ferramentas (as oito do MVP e `comparar_cidades`, da 0.2.0),
+Nove ferramentas publicadas (as oito do MVP e `comparar_cidades`, da
+0.2.0), mais `dependencia_transferencias` implementada e ainda não
+lançada,
 no padrão dos projetos irmãos: bloco `fonte` em toda
 resposta (inclusive erro), `formato` Markdown/CSV, falha parcial declarada,
 período e população declarados, descrições ricas com teto testado.
@@ -88,6 +92,7 @@ período e população declarados, descrições ricas com teto testado.
 | `entregas_e_prazos` | RREO, RGF e DCA entregues, atraso e retificação | disponível |
 | `historico_fiscal` | Série por exercício/período, valores nominais declarados como nominais | disponível |
 | `comparar_cidades` | Duas a cinco cidades no mesmo exercício e bimestre: receita, função com per capita, limites e entregas, sem ranking; diferença percentual só com recortes comparáveis | disponível |
+| `dependencia_transferencias` | Quanto da receita vem de transferências (correntes e de capital) e quanto é receita própria, com origem (União, estados) e detalhe de 12 meses de FPM, ICMS, IPVA e FUNDEB contra IPTU, ISS, ITBI e IRRF; percentual só com recorte comparável, recusado com motivo fora disso | implementada, ainda não lançada |
 | `cobertura_e_metodologia` | O que a fonte cobre, frescor, limites honestos e link oficial | **disponível** |
 
 ## Limites honestos

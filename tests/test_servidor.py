@@ -44,6 +44,7 @@ def test_ferramentas_registradas() -> None:
         "entregas_e_prazos",
         "historico_fiscal",
         "comparar_cidades",
+        "dependencia_transferencias",
         "cobertura_e_metodologia",
     }
 

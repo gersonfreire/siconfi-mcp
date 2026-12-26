@@ -5,6 +5,26 @@ segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o
 versionamento é o [SemVer](https://semver.org/lang/pt-BR/): recurso visível
 novo sobe a minor, correção e documentação sobem a patch.
 
+## [Não lançado]
+
+### Adicionado
+
+- `dependencia_transferencias`: quanto da receita do ente vem de
+  transferências e quanto é receita própria, no acumulado até o bimestre
+  do RREO Anexo 01 (exceto intra-orçamentárias), com origem das
+  transferências correntes (União, estados e resíduo não detalhado
+  declarado), per capita com a população do próprio relatório e detalhe
+  dos últimos 12 meses do Anexo 03 — FPM, ICMS, IPVA e FUNDEB contra
+  IPTU, ISS, ITBI e IRRF, em base separada e declarada, com participação
+  só entre as linhas detalhadas da mesma natureza. Percentual só com
+  recorte comparável (mesmo anexo, mesmo período entregue, mesma base,
+  contas presentes e denominador positivo); conta ausente ou total não
+  positivo recusa o percentual afetado com motivo, mantendo os valores
+  absolutos. Leitura cidadã declara que FPM/ICMS são repartição
+  constitucional e FUNDEB é redistribuição vinculada — dependência é
+  fato estrutural, não acusação. Exportação Markdown/CSV por seções,
+  bloco `fonte` e `cruzamento_sugerido` pelo código IBGE.
+
 ## [0.2.0] - 2026-12-26
 
 ### Adicionado

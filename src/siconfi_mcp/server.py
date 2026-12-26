@@ -1,7 +1,8 @@
 """Servidor MCP das finanças de estados e municípios (SICONFI).
 
 Oito ferramentas do MVP sobre o mapa anexo × pergunta provado no spike de
-validação da fonte, mais `comparar_cidades`. A lógica vive em
+validação da fonte, mais `comparar_cidades` e
+`dependencia_transferencias`. A lógica vive em
 `consultas.py`; aqui ficam só as descrições, o envelope de
 exportação/pedido de estrela e o transporte stdio.
 """
@@ -38,6 +39,13 @@ Como usar:
   quando os recortes são comparáveis; recorte diferente, ausência ou
   esfera distinta recusa o percentual e declara o motivo — apresente a
   recusa como veio, sem calcular o percentual por fora.
+- Para saber quanto da receita vem de transferências (FPM, ICMS,
+  FUNDEB) e quanto é receita própria, use dependencia_transferencias:
+  percentual só sai com recorte comparável (mesmo anexo, período e
+  base); percentual recusado vem com motivo — apresente a recusa como
+  veio, sem calcular por fora nem misturar o acumulado do Anexo 01 com
+  o detalhe de 12 meses do Anexo 03. Dependência é fato estrutural,
+  não acusação.
 - O dado é autodeclarado pelo ente ao SICONFI, não auditoria. Empenhado,
   liquidado e pago são etapas distintas; empenhado nunca é chamado de pago.
   Superávit de execução não é lucro e divergência entre anexos não é prova
@@ -327,6 +335,27 @@ def comparar_cidades(
     cidades: list[str], ano: int = 0, bimestre: int = 0
 ) -> dict[str, Any]:
     return consultas.comparar_cidades(cidades=cidades, ano=ano, bimestre=bimestre)
+
+
+@mcp.tool(
+    annotations=LEITURA,
+    description=(
+        "Quanto da receita do ente vem de transferências e quanto é "
+        "receita própria: transferências correntes e de capital sobre "
+        "a receita exceto intra-orçamentárias do mesmo bimestre, "
+        "origem (União, estados) e detalhe de 12 meses de FPM, ICMS, "
+        "IPVA e FUNDEB contra IPTU, ISS, ITBI e IRRF. Percentual só "
+        "com recorte comparável; fora disso é recusado com motivo. "
+        "Aceita formato='markdown' ou 'csv'."
+    ),
+)
+@_com_formato("dependencia_transferencias")
+def dependencia_transferencias(
+    codigo_ibge: str = "", nome: str = "", uf: str = "", ano: int = 0, bimestre: int = 0
+) -> dict[str, Any]:
+    return consultas.dependencia_transferencias(
+        codigo_ibge=codigo_ibge, nome=nome, uf=uf, ano=ano, bimestre=bimestre
+    )
 
 
 @mcp.tool(

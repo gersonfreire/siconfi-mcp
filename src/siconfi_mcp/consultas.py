@@ -1,9 +1,10 @@
 """Regras de negócio e tradução cidadã das consultas ao SICONFI.
 
 Oito ferramentas do MVP sobre o mapa anexo × pergunta provado no spike
-(docs/validacao-fonte-siconfi.md), mais `comparar_cidades`: duas ou mais
-cidades no mesmo exercício e bimestre, lado a lado e sem ranking, com
-diferença percentual só quando os recortes são comparáveis. Regras que
+(docs/validacao-fonte-siconfi.md), mais `comparar_cidades` e
+`dependencia_transferencias`: comparação lado a lado e sem ranking, e
+quanto da receita vem de transferências, sempre com percentual só
+quando os recortes são comparáveis. Regras que
 atravessam todas:
 
 - Vazio nunca se interpreta sozinho: o extrato de entregas decide entre
@@ -863,6 +864,430 @@ def receitas_do_ente(
         alertas.append(
             "Anexo 03 voltou vazio: detalhe de 12 meses e RCL indisponíveis "
             "neste período, sem substituir por estimativa."
+        )
+        resposta["parcial"] = True
+    return resposta
+
+
+# ------------------------------------------- dependência de transferências
+
+# Detalhe dos últimos 12 meses (Anexo 03), separado por natureza: a
+# participação de cada item é só entre os itens detalhados da mesma
+# natureza, nunca sobre a receita total — a soma das linhas detalhadas
+# não é a receita do ente, e as duas bases não se misturam.
+DETALHE_12_MESES_TRANSFERENCIAS = [
+    ("RREO3CotaParteDoFPM", "Cota-parte do FPM (União)"),
+    ("RREO3CotaParteDoICMS", "Cota-parte do ICMS (estado)"),
+    ("RREO3CotaParteDoIPVA", "Cota-parte do IPVA (estado)"),
+    ("RREO3TransferenciasDoFUNDEB", "Transferências do FUNDEB"),
+    ("RREO3OutrasTransferenciasCorrentes", "Outras transferências correntes"),
+]
+DETALHE_12_MESES_IMPOSTOS_PROPRIOS = [
+    ("IPTULiquidoExcetoTransferenciasEFUNDEB", "IPTU"),
+    ("ISSLiquidoExcetoTransferenciasEFUNDEB", "ISS"),
+    ("ITBILiquidoExcetoTransferenciasEFUNDEB", "ITBI"),
+    ("IRRFLiquidoExcetoTransferenciasEFUNDEB", "IRRF"),
+]
+
+
+def dependencia_transferencias(
+    codigo_ibge: str = "",
+    nome: str = "",
+    uf: str = "",
+    ano: int = 0,
+    bimestre: int = 0,
+    *,
+    cliente: ClienteSiconfi | None = None,
+    hoje: dt.date | None = None,
+) -> dict[str, Any]:
+    """Quanto da receita vem de transferências, com a receita própria ao lado.
+
+    Percentual só com recorte comparável: numerador e denominador do mesmo
+    anexo, do mesmo período entregue e da mesma base (exceto
+    intra-orçamentárias). Conta ausente, total ausente ou não positivo
+    recusa o percentual afetado e declara o motivo, mantendo os valores
+    absolutos — ausência nunca vira zero nem percentual estimado. O
+    detalhe de FPM/ICMS/IPVA/FUNDEB é dos últimos 12 meses (Anexo 03),
+    base diferente da do acumulado do Anexo 01: participação ali é só
+    entre as linhas detalhadas, declarada como tal.
+    """
+    cliente = cliente or cliente_padrao()
+    hoje = hoje or _hoje()
+    cliente.limpar_trilha()
+    if bimestre and not 1 <= bimestre <= 6:
+        return {
+            "erro": "Bimestre fora do intervalo: use de 1 a 6 (ou 0 para o último entregue).",
+            "fonte": montar_fonte(),
+        }
+    if ano and ano > hoje.year:
+        return {
+            "erro": f"Exercício {ano} ainda não começou; o ano corrente é {hoje.year}.",
+            "fonte": montar_fonte(),
+        }
+    ente, erro = _resolver_ente(cliente, codigo_ibge, nome, uf)
+    if erro:
+        return erro
+    prep = _preparar_rreo(cliente, ente, ano, bimestre, hoje)
+    metodo = (
+        "RREO Anexo 01 (acumulado até o bimestre, exceto receitas "
+        "intra-orçamentárias) para a dependência: transferências "
+        "correntes e de capital sobre a receita exceto intra do mesmo "
+        "período entregue, com a receita própria (tributária, "
+        "contribuições, patrimonial, serviços e outras correntes) ao "
+        "lado. Percentual só quando numerador e denominador são do "
+        "mesmo recorte; conta ausente ou total não positivo recusa o "
+        "percentual e declara o motivo. Detalhe FPM/ICMS/IPVA/FUNDEB e "
+        "IPTU/ISS/ITBI/IRRF do Anexo 03, últimos 12 meses, base "
+        "declarada e separada: participação só entre as linhas "
+        "detalhadas da mesma natureza, nunca sobre a receita total."
+    )
+    if not prep["situacao"]["entregue"]:
+        return _resposta_nao_entregue(ente, prep, "RREO", cliente, metodo)
+
+    codigo = int(ente["codigo_ibge"])
+    balanco = cliente.rreo(
+        codigo, prep["ano"], prep["bimestre"], prep["tipo_demonstrativo"],
+        anexos.ANEXO_RREO_BALANCO,
+    )
+    falhas: list[str] = []
+    try:
+        rcl_linhas = cliente.rreo(
+            codigo, prep["ano"], prep["bimestre"], prep["tipo_demonstrativo"],
+            anexos.ANEXO_RREO_RCL,
+        )
+    except ErroFonte as exc:
+        rcl_linhas, falhas = [], [
+            f"Anexo 03 (detalhe FPM/ICMS/FUNDEB de 12 meses) indisponível: {exc}"
+        ]
+
+    periodo_nome = f"{prep['bimestre']}º bimestre de {prep['ano']}"
+    resposta = _base_resposta(ente, prep, cliente, metodo, periodo_nome, falhas)
+    resposta["bimestre"] = prep["bimestre"]
+    resposta["tipo_demonstrativo"] = prep["tipo_demonstrativo"]
+    resposta["execucao_em_andamento"] = (
+        prep["ano"] == hoje.year and prep["bimestre"] < 6
+    )
+    alertas: list[str] = resposta["alertas"]
+    if falhas:
+        resposta["falhas_parciais"] = falhas
+        resposta["parcial"] = True
+    if resposta["execucao_em_andamento"]:
+        alertas.append(
+            "Exercício em andamento: valores acumulados até o bimestre, "
+            "não o resultado final do ano; a composição da receita muda "
+            "ao longo do ano."
+        )
+    if not balanco:
+        alertas.append(
+            "O extrato registra a entrega, mas o Anexo 01 voltou vazio na "
+            "API. Nenhum percentual é apresentado; tente de novo mais tarde."
+        )
+        resposta["parcial"] = True
+        return resposta
+
+    populacao, populacao_origem = _populacao_das_linhas(
+        balanco, ente, prep["ano"], alertas
+    )
+    resposta["populacao"] = populacao
+    resposta["populacao_origem"] = populacao_origem
+    resposta["base"] = (
+        f"acumulado até o {prep['bimestre']}º bimestre de {prep['ano']}, "
+        "exceto receitas intra-orçamentárias (RREO Anexo 01)"
+    )
+
+    total = _valor(
+        balanco, anexos.CONTA_RECEITA_EXCETO_INTRA, anexos.COL_RECEITA_ATE_BIMESTRE
+    )
+    motivos: list[str] = []
+    if total is None:
+        motivos.append(
+            "receita exceto intra-orçamentárias não consta no Anexo 01 "
+            "deste período: sem denominador do mesmo recorte, nenhum "
+            "percentual sobre a receita é calculado"
+        )
+    elif total <= 0:
+        motivos.append(
+            "receita exceto intra-orçamentárias não positiva no período: "
+            "percentual sobre ela não tem leitura, recusado"
+        )
+    denominador_ok = total is not None and total > 0
+
+    def percentual_recorte(valor: float | None) -> float | None:
+        return _percentual(valor, total) if denominador_ok else None
+
+    valores: dict[str, float | None] = {}
+    composicao: list[dict[str, Any]] = []
+    grupos_sem_registro: list[str] = []
+    for conta, nome_grupo, grupo in anexos.GRUPOS_RECEITA:
+        valor = _valor(balanco, conta, anexos.COL_RECEITA_ATE_BIMESTRE)
+        valores[conta] = valor
+        if valor is None:
+            grupos_sem_registro.append(nome_grupo)
+            continue
+        composicao.append(
+            {
+                "componente": nome_grupo,
+                "classificacao": grupo,
+                "valor": valor,
+                "percentual_do_total_exceto_intra": percentual_recorte(valor),
+                "por_habitante": _per_capita(valor, populacao),
+            }
+        )
+    resposta["composicao"] = composicao
+    if grupos_sem_registro:
+        resposta["grupos_sem_registro"] = grupos_sem_registro
+
+    def soma_grupos(grupo: str) -> tuple[float | None, list[str]]:
+        contas = [
+            (conta, nome_grupo)
+            for conta, nome_grupo, classificacao in anexos.GRUPOS_RECEITA
+            if classificacao == grupo
+        ]
+        ausentes = [nome_grupo for conta, nome_grupo in contas if valores[conta] is None]
+        presentes = [valores[conta] for conta, _n in contas if valores[conta] is not None]
+        soma = round(sum(presentes), 2) if presentes else None
+        return soma, ausentes
+
+    propria_soma, propria_ausentes = soma_grupos("propria")
+    capital_soma, capital_ausentes = soma_grupos("capital")
+    transf_correntes = valores.get("TransferenciasCorrentes")
+    transf_capital = valores.get("TransferenciasDeCapital")
+    if transf_correntes is None:
+        motivos.append(
+            "transferências correntes não constam no Anexo 01 deste "
+            "período: dependência total recusada, sem tratar ausência "
+            "como zero"
+        )
+    if transf_capital is None:
+        motivos.append(
+            "transferências de capital não constam no Anexo 01 deste "
+            "período: dependência total recusada, sem tratar ausência "
+            "como zero"
+        )
+    if propria_ausentes:
+        motivos.append(
+            "grupos da receita própria sem registro no período ("
+            + ", ".join(propria_ausentes)
+            + "): a soma mostrada é só dos grupos presentes e o "
+            "percentual da receita própria é recusado"
+        )
+    transf_total = (
+        round(transf_correntes + transf_capital, 2)
+        if transf_correntes is not None and transf_capital is not None
+        else None
+    )
+    percentual_dependencia = percentual_recorte(transf_total)
+    resposta["resumo"] = {
+        "receita_exceto_intra_orcamentarias": total,
+        "transferencias_correntes": transf_correntes,
+        "percentual_transferencias_correntes": percentual_recorte(transf_correntes),
+        "transferencias_de_capital": transf_capital,
+        "percentual_transferencias_de_capital": percentual_recorte(transf_capital),
+        "transferencias_total": transf_total,
+        "percentual_dependencia_transferencias": percentual_dependencia,
+        "transferencias_por_habitante": _per_capita(transf_total, populacao),
+        "receita_propria_soma_grupos_presentes": propria_soma,
+        "percentual_receita_propria": (
+            percentual_recorte(propria_soma) if not propria_ausentes else None
+        ),
+        "receita_propria_por_habitante": (
+            _per_capita(propria_soma, populacao) if not propria_ausentes else None
+        ),
+        "receitas_de_capital_demais_soma_grupos_presentes": capital_soma,
+        "leitura": (
+            "De cada R$ 100 de receita (exceto intra-orçamentárias) no "
+            "período, o percentual de dependência é quanto veio de "
+            "transferências de outros entes, e o da receita própria é "
+            "quanto o próprio ente arrecadou. Dependência de "
+            "transferências é fato estrutural, sobretudo de município "
+            "pequeno, não acusação de má gestão: FPM e cota-parte do "
+            "ICMS são repartição constitucional de receita, e o FUNDEB "
+            "é redistribuição vinculada à educação — não são favor "
+            "discricionário de outro governo. Este recorte não separa "
+            "convênios voluntários dentro das demais transferências."
+        ),
+    }
+    if percentual_dependencia is not None and percentual_dependencia > 100:
+        alertas.append(
+            "Transferências acima da receita exceto intra do período "
+            f"({percentual_dependencia}%): possível quando outros "
+            "componentes da receita são negativos (deduções). Mostrado "
+            "como está na fonte, com os valores absolutos ao lado."
+        )
+    if transf_total is not None and transf_total < 0:
+        alertas.append(
+            "Transferências líquidas negativas no período (deduções "
+            "superam os repasses nas linhas do demonstrativo): o "
+            "percentual é mostrado com os valores absolutos, sem "
+            "tratar negativo como erro."
+        )
+
+    # Origem das transferências correntes, no mesmo recorte do Anexo 01.
+    origens: list[dict[str, Any]] = []
+    soma_origens = 0.0
+    for conta, nome_origem in anexos.DETALHE_TRANSFERENCIAS:
+        valor = _valor(balanco, conta, anexos.COL_RECEITA_ATE_BIMESTRE)
+        if valor is None:
+            continue
+        soma_origens += valor
+        origens.append(
+            {
+                "origem": nome_origem,
+                "valor": valor,
+                "percentual_das_transferencias_correntes": _percentual(
+                    valor, transf_correntes
+                )
+                if transf_correntes is not None and transf_correntes > 0
+                else None,
+                "percentual_do_total_exceto_intra": percentual_recorte(valor),
+            }
+        )
+    if origens and transf_correntes is not None:
+        residuo = round(transf_correntes - soma_origens, 2)
+        tolerancia = max(0.01, abs(transf_correntes) * 0.001)
+        if residuo > tolerancia:
+            origens.append(
+                {
+                    "origem": "Origens não detalhadas nas linhas retornadas",
+                    "valor": residuo,
+                    "percentual_das_transferencias_correntes": _percentual(
+                        residuo, transf_correntes
+                    )
+                    if transf_correntes > 0
+                    else None,
+                    "percentual_do_total_exceto_intra": percentual_recorte(residuo),
+                }
+            )
+        elif residuo < -tolerancia:
+            alertas.append(
+                "A soma das origens detalhadas supera as transferências "
+                f"correntes em R$ {-residuo:,.2f} no mesmo recorte. "
+                "Mostrado como está na fonte; divergência não é, por si "
+                "só, prova de irregularidade."
+            )
+            for origem in origens:
+                origem["percentual_das_transferencias_correntes"] = None
+    if origens:
+        resposta["transferencias_correntes_por_origem"] = origens
+    elif transf_correntes is not None:
+        alertas.append(
+            "Detalhe de origem das transferências correntes não consta "
+            "nas linhas retornadas do Anexo 01; só o total é mostrado, "
+            "sem estimar a origem."
+        )
+
+    # Conferência: soma dos grupos presentes contra o denominador.
+    soma_todos = round(
+        sum(v for v in valores.values() if v is not None), 2
+    ) if any(v is not None for v in valores.values()) else None
+    if total is not None and soma_todos is not None:
+        conferencia = {
+            "conferencia": "soma dos grupos de receita × receita exceto intra (Anexo 01)",
+            "soma_dos_grupos_presentes": soma_todos,
+            "receita_exceto_intra": total,
+            "diferenca": round(soma_todos - total, 2),
+            "grupos_sem_registro": grupos_sem_registro,
+        }
+        conferencia["confere"] = (
+            not grupos_sem_registro and abs(conferencia["diferenca"]) <= 0.01
+        )
+        resposta["conferencias"] = [conferencia]
+        if not grupos_sem_registro and not conferencia["confere"]:
+            alertas.append(
+                "Soma dos grupos de receita diverge da receita exceto "
+                f"intra em R$ {conferencia['diferenca']:,.2f} no mesmo "
+                "anexo. Mostrado como está na fonte."
+            )
+
+    resposta["comparabilidade"] = {
+        "comparavel": percentual_dependencia is not None,
+        "motivos_recusa_percentual": motivos,
+        "criterio": (
+            "Percentual só com numerador e denominador do mesmo recorte: "
+            "mesmo anexo (RREO Anexo 01), mesmo período entregue "
+            "confirmado no extrato e mesma base exceto "
+            "intra-orçamentárias, com as contas presentes e denominador "
+            "positivo. Fora disso, o percentual afetado é recusado com "
+            "motivo e os valores absolutos seguem com a base declarada."
+        ),
+    }
+    if motivos:
+        alertas.append(
+            "Percentual recusado onde o recorte não é comparável: "
+            + "; ".join(motivos)
+            + "."
+        )
+        resposta["parcial"] = True
+
+    # Detalhe de 12 meses (Anexo 03): base separada, declarada.
+    if rcl_linhas:
+        detalhe: list[dict[str, Any]] = []
+        sem_registro_12: list[str] = []
+        somas_12: dict[str, float | None] = {}
+        for natureza, itens in (
+            ("transferencia", DETALHE_12_MESES_TRANSFERENCIAS),
+            ("imposto_proprio", DETALHE_12_MESES_IMPOSTOS_PROPRIOS),
+        ):
+            lidos: list[tuple[str, float]] = []
+            for conta, nome_item in itens:
+                valor = _valor(rcl_linhas, conta, anexos.COL_RCL_12_MESES)
+                if valor is None:
+                    sem_registro_12.append(nome_item)
+                else:
+                    lidos.append((nome_item, valor))
+            soma = round(sum(v for _n, v in lidos), 2) if lidos else None
+            somas_12[natureza] = soma
+            for nome_item, valor in lidos:
+                detalhe.append(
+                    {
+                        "item": nome_item,
+                        "natureza": natureza,
+                        "valor_12_meses": valor,
+                        "participacao_entre_as_linhas_detalhadas_da_natureza": (
+                            _percentual(valor, soma)
+                            if soma is not None and soma > 0
+                            else None
+                        ),
+                    }
+                )
+        if detalhe:
+            resposta["detalhe_ultimos_12_meses"] = detalhe
+        if sem_registro_12:
+            resposta["itens_sem_registro_12_meses"] = sem_registro_12
+        soma_transf_12 = somas_12.get("transferencia")
+        soma_impostos_12 = somas_12.get("imposto_proprio")
+        razao = (
+            round(soma_transf_12 / soma_impostos_12, 2)
+            if soma_transf_12 is not None
+            and soma_impostos_12 is not None
+            and soma_impostos_12 > 0
+            else None
+        )
+        resposta["resumo_ultimos_12_meses"] = {
+            "base": (
+                "últimos 12 meses até o bimestre (RREO Anexo 03), linhas "
+                "detalhadas do demonstrativo; não é a receita total nem "
+                "se mistura com o acumulado do Anexo 01"
+            ),
+            "soma_transferencias_detalhadas": soma_transf_12,
+            "soma_impostos_proprios_detalhados": soma_impostos_12,
+            "transferencias_detalhadas_por_real_de_imposto_proprio_detalhado": razao,
+            "rcl_12_meses": _valor(
+                rcl_linhas, anexos.CONTA_RCL, anexos.COL_RCL_12_MESES
+            ),
+            "leitura": (
+                "A razão compara só as linhas detalhadas no Anexo 03 "
+                "(FPM, ICMS, IPVA, FUNDEB e outras transferências "
+                "correntes contra IPTU, ISS, ITBI e IRRF), nos mesmos "
+                "12 meses. Item sem registro fica fora da soma e é "
+                "declarado; a soma das linhas detalhadas não é a "
+                "receita do ente."
+            ),
+        }
+    elif not falhas:
+        alertas.append(
+            "Anexo 03 voltou vazio: detalhe FPM/ICMS/FUNDEB de 12 meses "
+            "indisponível neste período, sem substituir por estimativa."
         )
         resposta["parcial"] = True
     return resposta
@@ -2179,7 +2604,9 @@ def cobertura_e_metodologia() -> dict[str, Any]:
         "estado_do_projeto": (
             "Versão 0.2.0 (26/12/2026), publicada no PyPI e no registro "
             "MCP: nove ferramentas, com comparar_cidades somada às oito "
-            "iniciais do MVP (0.1.0). Spike de validação da fonte "
+            "iniciais do MVP (0.1.0); dependencia_transferencias "
+            "implementada depois da 0.2.0, ainda não lançada. Spike de "
+            "validação da fonte "
             "concluído em 25/12/2026; testes em clientes são o próximo "
             "passo do roadmap."
         ),
@@ -2192,6 +2619,7 @@ def cobertura_e_metodologia() -> dict[str, Any]:
             "entregas_e_prazos",
             "historico_fiscal",
             "comparar_cidades",
+            "dependencia_transferencias",
             "cobertura_e_metodologia",
         ],
         "fonte": montar_fonte(
@@ -2249,6 +2677,7 @@ def cobertura_e_metodologia() -> dict[str, Any]:
             "Função e subfunção do Anexo 02 são separadas pela lista oficial das 28 funções, nunca somando a lista plana inteira.",
             "Valores em série histórica são nominais e declarados como nominais, sem correção monetária embutida.",
             "Comparação entre cidades usa o mesmo exercício e bimestre para todas, na ordem informada e sem ranking; diferença percentual só com recortes comparáveis (mesmo período entregue, mesma esfera), per capita só com população do exercício de todas e pontos percentuais da LRF só com RGF de mesmo fim de período — recorte diferente recusa o percentual e declara o motivo.",
+            "Dependência de transferências usa o Anexo 01 no acumulado até o bimestre, exceto intra-orçamentárias, com a receita própria ao lado; percentual só com numerador e denominador do mesmo recorte (conta ausente ou total não positivo recusa com motivo). O detalhe FPM/ICMS/IPVA/FUNDEB e IPTU/ISS/ITBI/IRRF é dos últimos 12 meses (Anexo 03), base separada, com participação só entre as linhas detalhadas da mesma natureza.",
             "Cache longo por endpoint (dado bimestral), erro e vazio nunca cacheados; SICONFI_CACHE_SEGUNDOS=0 desliga.",
         ],
         "limitacoes": [

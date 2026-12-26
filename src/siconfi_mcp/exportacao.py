@@ -28,6 +28,7 @@ TITULOS = {
     "entregas_e_prazos": "SICONFI — entregas e prazos",
     "historico_fiscal": "SICONFI — histórico fiscal",
     "comparar_cidades": "SICONFI — comparar cidades",
+    "dependencia_transferencias": "SICONFI — dependência de transferências",
 }
 
 # Chaves que nunca viram seção própria: a fonte vai no cabeçalho do conteúdo
