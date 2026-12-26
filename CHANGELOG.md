@@ -5,7 +5,7 @@ segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o
 versionamento é o [SemVer](https://semver.org/lang/pt-BR/): recurso visível
 novo sobe a minor, correção e documentação sobem a patch.
 
-## Não lançado
+## [0.2.0] - 2026-12-26
 
 ### Adicionado
 
@@ -68,4 +68,5 @@ novo sobe a minor, correção e documentação sobem a patch.
   no GHCR (stdio, usuário não-root, sem base local), com actions fixadas
   por SHA de commit e Dependabot semanal.
 
+[0.2.0]: https://github.com/gersonfreire/siconfi-mcp/releases/tag/v0.2.0
 [0.1.0]: https://github.com/gersonfreire/siconfi-mcp/releases/tag/v0.1.0

@@ -30,19 +30,19 @@ mantém a saber que ele está sendo usado.
 
 ## Estado do projeto e validação
 
-**Versão 0.1.0 (26/12/2026)**: MVP com as oito ferramentas iniciais, publicado no PyPI e no registro MCP. O spike de validação da
+**Versão 0.2.0 (26/12/2026)**, publicada no PyPI e no registro MCP: nove
+ferramentas — as oito iniciais do MVP (0.1.0) e `comparar_cidades`. O spike de validação da
 fonte foi concluído em 25/12/2026 com consultas reais sem chave: endpoints,
 mapa anexo × pergunta, população para o per capita, retificação e ausência
 provados em [docs/validacao-fonte-siconfi.md](docs/validacao-fonte-siconfi.md).
-As oito ferramentas iniciais estão implementadas e conferidas contra a API
+As ferramentas estão implementadas e as oito iniciais conferidas contra a API
 real (Vitória/ES e Serra da Saudade/MG, o menor município do país, com
 demonstrativo simplificado), com testes offline. O pacote genérico dos
 projetos irmãos está ligado: `formato` Markdown/CSV com a fonte dentro do
 conteúdo e parcialidade sinalizada, pedido de estrela na resposta (uma vez
 por sessão, na quinta resposta com sucesso; `SICONFI_PEDIDO_ESTRELA=0`
 desliga), `cruzamento_sugerido` estruturado pelo código IBGE e três
-roteiros. `comparar_cidades` foi implementada depois da 0.1.0 e ainda
-não foi lançada. Próximo passo: testes em clientes
+roteiros. Próximo passo: testes em clientes
 ([ROADMAP.md](ROADMAP.md)).
 
 - **Provado:** a API responde sem identificação; os totais conferem entre
@@ -73,7 +73,7 @@ não foi lançada. Próximo passo: testes em clientes
 
 ## Ferramentas
 
-Nove ferramentas (as oito do MVP e `comparar_cidades`, ainda não lançada),
+Nove ferramentas (as oito do MVP e `comparar_cidades`, da 0.2.0),
 no padrão dos projetos irmãos: bloco `fonte` em toda
 resposta (inclusive erro), `formato` Markdown/CSV, falha parcial declarada,
 período e população declarados, descrições ricas com teto testado.
@@ -87,7 +87,7 @@ período e população declarados, descrições ricas com teto testado.
 | `limites_lrf` | Pessoal e dívida sobre a RCL contra os limites da LRF, com faixa de alerta | disponível |
 | `entregas_e_prazos` | RREO, RGF e DCA entregues, atraso e retificação | disponível |
 | `historico_fiscal` | Série por exercício/período, valores nominais declarados como nominais | disponível |
-| `comparar_cidades` | Duas a cinco cidades no mesmo exercício e bimestre: receita, função com per capita, limites e entregas, sem ranking; diferença percentual só com recortes comparáveis | implementada, ainda não lançada |
+| `comparar_cidades` | Duas a cinco cidades no mesmo exercício e bimestre: receita, função com per capita, limites e entregas, sem ranking; diferença percentual só com recortes comparáveis | disponível |
 | `cobertura_e_metodologia` | O que a fonte cobre, frescor, limites honestos e link oficial | **disponível** |
 
 ## Limites honestos

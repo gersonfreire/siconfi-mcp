@@ -29,20 +29,20 @@ maintainer know it is being used.
 
 ## Project status and validation
 
-**Version 0.1.0 (2026-12-26)**: MVP with the eight initial tools, published on PyPI and the MCP registry. The source-validation spike
+**Version 0.2.0 (2026-12-26)**: nine tools — the eight initial MVP tools
+(0.1.0) plus `comparar_cidades` — published on PyPI and the MCP registry. The source-validation spike
 was completed on 2026-12-25 with real keyless queries: endpoints,
 annex-to-question mapping, population for per capita figures, rectification
 and missing-delivery behaviour are documented in
 [docs/validacao-fonte-siconfi.md](docs/validacao-fonte-siconfi.md)
-(Portuguese). The eight initial tools are implemented and checked against
+(Portuguese). The tools are implemented and the eight initial ones checked against
 the real API (Vitória/ES and Serra da Saudade/MG, Brazil's smallest
 municipality, on the simplified report), with offline tests. The generic
 package shared with the sibling projects is wired: Markdown/CSV `formato`
 with the source inside the content and partiality flagged, a star request
 in the response (once per session, on the fifth successful response;
 `SICONFI_PEDIDO_ESTRELA=0` disables it), structured `cruzamento_sugerido`
-by IBGE code and three prompts (roteiros). `comparar_cidades` was
-implemented after 0.1.0 and is not released yet. Next: client tests
+by IBGE code and three prompts (roteiros). Next: client tests
 ([ROADMAP.md](ROADMAP.md)).
 
 - **Proven:** the API answers without identification; totals match across
@@ -74,7 +74,7 @@ implemented after 0.1.0 and is not released yet. Next: client tests
 
 ## Tools
 
-Nine tools (the eight MVP tools plus `comparar_cidades`, not released yet),
+Nine tools (the eight MVP tools plus `comparar_cidades`, from 0.2.0),
 following the sibling projects' conventions: a `fonte` (source)
 block in every response including errors, Markdown/CSV `formato`, declared
 partial failure, declared period and population, rich descriptions with a
@@ -89,7 +89,7 @@ tested cap.
 | `limites_lrf` | Personnel and debt over net current revenue vs LRF limits, with alert bands | available |
 | `entregas_e_prazos` | RREO, RGF and DCA filings, delays and rectifications | available |
 | `historico_fiscal` | Series by fiscal year/period, nominal values declared as nominal | available |
-| `comparar_cidades` | Two to five cities in the same fiscal year and bimester: revenue, function spending per inhabitant, LRF limits and filings, no ranking; percentage differences only when the cuts are comparable | implemented, not released yet |
+| `comparar_cidades` | Two to five cities in the same fiscal year and bimester: revenue, function spending per inhabitant, LRF limits and filings, no ranking; percentage differences only when the cuts are comparable | available |
 | `cobertura_e_metodologia` | What the source covers, freshness, honest limits and official link | **available** |
 
 ## Honest limits

@@ -39,8 +39,8 @@ por último, com o modo local gratuito e completo.
   e testes offline. Conferido contra a API real (Vitória/ES e Serra da
   Saudade/MG). Publicado na 0.1.0 (26/12/2026) no GitHub, no PyPI e no
   registro MCP.
-- **3. Comparar cidades e pares do mesmo porte** — implementado em
-  26/12/2026, ainda não lançado: `comparar_cidades` põe de duas a cinco
+- **3. Comparar cidades e pares do mesmo porte** — publicado na 0.2.0
+  (26/12/2026) no GitHub, no PyPI e no registro MCP: `comparar_cidades` põe de duas a cinco
   cidades no mesmo exercício e bimestre do RREO, na ordem informada e sem
   ranking, com receita, despesa por função com per capita, limites da LRF
   e entregas de cada uma. Diferença percentual só com recortes comparáveis
