@@ -7,6 +7,8 @@ novo sobe a minor, correção e documentação sobem a patch.
 
 ## Não lançado
 
+## [0.1.0] - 2026-12-26
+
 ### Adicionado
 
 - MVP com as oito ferramentas iniciais: `buscar_ente` (ambíguo devolve
@@ -44,3 +46,10 @@ novo sobe a minor, correção e documentação sobem a patch.
   município e três roteiros.
 - Servidor mínimo via stdio com a ferramenta `cobertura_e_metodologia`, que
   declara cobertura, frescor e limites da fonte com bloco `fonte`.
+- Publicação e infraestrutura da primeira release: workflows de testes,
+  publicação no PyPI por trusted publishing com atestações de procedência
+  (PEP 740) e SBOM anexado à release, OpenSSF Scorecard e imagem Docker
+  no GHCR (stdio, usuário não-root, sem base local), com actions fixadas
+  por SHA de commit e Dependabot semanal.
+
+[0.1.0]: https://github.com/gersonfreire/siconfi-mcp/releases/tag/v0.1.0

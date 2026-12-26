@@ -29,7 +29,7 @@ maintainer know it is being used.
 
 ## Project status and validation
 
-**MVP implemented, not yet released on PyPI.** The source-validation spike
+**Version 0.1.0 (2026-12-26)**: MVP with the eight initial tools, published on PyPI and the MCP registry. The source-validation spike
 was completed on 2026-12-25 with real keyless queries: endpoints,
 annex-to-question mapping, population for per capita figures, rectification
 and missing-delivery behaviour are documented in
@@ -41,7 +41,7 @@ package shared with the sibling projects is wired: Markdown/CSV `formato`
 with the source inside the content and partiality flagged, a star request
 in the response (once per session, on the fifth successful response;
 `SICONFI_PEDIDO_ESTRELA=0` disables it), structured `cruzamento_sugerido`
-by IBGE code and three prompts (roteiros). Next: publication and client
+by IBGE code and three prompts (roteiros). Next: city comparisons and client
 tests ([ROADMAP.md](ROADMAP.md)).
 
 - **Proven:** the API answers without identification; totals match across
@@ -138,15 +138,16 @@ No server calls another: responses carrying an entity include a
 `cruzamento_sugerido` block with ready identifiers, and the assistant does the
 cross-referencing with the connectors installed.
 
-## Installation (development)
-
-Not yet published on PyPI. To try the current state:
+## Installation
 
 ```bash
-git clone https://github.com/gersonfreire/siconfi-mcp
-cd siconfi-mcp
-python -m pip install -e .
-siconfi-mcp
+uvx siconfi-mcp
+```
+
+Or with Docker (stdio, run with `-i`):
+
+```bash
+docker run -i --rm ghcr.io/gersonfreire/siconfi-mcp:latest
 ```
 
 Transport is stdio. Typical MCP client configuration:
@@ -162,7 +163,6 @@ Transport is stdio. Typical MCP client configuration:
 }
 ```
 
-(the `uvx` form applies once published on PyPI.)
 
 ## Documentation
 

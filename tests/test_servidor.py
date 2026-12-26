@@ -20,7 +20,7 @@ def test_cobertura_tem_fonte_e_limites() -> None:
     assert resposta["fonte"]["fonte_oficial"].startswith("Secretaria do Tesouro Nacional")
     assert resposta["fonte"]["limitacoes"]
     assert resposta["limitacoes"]
-    assert "não lançado" in resposta["estado_do_projeto"]
+    assert "0.1.0" in resposta["estado_do_projeto"]
 
 
 def test_cobertura_cita_os_quatro_projetos() -> None:

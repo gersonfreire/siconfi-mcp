@@ -1433,10 +1433,10 @@ def cobertura_e_metodologia() -> dict[str, Any]:
     """O que a fonte cobre, o frescor de cada relatório e os limites honestos."""
     return {
         "estado_do_projeto": (
-            "MVP implementado com as oito ferramentas iniciais, ainda não "
-            "lançado no PyPI. Spike de validação da fonte concluído em "
-            "25/12/2026; publicação e testes em clientes são os próximos "
-            "passos do roadmap."
+            "Versão 0.1.0 (26/12/2026): MVP com as oito ferramentas "
+            "iniciais, publicado no PyPI e no registro MCP. Spike de "
+            "validação da fonte concluído em 25/12/2026; comparar cidades "
+            "e testes em clientes são os próximos passos do roadmap."
         ),
         "ferramentas": [
             "buscar_ente",

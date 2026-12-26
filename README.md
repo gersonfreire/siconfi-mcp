@@ -30,7 +30,7 @@ mantém a saber que ele está sendo usado.
 
 ## Estado do projeto e validação
 
-**MVP implementado, ainda não lançado no PyPI.** O spike de validação da
+**Versão 0.1.0 (26/12/2026)**: MVP com as oito ferramentas iniciais, publicado no PyPI e no registro MCP. O spike de validação da
 fonte foi concluído em 25/12/2026 com consultas reais sem chave: endpoints,
 mapa anexo × pergunta, população para o per capita, retificação e ausência
 provados em [docs/validacao-fonte-siconfi.md](docs/validacao-fonte-siconfi.md).
@@ -41,7 +41,7 @@ projetos irmãos está ligado: `formato` Markdown/CSV com a fonte dentro do
 conteúdo e parcialidade sinalizada, pedido de estrela na resposta (uma vez
 por sessão, na quinta resposta com sucesso; `SICONFI_PEDIDO_ESTRELA=0`
 desliga), `cruzamento_sugerido` estruturado pelo código IBGE e três
-roteiros. Próximos passos: publicação e testes em clientes
+roteiros. Próximos passos: comparar cidades e testes em clientes
 ([ROADMAP.md](ROADMAP.md)).
 
 - **Provado:** a API responde sem identificação; os totais conferem entre
@@ -136,15 +136,16 @@ Nenhum servidor chama o outro: as respostas com ente trazem o bloco
 `cruzamento_sugerido` com os identificadores prontos, e quem cruza é o
 assistente, com os conectores instalados.
 
-## Instalação (desenvolvimento)
-
-Ainda não publicado no PyPI. Para experimentar o estado atual:
+## Instalação
 
 ```bash
-git clone https://github.com/gersonfreire/siconfi-mcp
-cd siconfi-mcp
-python -m pip install -e .
-siconfi-mcp
+uvx siconfi-mcp
+```
+
+Ou com Docker (stdio, rode com `-i`):
+
+```bash
+docker run -i --rm ghcr.io/gersonfreire/siconfi-mcp:latest
 ```
 
 O transporte é stdio. Configuração típica de cliente MCP:
@@ -160,7 +161,6 @@ O transporte é stdio. Configuração típica de cliente MCP:
 }
 ```
 
-(a forma com `uvx` vale a partir da publicação no PyPI.)
 
 ## Documentação
 

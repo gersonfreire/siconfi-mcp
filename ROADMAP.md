@@ -15,11 +15,10 @@ por último, com o modo local gratuito e completo.
 | 2 | 4. Dependência de transferências | Recurso | 4 | 2 |
 | 3 | 5. Ranking de municípios da UF com denominador declarado | Recurso | 3 | 3 |
 | 4 | 6. Dinheiro federal na cidade (cruzamento com o portal) | Recurso | 4 | 4 |
-| 5 | 7. Imagem Docker no GHCR | Adoção | 3 | 2 |
-| 6 | 8. Testar clientes MCP de verdade, com versão e data | Validação | 3 | 3 |
-| 7 | 9. HTTP protegido | Fundação | 3 | 4 |
-| 8 | 10. Doações pelo Patreon ligadas ao GitHub | Sustentação | 2 | 1 |
-| 9 | 11. Recursos gratuitos e pagos com autenticação OAuth | Sustentação | 3 | 5 |
+| 5 | 8. Testar clientes MCP de verdade, com versão e data | Validação | 3 | 3 |
+| 6 | 9. HTTP protegido | Fundação | 3 | 4 |
+| 7 | 10. Doações pelo Patreon ligadas ao GitHub | Sustentação | 2 | 1 |
+| 8 | 11. Recursos gratuitos e pagos com autenticação OAuth | Sustentação | 3 | 5 |
 
 ## Já feito
 
@@ -39,7 +38,12 @@ por último, com o modo local gratuito e completo.
   extrato de entregas decidindo entregue/retificado/ausente, demonstrativo
   simplificado semestral para município pequeno, conferências entre anexos
   e testes offline. Conferido contra a API real (Vitória/ES e Serra da
-  Saudade/MG). Ainda não publicado no PyPI.
+  Saudade/MG). Publicado na 0.1.0 (26/12/2026) no GitHub, no PyPI e no
+  registro MCP.
+- **7. Imagem Docker no GHCR** — entrou já na 0.1.0: Dockerfile stdio,
+  usuário não-root, sem base local, com workflow de publicação a cada
+  release, junto dos workflows de testes, publicação no PyPI com
+  atestações e SBOM, Scorecard e Dependabot, actions fixadas por SHA.
 - **Estrutura inicial do repositório** — READMEs PT/EN com pedido de estrela e
   seção “Projetos irmãos” citando os quatro projetos, este roadmap, changelog,
   segurança, suporte, licença MIT, `pyproject.toml`, `server.json`, servidor
