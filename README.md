@@ -30,11 +30,10 @@ mantém a saber que ele está sendo usado.
 
 ## Estado do projeto e validação
 
-**Versão 0.3.0 (26/12/2026)**, publicada no PyPI e no registro MCP: dez
+**Versão 0.4.0 (26/12/2026)**, publicada no PyPI e no registro MCP: onze
 ferramentas publicadas — as oito iniciais do MVP (0.1.0),
-`comparar_cidades` (0.2.0) e `dependencia_transferencias`.
-`ranking_municipios_uf` foi implementado depois da 0.3.0 e ainda não foi
-lançado. O spike de validação da
+`comparar_cidades` (0.2.0), `dependencia_transferencias` (0.3.0) e
+`ranking_municipios_uf`. O spike de validação da
 fonte foi concluído em 25/12/2026 com consultas reais sem chave: endpoints,
 mapa anexo × pergunta, população para o per capita, retificação e ausência
 provados em [docs/validacao-fonte-siconfi.md](docs/validacao-fonte-siconfi.md).
@@ -76,11 +75,10 @@ roteiros. Próximo passo: testes em clientes
 
 ## Ferramentas
 
-Dez ferramentas publicadas (as oito do MVP, `comparar_cidades`, da
-0.2.0, e `dependencia_transferencias`, da 0.3.0) e
-`ranking_municipios_uf` implementado depois da 0.3.0, ainda não lançado,
-no padrão dos projetos irmãos: bloco `fonte` em toda
-resposta (inclusive erro), `formato` Markdown/CSV, falha parcial declarada,
+Onze ferramentas publicadas (as oito do MVP, `comparar_cidades`, da
+0.2.0, `dependencia_transferencias`, da 0.3.0, e
+`ranking_municipios_uf`, da 0.4.0), no padrão dos projetos irmãos:
+bloco `fonte` em toda resposta (inclusive erro), `formato` Markdown/CSV, falha parcial declarada,
 período e população declarados, descrições ricas com teto testado.
 
 | Ferramenta | Responde | Estado |
@@ -94,7 +92,7 @@ período e população declarados, descrições ricas com teto testado.
 | `historico_fiscal` | Série por exercício/período, valores nominais declarados como nominais | disponível |
 | `comparar_cidades` | Duas a cinco cidades no mesmo exercício e bimestre: receita, função com per capita, limites e entregas, sem ranking; diferença percentual só com recortes comparáveis | disponível |
 | `dependencia_transferencias` | Quanto da receita vem de transferências (correntes e de capital) e quanto é receita própria, com origem (União, estados) e detalhe de 12 meses de FPM, ICMS, IPVA e FUNDEB contra IPTU, ISS, ITBI e IRRF; percentual só com recorte comparável, recusado com motivo fora disso | disponível |
-| `ranking_municipios_uf` | Posição dos municípios da UF num indicador (receita, despesa liquidada, saúde ou educação por habitante, ou dependência de transferências), mesmo exercício e bimestre, com denominador declarado — incluídos de quantos municípios da UF —, excluídos com motivo e cidade destacada | implementado, ainda não lançado |
+| `ranking_municipios_uf` | Posição dos municípios da UF num indicador (receita, despesa liquidada, saúde ou educação por habitante, ou dependência de transferências), mesmo exercício e bimestre, com denominador declarado — incluídos de quantos municípios da UF —, excluídos com motivo e cidade destacada | disponível |
 | `cobertura_e_metodologia` | O que a fonte cobre, frescor, limites honestos e link oficial | **disponível** |
 
 ## Limites honestos

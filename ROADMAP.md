@@ -58,7 +58,7 @@ por último, com o modo local gratuito e completo.
   Percentual só com recorte comparável; conta ausente ou denominador não
   positivo recusa com motivo, mantendo os absolutos.
 - **5. Ranking de municípios da UF com denominador declarado** —
-  implementado depois da 0.3.0, ainda não lançado:
+  publicado na 0.4.0 (26/12/2026) no GitHub, no PyPI e no registro MCP:
   `ranking_municipios_uf` põe os municípios da UF no mesmo exercício e
   bimestre num indicador (receita, despesa liquidada, saúde ou educação
   por habitante, ou dependência de transferências), com denominador
