@@ -45,8 +45,15 @@ package shared with the sibling projects is wired: Markdown/CSV `formato`
 with the source inside the content and partiality flagged, a star request
 in the response (once per session, on the fifth successful response;
 `SICONFI_PEDIDO_ESTRELA=0` disables it), structured `cruzamento_sugerido`
-by IBGE code and four prompts (roteiros). Next: client tests
+by IBGE code and four prompts (roteiros). Next: protected HTTP
 ([ROADMAP.md](ROADMAP.md)).
+- **Clients tested on 2026-12-26**, after 0.5.0 (details under
+  "Install and clients" below): Codex recognized the published
+  configuration and Cursor started the published server and listed
+  the 12 tools; a real query was checked over the MCP protocol with
+  the same command from the configuration. A full model conversation,
+  in any client, has not been verified yet, and VS Code remains
+  untested.
 
 - **Proven:** the API answers without identification; totals match across
   annexes to the cent in the tested cases; entity population comes in the
@@ -160,7 +167,7 @@ No server calls another: responses carrying an entity include a
 `cruzamento_sugerido` block with ready identifiers, and the assistant does the
 cross-referencing with the connectors installed.
 
-## Installation
+## Install and clients
 
 ```bash
 uvx siconfi-mcp
@@ -172,12 +179,76 @@ Or with Docker (stdio, run with `-i`):
 docker run -i --rm ghcr.io/gersonfreire/siconfi-mcp:latest
 ```
 
-Transport is stdio. Typical MCP client configuration:
+Transport is stdio and there is no key or sign-up: the first run
+downloads the package from PyPI. Typical MCP client configuration:
 
 ```json
 {
   "mcpServers": {
     "siconfi": {
+      "command": "uvx",
+      "args": ["siconfi-mcp"]
+    }
+  }
+}
+```
+
+### Compatibility
+
+Clients actually tested by the project, with the published 0.5.0
+version via `uvx`:
+
+| Client | Transport | Version and test date | What was proven | Known limitations |
+|---|---|---|---|---|
+| Codex | stdio | codex-cli 0.164.0-alpha.9, 2026-12-26 | Recognized the `config.toml` configuration below (`codex mcp list`/`get`, server enabled) | No authenticated model session: a full conversation was not verified (see below) |
+| Cursor | stdio | Cursor CLI 2026.12.23-045d656, 2026-12-26 | Started the server from the configuration below and listed the 12 tools (`cursor-agent mcp list-tools`), even without login | Full model conversation not verified; the first run downloads the package from PyPI |
+
+The real query was checked on 2026-12-26 over the MCP protocol, with
+the same command and arguments as the configurations below: the server
+(version 0.5.0, via `uvx`) listed the 12 tools and 4 prompts and
+answered `buscar_ente` for Vitória/ES — IBGE code 3205309, with the
+`fonte` (source) block. That proves the server and the configuration;
+it does not prove the conversation inside a client, which depends on
+each client's authenticated session.
+
+VS Code has a ready configuration below, following the portable
+`mcpServers` format, but has **not been tested** yet — without a
+logged-in session in this environment, it did not start the server —
+so it is not in the table. If you use a client outside the table,
+report the result in the issues: that is how a client enters it, with
+a real version and date.
+
+**Codex (stdio, tested).** In `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.siconfi]
+command = "uvx"
+args = ["siconfi-mcp"]
+```
+
+**Cursor (stdio, tested).** In `~/.cursor/mcp.json` (all projects) or
+`.cursor/mcp.json` (one project):
+
+```json
+{
+  "mcpServers": {
+    "siconfi": {
+      "command": "uvx",
+      "args": ["siconfi-mcp"]
+    }
+  }
+}
+```
+
+**VS Code (stdio, not tested).** Current VS Code reads the portable
+`mcpServers` format from `~/.copilot/mcp-config.json` (all workspaces)
+or `.mcp.json` at the project root (shareable with the team):
+
+```json
+{
+  "mcpServers": {
+    "siconfi": {
+      "type": "stdio",
       "command": "uvx",
       "args": ["siconfi-mcp"]
     }

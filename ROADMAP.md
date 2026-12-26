@@ -11,10 +11,9 @@ por último, com o modo local gratuito e completo.
 
 | Prioridade | Item | Tipo | Valor | Complexidade |
 |---|---|---|---|---|
-| 1 | 8. Testar clientes MCP de verdade, com versão e data | Validação | 3 | 3 |
-| 2 | 9. HTTP protegido | Fundação | 3 | 4 |
-| 3 | 10. Doações pelo Patreon ligadas ao GitHub | Sustentação | 2 | 1 |
-| 4 | 11. Recursos gratuitos e pagos com autenticação OAuth | Sustentação | 3 | 5 |
+| 1 | 9. HTTP protegido | Fundação | 3 | 4 |
+| 2 | 10. Doações pelo Patreon ligadas ao GitHub | Sustentação | 2 | 1 |
+| 3 | 11. Recursos gratuitos e pagos com autenticação OAuth | Sustentação | 3 | 5 |
 
 ## Já feito
 
@@ -87,6 +86,20 @@ por último, com o modo local gratuito e completo.
   usuário não-root, sem base local, com workflow de publicação a cada
   release, junto dos workflows de testes, publicação no PyPI com
   atestações e SBOM, Scorecard e Dependabot, actions fixadas por SHA.
+- **8. Testar clientes MCP de verdade, com versão e data** — concluído
+  em 26/12/2026, depois da 0.5.0, ainda não lançado, com limitação
+  registrada: Codex (codex-cli 0.164.0-alpha.9) reconheceu a
+  configuração `config.toml` publicada, com o servidor habilitado, e
+  Cursor (CLI 2026.12.23-045d656) subiu o servidor publicado 0.5.0
+  pela configuração `~/.cursor/mcp.json` e listou as 12 ferramentas,
+  mesmo sem login. A consulta real foi conferida pelo protocolo MCP
+  com o mesmo comando das configurações (`uvx siconfi-mcp`): 12
+  ferramentas, 4 roteiros e `buscar_ente` de Vitória/ES devolvendo o
+  código IBGE 3205309 com bloco `fonte`. Conversa completa com o
+  modelo não foi verificada em nenhum cliente (sem sessão autenticada
+  neste ambiente) e o VS Code segue sem teste, com configuração
+  publicada como não testada nos READMEs, fora da tabela de
+  compatibilidade.
 - **Estrutura inicial do repositório** — READMEs PT/EN com pedido de estrela e
   seção “Projetos irmãos” citando os quatro projetos, este roadmap, changelog,
   segurança, suporte, licença MIT, `pyproject.toml`, `server.json`, servidor

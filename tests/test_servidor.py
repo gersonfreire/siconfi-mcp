@@ -21,6 +21,8 @@ def test_cobertura_tem_fonte_e_limites() -> None:
     assert resposta["fonte"]["limitacoes"]
     assert resposta["limitacoes"]
     assert "0.5.0" in resposta["estado_do_projeto"]
+    assert "Codex" in resposta["estado_do_projeto"]
+    assert "Cursor" in resposta["estado_do_projeto"]
 
 
 def test_cobertura_cita_os_quatro_projetos() -> None:

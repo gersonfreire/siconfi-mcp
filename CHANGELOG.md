@@ -7,6 +7,25 @@ novo sobe a minor, correção e documentação sobem a patch.
 
 ## [Não lançado]
 
+### Documentado
+
+- Clientes MCP testados de verdade em 26/12/2026, com a versão
+  publicada 0.5.0 via `uvx`: Codex (codex-cli 0.164.0-alpha.9)
+  reconheceu a configuração `config.toml` publicada, com o servidor
+  habilitado (`codex mcp list`/`get`), e Cursor (CLI
+  2026.12.23-045d656) subiu o servidor pela configuração
+  `~/.cursor/mcp.json` e listou as 12 ferramentas
+  (`cursor-agent mcp list-tools`), mesmo sem login. Consulta real
+  conferida pelo protocolo MCP com o mesmo comando das configurações:
+  12 ferramentas, 4 roteiros e `buscar_ente` de Vitória/ES com código
+  IBGE 3205309 e bloco `fonte`. Seção "Instalação e clientes" nos
+  dois READMEs, com tabela de compatibilidade só de cliente testado,
+  configurações de Codex e Cursor e a do VS Code publicada como não
+  testada, com a limitação declarada: conversa completa com o modelo
+  não verificada em nenhum cliente e VS Code sem teste. Item 8 do
+  roadmap concluído com essa limitação registrada; HTTP protegido
+  vira prioridade 1.
+
 ## [0.5.0] - 2026-12-26
 
 ### Adicionado

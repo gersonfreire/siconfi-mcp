@@ -3754,7 +3754,11 @@ def cobertura_e_metodologia() -> dict[str, Any]:
             "ranking_municipios_uf (0.4.0) e "
             "dinheiro_federal_na_cidade somadas às oito iniciais do MVP "
             "(0.1.0). "
-            "Spike de validação da fonte concluído em 25/12/2026."
+            "Spike de validação da fonte concluído em 25/12/2026. "
+            "Clientes testados em 26/12/2026, depois da 0.5.0: Codex "
+            "reconheceu a configuração publicada e Cursor listou as "
+            "12 ferramentas; conversa completa e VS Code ainda não "
+            "verificados."
         ),
         "ferramentas": [
             "buscar_ente",
