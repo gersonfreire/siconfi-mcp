@@ -7,6 +7,31 @@ novo sobe a minor, correção e documentação sobem a patch.
 
 ## [Não lançado]
 
+### Adicionado
+
+- HTTP protegido opcional, espelhando o projeto irmão Preço na Bomba:
+  transporte `streamable-http` por `MCP_TRANSPORT=http` ou
+  `--transporte http` (stdio segue o padrão e transporte desconhecido
+  é erro claro), com token por usuário (`MCP_TOKENS_POR_USUARIO`, no
+  máximo 100, contagem do pedido de estrela por pessoa e revogação
+  individual ao tirar a entrada e reiniciar), token compartilhado
+  (`MCP_TOKEN`) e/ou caminho secreto (`MCP_SEGREDO_URL`), cumulativos
+  quando combinados. Fora da máquina local, o servidor se recusa a
+  iniciar sem proteção, salvo dispensa explícita
+  (`MCP_PERMITIR_SEM_AUTENTICACAO=1`); valores com menos de 16
+  caracteres são recusados e os de 16 a 31 geram aviso. Comparação de
+  token com `hmac.compare_digest` contra todos os tokens, resposta
+  401 sem cache e sem detalhe, validação de Host/Origin por
+  `MCP_ALLOWED_HOSTS`, máscara de credenciais e identificadores de
+  sessão nos logs, log de acesso desligado com caminho secreto e rota
+  `GET /health` aberta só com status e versão, sem consultar a fonte.
+  Limites declarados: 1.000 sessões, 30 minutos de ociosidade, corpo
+  de requisição de 4 MiB; sem limite de taxa nem OAuth próprio, com o
+  proxy declarado como o lugar disso em
+  [docs/seguranca-http.md](docs/seguranca-http.md). Imagem Docker segue
+  stdio por padrão, com HTTP opt-in e porta 8000 exposta. Não testado
+  numa conversa completa dentro de um cliente HTTP de verdade.
+
 ### Documentado
 
 - Clientes MCP testados de verdade em 26/12/2026, com a versão

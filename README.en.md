@@ -14,7 +14,9 @@ between similar-sized cities, plain-language translation of accounting jargon
 (RREO, RGF, DCA, restos a pagar, RCL) and declared provenance in every answer.
 
 **No key, no sign-up, no cost:** the SICONFI open-data API requires no
-identification, and the server asks for no credentials.
+identification, and the server asks for no credentials. In the optional
+HTTP mode, whoever operates the server may require a token from callers —
+that protects the server, it is not sign-up with the source.
 
 > **Independent, unofficial project.** Not affiliated with the National
 > Treasury Secretariat. It only uses SICONFI's public open-data API.
@@ -45,8 +47,15 @@ package shared with the sibling projects is wired: Markdown/CSV `formato`
 with the source inside the content and partiality flagged, a star request
 in the response (once per session, on the fifth successful response;
 `SICONFI_PEDIDO_ESTRELA=0` disables it), structured `cruzamento_sugerido`
-by IBGE code and four prompts (roteiros). Next: protected HTTP
-([ROADMAP.md](ROADMAP.md)).
+by IBGE code and four prompts (roteiros). Next: Patreon donations linked
+to GitHub ([ROADMAP.md](ROADMAP.md)).
+- **Protected HTTP**, implemented after 0.5.0, not yet released:
+  optional `streamable-http` transport via `MCP_TRANSPORT=http` or
+  `--transporte http`, with per-user tokens, a shared token and/or a
+  secret path, a `/health` route and declared limits, covered by
+  offline tests (`tests/test_http.py`). It has not been tested in a
+  full conversation inside a real HTTP client yet; stdio remains the
+  default.
 - **Clients tested on 2026-12-26**, after 0.5.0 (details under
   "Install and clients" below): Codex recognized the published
   configuration and Cursor started the published server and listed
@@ -179,8 +188,9 @@ Or with Docker (stdio, run with `-i`):
 docker run -i --rm ghcr.io/gersonfreire/siconfi-mcp:latest
 ```
 
-Transport is stdio and there is no key or sign-up: the first run
-downloads the package from PyPI. Typical MCP client configuration:
+Stdio is the default transport and there is no key or sign-up: the
+first run downloads the package from PyPI. Protected HTTP is opt-in
+(section below). Typical MCP client configuration:
 
 ```json
 {
@@ -257,11 +267,87 @@ or `.mcp.json` at the project root (shareable with the team):
 ```
 
 
+## Protected HTTP mode (optional)
+
+Stdio remains the default for local clients. To expose the connector
+to other people — for example a custom connector speaking
+`streamable-http` — run the same server over HTTP:
+
+```bash
+MCP_TRANSPORT=http siconfi-mcp
+# equivalent: siconfi-mcp --transporte http
+```
+
+By default it listens only on `127.0.0.1:8000`, with the MCP endpoint
+at `/mcp` and an open `GET /health` route (status and version only —
+never a credential, and it does not query the source). All twelve
+tools answer exactly as over stdio, querying the public API live; the
+query cache belongs to the process and is shared among callers.
+
+**Protection.** Outside the local machine (`MCP_HOST` other than
+`127.0.0.1`), the server **refuses to start** without one of these
+protections, unless explicitly waived
+(`MCP_PERMITIR_SEM_AUTENTICACAO=1`, for operators who already protect
+it another way, such as OAuth in a proxy or a private network):
+
+- `MCP_TOKENS_POR_USUARIO`: one token per person, as
+  `name=token,other=token`, required as
+  `Authorization: Bearer <token>`. Each name identifies the caller
+  inside the process (the star-request count is per person) and
+  revoking someone means removing their entry and restarting, without
+  changing anyone else's token. At most 100 named tokens.
+- `MCP_TOKEN`: one shared token, also as
+  `Authorization: Bearer <token>`, for clients that allow custom
+  headers. No per-person identity.
+- `MCP_SEGREDO_URL`: secret path; the endpoint becomes
+  `/mcp/<secret>`, for clients that cannot send their own
+  authentication header. Treat the full URL as a password. Also no
+  per-person identity.
+
+Token and secret path can be combined; then both are required. Each
+value must be at least 16 characters, but for public use generate at
+least 32 random bytes —
+`python -c "import secrets; print(secrets.token_urlsafe(32))"` —
+shorter values warn at startup. With a secret path, the process access
+log is turned off so the secret does not land in logs.
+
+**Declared limits:** at most 1,000 HTTP sessions, 30 minutes of
+session idle time, MCP request bodies up to 4 MiB and 100 named
+tokens. There is no rate limit, no per-person quota and no built-in
+OAuth: whoever exposes the server publicly terminates HTTPS in a
+trusted proxy, applies rate limiting and alerts there, and sets
+`MCP_ALLOWED_HOSTS` to the public domain (Host/Origin validation
+against DNS rebinding). Mind the caller's cost:
+`ranking_municipios_uf` on a large state makes hundreds of queries to
+the Treasury API the first time. Details and the incident-response
+plan are in [docs/seguranca-http.md](docs/seguranca-http.md) (in
+Portuguese).
+
+With Docker, HTTP is opt-in on the same image (the image default
+remains stdio): publish the port, listen on `0.0.0.0` inside the
+container and set the protection:
+
+```bash
+docker run -d -p 8000:8000 \
+  -e MCP_TRANSPORT=http -e MCP_HOST=0.0.0.0 \
+  -e MCP_TOKENS_POR_USUARIO="ana=<long-random-token>" \
+  ghcr.io/gersonfreire/siconfi-mcp:latest
+curl http://127.0.0.1:8000/health
+```
+
+Environment variables for HTTP mode: `MCP_TRANSPORT` (`stdio` default,
+or `http`), `MCP_HOST` (default `127.0.0.1`), `PORT` or `MCP_PORT`
+(default 8000), `MCP_HTTP_PATH` (default `/mcp`),
+`MCP_TOKENS_POR_USUARIO`, `MCP_TOKEN`, `MCP_SEGREDO_URL`,
+`MCP_ALLOWED_HOSTS` and `MCP_PERMITIR_SEM_AUTENTICACAO`.
+
 ## Documentation
 
 - [ROADMAP.md](ROADMAP.md) — items prioritised by value and complexity
   (Portuguese)
 - [CHANGELOG.md](CHANGELOG.md) — version history (Portuguese)
+- [docs/seguranca-http.md](docs/seguranca-http.md) — protected HTTP mode
+  security, declared limits and incident-response plan (Portuguese)
 - [docs/validacao-fonte-siconfi.md](docs/validacao-fonte-siconfi.md) — source
   validation spike, what was measured and what remains unproven (Portuguese)
 - [SECURITY.md](SECURITY.md) and [SUPPORT.md](SUPPORT.md) (Portuguese)

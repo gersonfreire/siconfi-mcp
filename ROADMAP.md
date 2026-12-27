@@ -11,9 +11,8 @@ por último, com o modo local gratuito e completo.
 
 | Prioridade | Item | Tipo | Valor | Complexidade |
 |---|---|---|---|---|
-| 1 | 9. HTTP protegido | Fundação | 3 | 4 |
-| 2 | 10. Doações pelo Patreon ligadas ao GitHub | Sustentação | 2 | 1 |
-| 3 | 11. Recursos gratuitos e pagos com autenticação OAuth | Sustentação | 3 | 5 |
+| 1 | 10. Doações pelo Patreon ligadas ao GitHub | Sustentação | 2 | 1 |
+| 2 | 11. Recursos gratuitos e pagos com autenticação OAuth | Sustentação | 3 | 5 |
 
 ## Já feito
 
@@ -100,6 +99,23 @@ por último, com o modo local gratuito e completo.
   neste ambiente) e o VS Code segue sem teste, com configuração
   publicada como não testada nos READMEs, fora da tabela de
   compatibilidade.
+- **9. HTTP protegido** — implementado em 26/12/2026, depois da 0.5.0,
+  ainda não lançado, espelhando o projeto irmão Preço na Bomba:
+  transporte `streamable-http` opcional (`MCP_TRANSPORT=http` ou
+  `--transporte http`; stdio segue o padrão), token por usuário
+  (`MCP_TOKENS_POR_USUARIO`, no máximo 100, contagem do pedido de
+  estrela por pessoa e revogação individual), token compartilhado
+  (`MCP_TOKEN`) e/ou caminho secreto (`MCP_SEGREDO_URL`), cumulativos;
+  recusa de exposição sem proteção fora da máquina local, salvo
+  dispensa explícita; comparação de token com `hmac.compare_digest`
+  contra todos os tokens; validação de Host/Origin por
+  `MCP_ALLOWED_HOSTS`; máscara de credenciais e sessão nos logs; rota
+  `/health` aberta só com status e versão; limites declarados (1.000
+  sessões, 30 minutos de ociosidade, corpo de 4 MiB). Sem limite de
+  taxa nem OAuth próprio — isso é do proxy de quem opera, declarado em
+  [docs/seguranca-http.md](docs/seguranca-http.md), com o custo do
+  ranking de UF grande contra a API do Tesouro. Não testado numa
+  conversa completa dentro de um cliente HTTP de verdade.
 - **Estrutura inicial do repositório** — READMEs PT/EN com pedido de estrela e
   seção “Projetos irmãos” citando os quatro projetos, este roadmap, changelog,
   segurança, suporte, licença MIT, `pyproject.toml`, `server.json`, servidor

@@ -3758,7 +3758,11 @@ def cobertura_e_metodologia() -> dict[str, Any]:
             "Clientes testados em 26/12/2026, depois da 0.5.0: Codex "
             "reconheceu a configuração publicada e Cursor listou as "
             "12 ferramentas; conversa completa e VS Code ainda não "
-            "verificados."
+            "verificados. HTTP protegido implementado depois da "
+            "0.5.0, ainda não lançado: transporte streamable-http "
+            "opcional com token por usuário, token compartilhado "
+            "e/ou caminho secreto; stdio segue o padrão e a fonte "
+            "continua sem chave nem cadastro."
         ),
         "ferramentas": [
             "buscar_ente",

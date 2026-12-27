@@ -16,6 +16,8 @@ resposta.
 
 **Sem chave, sem cadastro e sem custo para quem usa:** a API de dados abertos
 do SICONFI não exige identificação, e o servidor não pede credencial nenhuma.
+No modo HTTP opcional, quem opera o servidor pode exigir um token de quem
+chama — proteção do servidor, não cadastro na fonte.
 
 > **Projeto independente e não oficial.** Sem vínculo com a Secretaria do
 > Tesouro Nacional. Usa apenas a API pública de dados abertos do SICONFI.
@@ -44,8 +46,15 @@ projetos irmãos está ligado: `formato` Markdown/CSV com a fonte dentro do
 conteúdo e parcialidade sinalizada, pedido de estrela na resposta (uma vez
 por sessão, na quinta resposta com sucesso; `SICONFI_PEDIDO_ESTRELA=0`
 desliga), `cruzamento_sugerido` estruturado pelo código IBGE e quatro
-roteiros. Próximo passo: HTTP protegido
+roteiros. Próximo passo: doações pelo Patreon ligadas ao GitHub
 ([ROADMAP.md](ROADMAP.md)).
+- **HTTP protegido**, implementado depois da 0.5.0, ainda não lançado:
+  transporte `streamable-http` opcional por `MCP_TRANSPORT=http` ou
+  `--transporte http`, com token por usuário, token compartilhado e/ou
+  caminho secreto, rota `/health` e limites declarados, coberto por
+  testes sem internet (`tests/test_http.py`). Ainda não foi testado
+  numa conversa completa dentro de um cliente HTTP de verdade; o stdio
+  continua o padrão.
 - **Clientes testados em 26/12/2026**, depois da 0.5.0 (detalhes em
   "Instalação e clientes" abaixo): o Codex reconheceu a configuração
   publicada e o Cursor subiu o servidor publicado e listou as 12
@@ -177,8 +186,9 @@ Ou com Docker (stdio, rode com `-i`):
 docker run -i --rm ghcr.io/gersonfreire/siconfi-mcp:latest
 ```
 
-O transporte é stdio e não há chave nem cadastro: a primeira execução
-baixa o pacote do PyPI. Configuração típica de cliente MCP:
+O transporte padrão é stdio e não há chave nem cadastro: a primeira
+execução baixa o pacote do PyPI. O HTTP protegido é opcional (seção
+abaixo). Configuração típica de cliente MCP:
 
 ```json
 {
@@ -254,10 +264,86 @@ ou de `.mcp.json` na raiz do projeto (compartilhável com a equipe):
 ```
 
 
+## Modo HTTP protegido (opcional)
+
+O padrão continua stdio, para clientes locais. Para expor o conector a
+outras pessoas — por exemplo, um conector personalizado que fala
+`streamable-http` —, suba o mesmo servidor em HTTP:
+
+```bash
+MCP_TRANSPORT=http siconfi-mcp
+# equivalente: siconfi-mcp --transporte http
+```
+
+Por padrão ele escuta só em `127.0.0.1:8000`, com o endpoint MCP em
+`/mcp` e a rota aberta `GET /health` (só status e versão — nunca
+credencial, e sem consultar a fonte). As doze ferramentas respondem
+igual ao stdio, consultando a API pública ao vivo; o cache de
+consultas é do processo e compartilhado entre quem chama.
+
+**Proteção.** Fora da máquina local (`MCP_HOST` diferente de
+`127.0.0.1`), o servidor **se recusa a iniciar** sem uma destas
+proteções, salvo dispensa explícita
+(`MCP_PERMITIR_SEM_AUTENTICACAO=1`, para quem já protege de outro
+jeito, como OAuth num proxy ou rede privada):
+
+- `MCP_TOKENS_POR_USUARIO`: um token por pessoa, no formato
+  `nome=token,outra=token`, exigido como
+  `Authorization: Bearer <token>`. Cada nome identifica quem chamou
+  dentro do processo (a contagem do pedido de estrela é por pessoa) e
+  revogar alguém é tirar a entrada dela e reiniciar, sem trocar o
+  token das outras. No máximo 100 tokens nomeados.
+- `MCP_TOKEN`: um token compartilhado, também como
+  `Authorization: Bearer <token>`, para clientes que permitem
+  configurar cabeçalhos. Sem identidade por pessoa.
+- `MCP_SEGREDO_URL`: caminho secreto; o endpoint passa a ser
+  `/mcp/<segredo>`, para clientes que não enviam cabeçalho de
+  autenticação próprio. Trate a URL completa como uma senha. Também
+  sem identidade por pessoa.
+
+Token e caminho secreto podem ser usados juntos; nesse caso, os dois
+são exigidos. Cada valor precisa ter pelo menos 16 caracteres, mas
+para uso público gere pelo menos 32 bytes aleatórios —
+`python -c "import secrets; print(secrets.token_urlsafe(32))"` —;
+valores mais curtos geram aviso na inicialização. Com caminho secreto,
+o log de acesso do processo fica desligado para o segredo não ir parar
+nos logs.
+
+**Limites declarados:** no máximo 1.000 sessões HTTP, 30 minutos de
+ociosidade por sessão, corpo de requisição MCP de até 4 MiB e 100
+tokens nomeados. Não há limite de taxa nem cota por pessoa, nem OAuth
+próprio: quem expõe o servidor publicamente termina HTTPS num proxy
+confiável, aplica limite de taxa e alertas nele e define
+`MCP_ALLOWED_HOSTS` com o domínio público (validação de Host/Origin
+contra DNS rebinding). Atenção ao custo de quem chama:
+`ranking_municipios_uf` numa UF grande faz centenas de consultas à API
+do Tesouro na primeira vez. O detalhe, com o plano de resposta a
+incidentes, está em [docs/seguranca-http.md](docs/seguranca-http.md).
+
+Com Docker, o HTTP é opt-in na mesma imagem (o padrão da imagem segue
+stdio): publique a porta, escute em `0.0.0.0` dentro do contêiner e
+defina a proteção:
+
+```bash
+docker run -d -p 8000:8000 \
+  -e MCP_TRANSPORT=http -e MCP_HOST=0.0.0.0 \
+  -e MCP_TOKENS_POR_USUARIO="ana=<token-longo-e-aleatorio>" \
+  ghcr.io/gersonfreire/siconfi-mcp:latest
+curl http://127.0.0.1:8000/health
+```
+
+Variáveis do modo HTTP: `MCP_TRANSPORT` (`stdio` padrão, ou `http`),
+`MCP_HOST` (padrão `127.0.0.1`), `PORT` ou `MCP_PORT` (padrão 8000),
+`MCP_HTTP_PATH` (padrão `/mcp`), `MCP_TOKENS_POR_USUARIO`, `MCP_TOKEN`,
+`MCP_SEGREDO_URL`, `MCP_ALLOWED_HOSTS` e
+`MCP_PERMITIR_SEM_AUTENTICACAO`.
+
 ## Documentação
 
 - [ROADMAP.md](ROADMAP.md) — itens priorizados por valor e complexidade
 - [CHANGELOG.md](CHANGELOG.md) — histórico de versões
+- [docs/seguranca-http.md](docs/seguranca-http.md) — segurança do modo
+  HTTP protegido, limites declarados e plano de resposta a incidentes
 - [docs/validacao-fonte-siconfi.md](docs/validacao-fonte-siconfi.md) — spike
   de validação da fonte, com o que foi medido e o que continua não provado
 - [SECURITY.md](SECURITY.md) e [SUPPORT.md](SUPPORT.md)
