@@ -30,6 +30,13 @@ Se este projeto for útil para você, **dê uma estrela no repositório no GitHu
 É rápido, não custa nada e ajuda outras pessoas a encontrar o projeto — e quem
 mantém a saber que ele está sendo usado.
 
+## Apoie a manutenção pelo Patreon
+
+Quem quiser apoiar a manutenção com um valor mensal pode fazê-lo pelo Patreon:
+<https://www.patreon.com/gersonamorim>. O apoio é voluntário e nenhuma
+funcionalidade depende dele: o servidor continua gratuito e completo para quem
+não apoiar, e a estrela acima segue sendo a forma imediata de ajudar.
+
 ## Estado do projeto e validação
 
 **Versão 0.6.0 (26/12/2026)**, publicada no PyPI e no registro MCP: doze
@@ -47,7 +54,10 @@ projetos irmãos está ligado: `formato` Markdown/CSV com a fonte dentro do
 conteúdo e parcialidade sinalizada, pedido de estrela na resposta (uma vez
 por sessão, na quinta resposta com sucesso; `SICONFI_PEDIDO_ESTRELA=0`
 desliga), `cruzamento_sugerido` estruturado pelo código IBGE e quatro
-roteiros. Próximo passo: doações pelo Patreon ligadas ao GitHub
+roteiros. O apoio pelo Patreon está ligado ao repositório pelo
+`.github/FUNDING.yml` (`patreon: gersonamorim`), ainda não lançado depois da
+0.6.0, com a conferência do botão Sponsor pendente após o envio à `main`.
+Próximo passo: recursos gratuitos e pagos com autenticação OAuth
 ([ROADMAP.md](ROADMAP.md)).
 - **HTTP protegido**, publicado na 0.6.0:
   transporte `streamable-http` opcional por `MCP_TRANSPORT=http` ou

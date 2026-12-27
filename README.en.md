@@ -29,6 +29,13 @@ If this project is useful to you, **star the repository on GitHub**:
 It is quick, free, and helps other people find the project — and the
 maintainer know it is being used.
 
+## Support the maintenance on Patreon
+
+Anyone who wants to support the maintenance with a monthly amount can do so
+on Patreon: <https://www.patreon.com/gersonamorim>. Support is voluntary and
+no feature depends on it: the server stays free and complete for everyone,
+and the star above remains the immediate way to help.
+
 ## Project status and validation
 
 **Version 0.6.0 (2026-12-26)**: twelve published tools — the eight initial
@@ -47,8 +54,11 @@ package shared with the sibling projects is wired: Markdown/CSV `formato`
 with the source inside the content and partiality flagged, a star request
 in the response (once per session, on the fifth successful response;
 `SICONFI_PEDIDO_ESTRELA=0` disables it), structured `cruzamento_sugerido`
-by IBGE code and four prompts (roteiros). Next: Patreon donations linked
-to GitHub ([ROADMAP.md](ROADMAP.md)).
+by IBGE code and four prompts (roteiros). Patreon support is linked to the
+repository through `.github/FUNDING.yml` (`patreon: gersonamorim`), not yet
+released after 0.6.0, with checking the Sponsor button still pending after
+this reaches `main`. Next: free and paid features with OAuth authentication
+([ROADMAP.md](ROADMAP.md)).
 - **Protected HTTP**, released in 0.6.0:
   optional `streamable-http` transport via `MCP_TRANSPORT=http` or
   `--transporte http`, with per-user tokens, a shared token and/or a

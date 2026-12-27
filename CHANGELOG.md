@@ -7,6 +7,15 @@ novo sobe a minor, correção e documentação sobem a patch.
 
 ## [Não lançado]
 
+### Adicionado
+
+- Apoio pelo Patreon ativado (item 10 do roadmap): arquivo
+  `.github/FUNDING.yml` com o campo `patreon: gersonamorim`, para o botão
+  Sponsor aparecer no repositório. Os READMEs (português e inglês) trazem a
+  seção de apoio com o link <https://www.patreon.com/gersonamorim> e o
+  registro de que o apoio é voluntário e nenhuma funcionalidade depende
+  dele. A conferência do botão Sponsor fica pendente após o envio à `main`.
+
 ## [0.6.0] - 2026-12-26
 
 ### Adicionado
