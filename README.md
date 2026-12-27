@@ -56,7 +56,7 @@ por sessão, na quinta resposta com sucesso; `SICONFI_PEDIDO_ESTRELA=0`
 desliga), `cruzamento_sugerido` estruturado pelo código IBGE e quatro
 roteiros. O apoio pelo Patreon está ligado ao repositório pelo
 `.github/FUNDING.yml` (`patreon: gersonamorim`), publicado nesta versão,
-com a conferência do botão Sponsor ainda pendente.
+com o GitHub Sponsorships já ativado.
 Próximo passo: recursos gratuitos e pagos com autenticação OAuth
 ([ROADMAP.md](ROADMAP.md)).
 - **HTTP protegido**, publicado na 0.6.0:
