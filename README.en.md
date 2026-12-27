@@ -31,12 +31,12 @@ maintainer know it is being used.
 
 ## Project status and validation
 
-**Version 0.5.0 (2026-12-26)**: twelve published tools — the eight initial
+**Version 0.6.0 (2026-12-26)**: twelve published tools — the eight initial
 MVP tools (0.1.0) plus `comparar_cidades` (0.2.0),
 `dependencia_transferencias` (0.3.0), `ranking_municipios_uf` (0.4.0)
-and `dinheiro_federal_na_cidade` — published on PyPI and the MCP
-registry. The source-validation spike
-was completed on 2026-12-25 with real keyless queries: endpoints,
+and `dinheiro_federal_na_cidade` (0.5.0), with protected HTTP and the
+client tests in this version — published on PyPI and the MCP registry.
+The source-validation spike was completed on 2026-12-25 with real keyless queries: endpoints,
 annex-to-question mapping, population for per capita figures, rectification
 and missing-delivery behaviour are documented in
 [docs/validacao-fonte-siconfi.md](docs/validacao-fonte-siconfi.md)
@@ -49,14 +49,14 @@ in the response (once per session, on the fifth successful response;
 `SICONFI_PEDIDO_ESTRELA=0` disables it), structured `cruzamento_sugerido`
 by IBGE code and four prompts (roteiros). Next: Patreon donations linked
 to GitHub ([ROADMAP.md](ROADMAP.md)).
-- **Protected HTTP**, implemented after 0.5.0, not yet released:
+- **Protected HTTP**, released in 0.6.0:
   optional `streamable-http` transport via `MCP_TRANSPORT=http` or
   `--transporte http`, with per-user tokens, a shared token and/or a
   secret path, a `/health` route and declared limits, covered by
   offline tests (`tests/test_http.py`). It has not been tested in a
   full conversation inside a real HTTP client yet; stdio remains the
   default.
-- **Clients tested on 2026-12-26**, after 0.5.0 (details under
+- **Clients tested on 2026-12-26** (details under
   "Install and clients" below): Codex recognized the published
   configuration and Cursor started the published server and listed
   the 12 tools; a real query was checked over the MCP protocol with

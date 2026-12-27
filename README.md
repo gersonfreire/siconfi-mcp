@@ -32,10 +32,11 @@ mantém a saber que ele está sendo usado.
 
 ## Estado do projeto e validação
 
-**Versão 0.5.0 (26/12/2026)**, publicada no PyPI e no registro MCP: doze
+**Versão 0.6.0 (26/12/2026)**, publicada no PyPI e no registro MCP: doze
 ferramentas publicadas — as oito iniciais do MVP (0.1.0),
 `comparar_cidades` (0.2.0), `dependencia_transferencias` (0.3.0),
-`ranking_municipios_uf` (0.4.0) e `dinheiro_federal_na_cidade`. O spike de
+`ranking_municipios_uf` (0.4.0) e `dinheiro_federal_na_cidade` (0.5.0),
+com o HTTP protegido e os testes de clientes desta versão. O spike de
 validação da fonte foi concluído em 25/12/2026 com consultas reais sem chave: endpoints,
 mapa anexo × pergunta, população para o per capita, retificação e ausência
 provados em [docs/validacao-fonte-siconfi.md](docs/validacao-fonte-siconfi.md).
@@ -48,14 +49,14 @@ por sessão, na quinta resposta com sucesso; `SICONFI_PEDIDO_ESTRELA=0`
 desliga), `cruzamento_sugerido` estruturado pelo código IBGE e quatro
 roteiros. Próximo passo: doações pelo Patreon ligadas ao GitHub
 ([ROADMAP.md](ROADMAP.md)).
-- **HTTP protegido**, implementado depois da 0.5.0, ainda não lançado:
+- **HTTP protegido**, publicado na 0.6.0:
   transporte `streamable-http` opcional por `MCP_TRANSPORT=http` ou
   `--transporte http`, com token por usuário, token compartilhado e/ou
   caminho secreto, rota `/health` e limites declarados, coberto por
   testes sem internet (`tests/test_http.py`). Ainda não foi testado
   numa conversa completa dentro de um cliente HTTP de verdade; o stdio
   continua o padrão.
-- **Clientes testados em 26/12/2026**, depois da 0.5.0 (detalhes em
+- **Clientes testados em 26/12/2026** (detalhes em
   "Instalação e clientes" abaixo): o Codex reconheceu a configuração
   publicada e o Cursor subiu o servidor publicado e listou as 12
   ferramentas; a consulta real foi conferida pelo protocolo MCP com o

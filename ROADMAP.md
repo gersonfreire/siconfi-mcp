@@ -86,9 +86,9 @@ por último, com o modo local gratuito e completo.
   release, junto dos workflows de testes, publicação no PyPI com
   atestações e SBOM, Scorecard e Dependabot, actions fixadas por SHA.
 - **8. Testar clientes MCP de verdade, com versão e data** — concluído
-  em 26/12/2026, depois da 0.5.0, ainda não lançado, com limitação
-  registrada: Codex (codex-cli 0.164.0-alpha.9) reconheceu a
-  configuração `config.toml` publicada, com o servidor habilitado, e
+  em 26/12/2026 e publicado na 0.6.0 (26/12/2026) no GitHub, no
+  PyPI e no registro MCP, com limitação registrada: Codex
+  (codex-cli 0.164.0-alpha.9) reconheceu a configuração `config.toml` publicada, com o servidor habilitado, e
   Cursor (CLI 2026.12.23-045d656) subiu o servidor publicado 0.5.0
   pela configuração `~/.cursor/mcp.json` e listou as 12 ferramentas,
   mesmo sem login. A consulta real foi conferida pelo protocolo MCP
@@ -99,8 +99,9 @@ por último, com o modo local gratuito e completo.
   neste ambiente) e o VS Code segue sem teste, com configuração
   publicada como não testada nos READMEs, fora da tabela de
   compatibilidade.
-- **9. HTTP protegido** — implementado em 26/12/2026, depois da 0.5.0,
-  ainda não lançado, espelhando o projeto irmão Preço na Bomba:
+- **9. HTTP protegido** — publicado na 0.6.0 (26/12/2026) no
+  GitHub, no PyPI e no registro MCP, espelhando o projeto irmão Preço
+  na Bomba:
   transporte `streamable-http` opcional (`MCP_TRANSPORT=http` ou
   `--transporte http`; stdio segue o padrão), token por usuário
   (`MCP_TOKENS_POR_USUARIO`, no máximo 100, contagem do pedido de

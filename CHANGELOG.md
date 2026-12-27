@@ -7,6 +7,8 @@ novo sobe a minor, correção e documentação sobem a patch.
 
 ## [Não lançado]
 
+## [0.6.0] - 2026-12-26
+
 ### Adicionado
 
 - HTTP protegido opcional, espelhando o projeto irmão Preço na Bomba:
@@ -47,9 +49,8 @@ novo sobe a minor, correção e documentação sobem a patch.
   dois READMEs, com tabela de compatibilidade só de cliente testado,
   configurações de Codex e Cursor e a do VS Code publicada como não
   testada, com a limitação declarada: conversa completa com o modelo
-  não verificada em nenhum cliente e VS Code sem teste. Item 8 do
-  roadmap concluído com essa limitação registrada; HTTP protegido
-  vira prioridade 1.
+  não verificada em nenhum cliente e VS Code sem teste. Itens 8 e 9
+  do roadmap publicados nesta versão, com essa limitação registrada.
 
 ## [0.5.0] - 2026-12-26
 
@@ -181,6 +182,7 @@ novo sobe a minor, correção e documentação sobem a patch.
   no GHCR (stdio, usuário não-root, sem base local), com actions fixadas
   por SHA de commit e Dependabot semanal.
 
+[0.6.0]: https://github.com/gersonfreire/siconfi-mcp/releases/tag/v0.6.0
 [0.5.0]: https://github.com/gersonfreire/siconfi-mcp/releases/tag/v0.5.0
 [0.4.0]: https://github.com/gersonfreire/siconfi-mcp/releases/tag/v0.4.0
 [0.3.0]: https://github.com/gersonfreire/siconfi-mcp/releases/tag/v0.3.0
