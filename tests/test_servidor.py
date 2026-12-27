@@ -12,7 +12,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 
 
 def test_versao() -> None:
-    assert __version__ == "0.6.0"
+    assert __version__ == "0.6.1"
 
 
 def test_cobertura_tem_fonte_e_limites() -> None:
@@ -20,7 +20,7 @@ def test_cobertura_tem_fonte_e_limites() -> None:
     assert resposta["fonte"]["fonte_oficial"].startswith("Secretaria do Tesouro Nacional")
     assert resposta["fonte"]["limitacoes"]
     assert resposta["limitacoes"]
-    assert "0.6.0" in resposta["estado_do_projeto"]
+    assert "0.6.1" in resposta["estado_do_projeto"]
     assert "Codex" in resposta["estado_do_projeto"]
     assert "Cursor" in resposta["estado_do_projeto"]
 

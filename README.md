@@ -39,12 +39,12 @@ não apoiar, e a estrela acima segue sendo a forma imediata de ajudar.
 
 ## Estado do projeto e validação
 
-**Versão 0.6.0 (26/12/2026)**, publicada no PyPI e no registro MCP: doze
+**Versão 0.6.1 (27/12/2026)**, publicada no PyPI e no registro MCP: doze
 ferramentas publicadas — as oito iniciais do MVP (0.1.0),
 `comparar_cidades` (0.2.0), `dependencia_transferencias` (0.3.0),
 `ranking_municipios_uf` (0.4.0) e `dinheiro_federal_na_cidade` (0.5.0),
-com o HTTP protegido e os testes de clientes desta versão. O spike de
-validação da fonte foi concluído em 25/12/2026 com consultas reais sem chave: endpoints,
+com o HTTP protegido e os testes de clientes da 0.6.0 e o apoio pelo
+Patreon desta versão. O spike de validação da fonte foi concluído em 25/12/2026 com consultas reais sem chave: endpoints,
 mapa anexo × pergunta, população para o per capita, retificação e ausência
 provados em [docs/validacao-fonte-siconfi.md](docs/validacao-fonte-siconfi.md).
 As ferramentas estão implementadas e as oito iniciais conferidas contra a API
@@ -55,8 +55,8 @@ conteúdo e parcialidade sinalizada, pedido de estrela na resposta (uma vez
 por sessão, na quinta resposta com sucesso; `SICONFI_PEDIDO_ESTRELA=0`
 desliga), `cruzamento_sugerido` estruturado pelo código IBGE e quatro
 roteiros. O apoio pelo Patreon está ligado ao repositório pelo
-`.github/FUNDING.yml` (`patreon: gersonamorim`), ainda não lançado depois da
-0.6.0, com a conferência do botão Sponsor pendente após o envio à `main`.
+`.github/FUNDING.yml` (`patreon: gersonamorim`), publicado nesta versão,
+com a conferência do botão Sponsor ainda pendente.
 Próximo passo: recursos gratuitos e pagos com autenticação OAuth
 ([ROADMAP.md](ROADMAP.md)).
 - **HTTP protegido**, publicado na 0.6.0:

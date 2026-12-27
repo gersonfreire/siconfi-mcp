@@ -7,6 +7,8 @@ novo sobe a minor, correção e documentação sobem a patch.
 
 ## [Não lançado]
 
+## [0.6.1] - 2026-12-27
+
 ### Adicionado
 
 - Apoio pelo Patreon ativado (item 10 do roadmap): arquivo
@@ -14,7 +16,7 @@ novo sobe a minor, correção e documentação sobem a patch.
   Sponsor aparecer no repositório. Os READMEs (português e inglês) trazem a
   seção de apoio com o link <https://www.patreon.com/gersonamorim> e o
   registro de que o apoio é voluntário e nenhuma funcionalidade depende
-  dele. A conferência do botão Sponsor fica pendente após o envio à `main`.
+  dele. A conferência do botão Sponsor segue pendente.
 
 ## [0.6.0] - 2026-12-26
 
@@ -191,6 +193,7 @@ novo sobe a minor, correção e documentação sobem a patch.
   no GHCR (stdio, usuário não-root, sem base local), com actions fixadas
   por SHA de commit e Dependabot semanal.
 
+[0.6.1]: https://github.com/gersonfreire/siconfi-mcp/releases/tag/v0.6.1
 [0.6.0]: https://github.com/gersonfreire/siconfi-mcp/releases/tag/v0.6.0
 [0.5.0]: https://github.com/gersonfreire/siconfi-mcp/releases/tag/v0.5.0
 [0.4.0]: https://github.com/gersonfreire/siconfi-mcp/releases/tag/v0.4.0

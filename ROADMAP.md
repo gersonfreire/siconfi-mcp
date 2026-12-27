@@ -116,14 +116,14 @@ por último, com o modo local gratuito e completo.
   [docs/seguranca-http.md](docs/seguranca-http.md), com o custo do
   ranking de UF grande contra a API do Tesouro. Não testado numa
   conversa completa dentro de um cliente HTTP de verdade.
-- **10. Doações pelo Patreon ligadas ao GitHub** — implementado em
-  27/12/2026, depois da 0.6.0 e ainda não lançado: arquivo
+- **10. Doações pelo Patreon ligadas ao GitHub** — publicado na
+  0.6.1 (27/12/2026) no GitHub, no PyPI e no registro MCP: arquivo
   `.github/FUNDING.yml` com o campo `patreon: gersonamorim`, para o botão
   Sponsor aparecer no repositório, e seção de apoio nos READMEs PT/EN com o
   link <https://www.patreon.com/gersonamorim>. O apoio é voluntário e
   nenhuma funcionalidade depende dele; o modo local continua gratuito e
-  completo. Conferência pendente: depois do commit na `main`, confirmar que
-  o botão Sponsor aparece e leva à página do Patreon.
+  completo. Conferência pendente: confirmar que o botão Sponsor aparece
+  e leva à página do Patreon.
 - **Estrutura inicial do repositório** — READMEs PT/EN com pedido de estrela e
   seção “Projetos irmãos” citando os quatro projetos, este roadmap, changelog,
   segurança, suporte, licença MIT, `pyproject.toml`, `server.json`, servidor
