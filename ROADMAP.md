@@ -12,6 +12,24 @@ por último, com o modo local gratuito e completo.
 | Prioridade | Item | Tipo | Valor | Complexidade |
 |---|---|---|---|---|
 | 1 | 11. Recursos gratuitos e pagos com autenticação OAuth | Sustentação | 3 | 5 |
+| 2 | 12. Cidades do mesmo porte: pares automáticos por população ([#6](https://github.com/gersonfreire/siconfi-mcp/issues/6)) | Nova ferramenta | 5 | 3 |
+
+
+### 12. Cidades do mesmo porte: pares automáticos por população
+
+Nova ferramenta `cidades_do_mesmo_porte` ([#6](https://github.com/gersonfreire/siconfi-mcp/issues/6)):
+dado um município, encontrar automaticamente os pares de população próxima
+(mesma UF, região ou Brasil, com faixa e teto declarados) e situar a cidade
+entre eles — mediana e quartis de receita, despesa por função com per capita,
+dependência de transferências e limites da LRF quando comparáveis. Hoje
+`comparar_cidades` exige escolher os pares à mão e `ranking_municipios_uf`
+mistura portes muito diferentes; esta é a peça do meio, e a diferenciação
+declarada do projeto desde o desenho. Reaproveita as regras de
+comparabilidade, a concorrência limitada e o cache do ranking. Cuidados:
+fonte e ano da população de pareamento conferidos e declarados antes de
+implementar, denominador e excluídos com motivo sempre na resposta,
+demonstrativo simplificado fora de recorte não comparável, e declaração de
+que população é o único critério de pareamento.
 
 ## Já feito
 
