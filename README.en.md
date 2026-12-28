@@ -59,7 +59,11 @@ in the response (once per session, on the fifth successful response;
 `SICONFI_PEDIDO_ESTRELA=0` disables it), structured `cruzamento_sugerido`
 by IBGE code and four prompts (roteiros). Patreon support is linked to the
 repository through `.github/FUNDING.yml` (`patreon: gersonamorim`),
-released in 0.6.1, with GitHub Sponsorships already enabled. Next: free and paid features with OAuth authentication
+released in 0.6.1, with GitHub Sponsorships already enabled. OAuth
+authentication for hosted HTTP (resource server, issue #8) is
+implemented and not yet released: it validates JWT access tokens from
+an external provider, with no accounts and no charging — no tool is
+paid or exclusive, and local/stdio mode remains free and complete
 ([ROADMAP.md](ROADMAP.md)).
 - **Protected HTTP**, released in 0.6.0:
   optional `streamable-http` transport via `MCP_TRANSPORT=http` or
@@ -339,6 +343,19 @@ it another way, such as OAuth in a proxy or a private network):
   `/mcp/<secret>`, for clients that cannot send their own
   authentication header. Treat the full URL as a password. Also no
   per-person identity.
+- **OAuth 2.1** (`MCP_OAUTH_ISSUER` + `MCP_OAUTH_AUDIENCE`): this
+  server as a *resource server*, validating JWT access tokens from an
+  external provider (signature against its JWKS, issuer, audience,
+  expiry and optional `MCP_OAUTH_ESCOPOS` scopes), with discovery at
+  `/.well-known/oauth-protected-resource` (RFC 9728) pointed to by the
+  401 challenge. Requires the optional dependency
+  (`pip install "siconfi-mcp[oauth]"`); `MCP_OAUTH_JWKS_URL` is
+  optional (otherwise discovered via the issuer's OIDC document).
+  There is no authorization server, accounts or charging here: the
+  provider is the operator's, no tool is paid or exclusive, and local
+  stdio remains free and complete, with no OAuth at all. Not yet
+  tested against a real provider or in an MCP client running the full
+  flow — validation is covered by offline tests (`tests/test_oauth.py`).
 
 Token and secret path can be combined; then both are required. Each
 value must be at least 16 characters, but for public use generate at
@@ -350,7 +367,7 @@ log is turned off so the secret does not land in logs.
 **Declared limits:** at most 1,000 HTTP sessions, 30 minutes of
 session idle time, MCP request bodies up to 4 MiB and 100 named
 tokens. There is no rate limit, no per-person quota and no built-in
-OAuth: whoever exposes the server publicly terminates HTTPS in a
+authorization server: whoever exposes the server publicly terminates HTTPS in a
 trusted proxy, applies rate limiting and alerts there, and sets
 `MCP_ALLOWED_HOSTS` to the public domain (Host/Origin validation
 against DNS rebinding). Mind the caller's cost:
@@ -375,6 +392,8 @@ Environment variables for HTTP mode: `MCP_TRANSPORT` (`stdio` default,
 or `http`), `MCP_HOST` (default `127.0.0.1`), `PORT` or `MCP_PORT`
 (default 8000), `MCP_HTTP_PATH` (default `/mcp`),
 `MCP_TOKENS_POR_USUARIO`, `MCP_TOKEN`, `MCP_SEGREDO_URL`,
+`MCP_OAUTH_ISSUER`, `MCP_OAUTH_AUDIENCE`, `MCP_OAUTH_JWKS_URL`,
+`MCP_OAUTH_ESCOPOS`, `MCP_OAUTH_ALGORITMOS`, `MCP_OAUTH_RESOURCE_URL`,
 `MCP_ALLOWED_HOSTS` and `MCP_PERMITIR_SEM_AUTENTICACAO`.
 
 ## Documentation

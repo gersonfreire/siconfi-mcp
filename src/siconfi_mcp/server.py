@@ -693,6 +693,8 @@ def _rodar_http(host: str, porta: int, caminho: str) -> None:
         protecoes.append("token compartilhado")
     if protecao.segredo:
         protecoes.append("caminho secreto")
+    if protecao.oauth:
+        protecoes.append(f"OAuth ({protecao.oauth.issuer})")
     print(
         f"MCP em http://{host}:{porta}{exibido}"
         + (f" ({', '.join(protecoes)})" if protecoes else " (sem autenticação)"),
@@ -723,8 +725,8 @@ def main(argv: list[str] | None = None) -> None:
         default=None,
         help=(
             "stdio (padrão, clientes locais) ou http (streamable-http "
-            "protegido; ver MCP_TOKEN, MCP_TOKENS_POR_USUARIO e "
-            "MCP_SEGREDO_URL)."
+            "protegido; ver MCP_TOKEN, MCP_TOKENS_POR_USUARIO, "
+            "MCP_SEGREDO_URL e MCP_OAUTH_ISSUER)."
         ),
     )
     parser.add_argument(

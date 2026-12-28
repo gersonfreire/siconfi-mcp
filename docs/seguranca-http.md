@@ -16,13 +16,16 @@ fonte (API de dados abertos do SICONFI) continua sem chave nem
 cadastro: o token protege o servidor de quem opera, não é credencial
 da fonte.
 
-O servidor não implementa OAuth próprio nem contas. No modo HTTP, o
-acesso é protegido por token por usuário, por token compartilhado, por
-caminho secreto, ou por combinação de token com caminho secreto. Quem
-conhece um desses valores é tratado como autorizado. Para um grupo
-maior, coloque autenticação por usuário — por exemplo, OAuth — num
-proxy na frente e mantenha o servidor acessível somente por esse
-proxy.
+O servidor não implementa servidor de autorização OAuth nem contas.
+No modo HTTP, o acesso é protegido por token por usuário, por token
+compartilhado, por caminho secreto, por OAuth 2.1 de um provedor
+externo (este servidor como *resource server*, issue #8), ou por
+combinação dessas proteções. Quem conhece um token estático ou o
+caminho secreto é tratado como autorizado; no OAuth, quem apresenta um
+access token JWT válido do provedor configurado, para esta audiência,
+é tratado como autorizado. Não há cobrança nem ferramenta paga ou
+exclusiva: o OAuth é só identidade para o HTTP hospedado, e o modo
+local/stdio segue gratuito e completo, sem OAuth nenhum.
 
 Todas as ferramentas são de leitura sobre dado público: não há
 arquivo local de quem usa, nem estado por pessoa além da contagem do
@@ -86,6 +89,55 @@ Verificação: `tests/test_http.py` cobre token ausente e errado, token
 por usuário com contagem de estrela separada, caminho secreto, uso
 cumulativo dos dois, recusa de exposição sem proteção, valores curtos
 ou inválidos e avisos de configuração.
+
+### OAuth 2.1 (resource server, issue #8)
+
+- Liga com `MCP_OAUTH_ISSUER` (emissor do provedor, HTTPS; HTTP só em
+  `localhost`) e `MCP_OAUTH_AUDIENCE` (identificador deste recurso, em
+  geral a URL pública do endpoint MCP) — os dois obrigatórios juntos.
+  Sem audiência, um token emitido para outro serviço do mesmo provedor
+  entraria aqui; por isso a configuração incompleta recusa na subida.
+- A validação confere assinatura contra o JWKS do provedor
+  (`MCP_OAUTH_JWKS_URL`, ou descoberto em
+  `<issuer>/.well-known/openid-configuration`), `iss` exato, `aud`
+  contendo a audiência, `exp` obrigatório (tolerância de relógio de 60
+  segundos) e, se `MCP_OAUTH_ESCOPOS` estiver definido, os escopos
+  exigidos — token válido sem escopo responde 403
+  `insufficient_scope`, o resto responde 401 sem detalhe. Algoritmos
+  aceitos são só assimétricos (`MCP_OAUTH_ALGORITMOS`, padrão
+  `RS256,ES256`); `none` e `HS*` são recusados na configuração.
+- Descoberta RFC 9728 em `/.well-known/oauth-protected-resource` (e na
+  variante com o caminho base do endpoint), com
+  `authorization_servers` apontando o emissor; o 401 do endpoint traz
+  `WWW-Authenticate: Bearer resource_metadata="..."` (e `scope=`,
+  quando há escopos exigidos), como descreve a especificação de
+  autorização do MCP.
+- O JWKS fica em cache por 1 hora; `kid` desconhecido força recarga
+  (rotação de chave), com intervalo mínimo de 60 segundos entre
+  recargas. Provedor fora do ar ou JWKS ilegível recusa fechado: sem
+  chave confiável, ninguém entra pelo OAuth (os tokens estáticos, se
+  configurados, continuam valendo).
+- A identidade dentro do processo é um resumo SHA-256 truncado do
+  `sub` (contagem do pedido de estrela por pessoa); o `sub` em si, que
+  pode ser e-mail, não fica em memória nem em log. Não há papéis nem
+  permissão por ferramenta: escopo é tudo-ou-nada neste servidor.
+- A validação usa PyJWT com criptografia, dependência opcional
+  (`pip install "siconfi-mcp[oauth]"`); sem ela e com OAuth ligado, o
+  servidor recusa na subida com a instrução de instalação. Quem usa
+  stdio ou só tokens estáticos não instala nada a mais.
+- Revogar uma pessoa é no provedor (desativar a conta ou o cliente);
+  access token já emitido vale até expirar — prefira validade curta no
+  provedor. Este servidor não guarda sessão nem lista de revogação.
+
+Verificação: `tests/test_oauth.py` cobre JWT válido, expirado, de
+outra audiência/emissor/chave, escopo insuficiente (403), descoberta
+RFC 9728, desafio 401, coexistência com token estático, descoberta do
+JWKS via OIDC com cache, provedor fora do ar recusando fechado e
+configurações inválidas recusadas na subida — tudo sem internet, com
+chaves geradas no teste. **Não provado:** um provedor real, um cliente
+MCP fazendo o fluxo de autorização completo (redirect, PKCE, registro
+de cliente) e conversa completa autenticada num cliente HTTP de
+verdade.
 
 ### Host, Origin e DNS rebinding
 
@@ -151,7 +203,9 @@ proteções ligadas e a ausência dos segredos na resposta.
 
 ## O que não existe
 
-- OAuth próprio, contas, papéis ou permissões por ferramenta.
+- Servidor de autorização OAuth próprio, contas, cobrança, papéis ou
+  permissões por ferramenta. O OAuth existente é só validação de token
+  de provedor externo no HTTP hospedado; nenhuma ferramenta é paga.
 - Auditoria de segurança independente.
 - Garantia de disponibilidade, de limite de abuso por pessoa ou de
   identificação do autor de uma chamada além do nome do token
@@ -198,6 +252,15 @@ captura de tela ou registro do incidente.
    repetição. Falha de segurança do projeto deve ser relatada pelo
    canal privado descrito em [SECURITY.md](../SECURITY.md), não em
    issue pública.
+
+### Token OAuth comprometido
+
+Revogue no provedor (conta, cliente ou sessão) e, se o vazamento for
+do provedor inteiro, troque `MCP_OAUTH_ISSUER`/`MCP_OAUTH_AUDIENCE` ou
+desligue o OAuth removendo as variáveis e reiniciando — os tokens
+estáticos e o caminho secreto, se houver, não são afetados. Access
+tokens já emitidos valem até expirar; não há lista de revogação neste
+servidor.
 
 ### Token ou caminho secreto vazado
 

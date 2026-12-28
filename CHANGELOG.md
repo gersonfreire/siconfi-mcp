@@ -7,6 +7,24 @@ novo sobe a minor, correção e documentação sobem a patch.
 
 ## [Não lançado]
 
+### Adicionado
+
+- OAuth 2.1 no modo HTTP (issue #8): este servidor como *resource
+  server*, validando access tokens JWT de um provedor externo
+  (`MCP_OAUTH_ISSUER` + `MCP_OAUTH_AUDIENCE`; assinatura contra o JWKS
+  do provedor, descoberto via OIDC ou por `MCP_OAUTH_JWKS_URL`,
+  emissor, audiência, validade e escopos opcionais de
+  `MCP_OAUTH_ESCOPOS`), com descoberta RFC 9728 em
+  `/.well-known/oauth-protected-resource` apontada no desafio 401 e
+  403 `insufficient_scope` para token válido sem escopo. Dependência
+  opcional (`pip install "siconfi-mcp[oauth]"`); tokens estáticos e
+  caminho secreto continuam valendo ao lado. Sem servidor de
+  autorização, contas nem cobrança: nenhuma ferramenta é paga ou
+  exclusiva, e o modo local/stdio segue gratuito e completo. Coberto
+  por testes sem internet (`tests/test_oauth.py`); ainda não testado
+  contra um provedor real nem num cliente MCP fazendo o fluxo
+  completo.
+
 ## [0.7.0] - 2026-12-27
 
 ### Adicionado

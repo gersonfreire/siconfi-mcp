@@ -11,7 +11,10 @@ por último, com o modo local gratuito e completo.
 
 | Prioridade | Item | Tipo | Valor | Complexidade |
 |---|---|---|---|---|
-| 1 | 11. Recursos gratuitos e pagos com autenticação OAuth | Sustentação | 3 | 5 |
+
+Fila vazia: o item 11 (OAuth) foi implementado sem cobrança — ver
+"Já feito". Recurso pago, se um dia existir, é decisão nova e entra
+aqui como item próprio; o modo local/stdio segue gratuito e completo.
 
 
 ## Já feito
@@ -113,7 +116,7 @@ por último, com o modo local gratuito e completo.
   `MCP_ALLOWED_HOSTS`; máscara de credenciais e sessão nos logs; rota
   `/health` aberta só com status e versão; limites declarados (1.000
   sessões, 30 minutos de ociosidade, corpo de 4 MiB). Sem limite de
-  taxa nem OAuth próprio — isso é do proxy de quem opera, declarado em
+  taxa; OAuth de provedor externo veio depois, no item 11. Declarado em
   [docs/seguranca-http.md](docs/seguranca-http.md), com o custo do
   ranking de UF grande contra a API do Tesouro. Não testado numa
   conversa completa dentro de um cliente HTTP de verdade.
@@ -148,6 +151,18 @@ por último, com o modo local gratuito e completo.
   na mesma conferência, a paginação de `/entes` em páginas de 5.000
   perdeu os municípios do ES (ordem instável entre páginas) e o
   cliente passou a ler a lista numa página de 10.000.
+- **11. Autenticação OAuth no HTTP hospedado** (issue #8) —
+  implementado, **ainda não lançado**: este servidor como *resource
+  server* OAuth 2.1, validando access tokens JWT de provedor externo
+  (`MCP_OAUTH_ISSUER` + `MCP_OAUTH_AUDIENCE`, JWKS descoberto via OIDC
+  ou `MCP_OAUTH_JWKS_URL`, escopos opcionais), descoberta RFC 9728 e
+  desafio 401 apontando para ela, dependência opcional
+  `siconfi-mcp[oauth]`, tokens estáticos e caminho secreto mantidos.
+  A parte "recursos pagos" do item original **não** foi feita e não é
+  prometida: nenhuma ferramenta é paga ou exclusiva, sem contas nem
+  cobrança, e o modo local/stdio segue gratuito e completo. Testes sem
+  internet com chaves geradas no teste (`tests/test_oauth.py`); não
+  provado contra provedor real nem cliente MCP no fluxo completo.
 - **Estrutura inicial do repositório** — READMEs PT/EN com pedido de estrela e
   seção “Projetos irmãos” citando os quatro projetos, este roadmap, changelog,
   segurança, suporte, licença MIT, `pyproject.toml`, `server.json`, servidor

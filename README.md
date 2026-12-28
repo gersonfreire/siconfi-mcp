@@ -59,7 +59,10 @@ desliga), `cruzamento_sugerido` estruturado pelo código IBGE e quatro
 roteiros. O apoio pelo Patreon está ligado ao repositório pelo
 `.github/FUNDING.yml` (`patreon: gersonamorim`), publicado na 0.6.1,
 com o GitHub Sponsorships já ativado.
-Próximo passo: recursos gratuitos e pagos com autenticação OAuth
+Autenticação OAuth no HTTP hospedado (resource server, issue #8) está
+implementada e ainda não lançada: valida access tokens JWT de um
+provedor externo, sem contas nem cobrança — nenhuma ferramenta é paga
+ou exclusiva, e o modo local/stdio segue gratuito e completo
 ([ROADMAP.md](ROADMAP.md)).
 - **HTTP protegido**, publicado na 0.6.0:
   transporte `streamable-http` opcional por `MCP_TRANSPORT=http` ou
@@ -339,6 +342,19 @@ jeito, como OAuth num proxy ou rede privada):
   `/mcp/<segredo>`, para clientes que não enviam cabeçalho de
   autenticação próprio. Trate a URL completa como uma senha. Também
   sem identidade por pessoa.
+- **OAuth 2.1** (`MCP_OAUTH_ISSUER` + `MCP_OAUTH_AUDIENCE`): este
+  servidor como *resource server*, validando access tokens JWT de um
+  provedor externo (assinatura contra o JWKS dele, emissor, audiência,
+  validade e escopos opcionais de `MCP_OAUTH_ESCOPOS`), com descoberta
+  em `/.well-known/oauth-protected-resource` (RFC 9728) apontada no
+  desafio 401. Requer a dependência opcional
+  (`pip install "siconfi-mcp[oauth]"`); `MCP_OAUTH_JWKS_URL` é
+  opcional (sem ela, descobre pelo OIDC do emissor). Não há servidor
+  de autorização, contas nem cobrança aqui: o provedor é de quem opera,
+  nenhuma ferramenta é paga ou exclusiva, e o stdio local segue
+  gratuito e completo, sem OAuth nenhum. Ainda não foi testado contra
+  um provedor real nem num cliente MCP fazendo o fluxo completo —
+  a validação é coberta por testes sem internet (`tests/test_oauth.py`).
 
 Token e caminho secreto podem ser usados juntos; nesse caso, os dois
 são exigidos. Cada valor precisa ter pelo menos 16 caracteres, mas
@@ -350,8 +366,8 @@ nos logs.
 
 **Limites declarados:** no máximo 1.000 sessões HTTP, 30 minutos de
 ociosidade por sessão, corpo de requisição MCP de até 4 MiB e 100
-tokens nomeados. Não há limite de taxa nem cota por pessoa, nem OAuth
-próprio: quem expõe o servidor publicamente termina HTTPS num proxy
+tokens nomeados. Não há limite de taxa nem cota por pessoa, nem
+servidor de autorização próprio: quem expõe o servidor publicamente termina HTTPS num proxy
 confiável, aplica limite de taxa e alertas nele e define
 `MCP_ALLOWED_HOSTS` com o domínio público (validação de Host/Origin
 contra DNS rebinding). Atenção ao custo de quem chama:
@@ -376,7 +392,9 @@ curl http://127.0.0.1:8000/health
 Variáveis do modo HTTP: `MCP_TRANSPORT` (`stdio` padrão, ou `http`),
 `MCP_HOST` (padrão `127.0.0.1`), `PORT` ou `MCP_PORT` (padrão 8000),
 `MCP_HTTP_PATH` (padrão `/mcp`), `MCP_TOKENS_POR_USUARIO`, `MCP_TOKEN`,
-`MCP_SEGREDO_URL`, `MCP_ALLOWED_HOSTS` e
+`MCP_SEGREDO_URL`, `MCP_OAUTH_ISSUER`, `MCP_OAUTH_AUDIENCE`,
+`MCP_OAUTH_JWKS_URL`, `MCP_OAUTH_ESCOPOS`, `MCP_OAUTH_ALGORITMOS`,
+`MCP_OAUTH_RESOURCE_URL`, `MCP_ALLOWED_HOSTS` e
 `MCP_PERMITIR_SEM_AUTENTICACAO`.
 
 ## Documentação
