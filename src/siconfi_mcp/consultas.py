@@ -4697,7 +4697,7 @@ def cobertura_e_metodologia() -> dict[str, Any]:
     """O que a fonte cobre, o frescor de cada relatório e os limites honestos."""
     return {
         "estado_do_projeto": (
-            "Versão 0.7.0 (27/12/2026), publicada no PyPI e no registro "
+            "Versão 0.8.0 (28/12/2026), publicada no PyPI e no registro "
             "MCP: treze ferramentas, com comparar_cidades "
             "(0.2.0), dependencia_transferencias (0.3.0), "
             "ranking_municipios_uf (0.4.0), "
@@ -4717,7 +4717,13 @@ def cobertura_e_metodologia() -> dict[str, Any]:
             "e/ou caminho secreto; stdio segue o padrão e a fonte "
             "continua sem chave nem cadastro. Apoio pelo Patreon "
             "(gersonamorim) publicado na 0.6.1, voluntário e sem "
-            "nenhuma funcionalidade dependente dele."
+            "nenhuma funcionalidade dependente dele. OAuth 2.1 no HTTP "
+            "hospedado publicado na 0.8.0 (issue #8): resource server "
+            "validando access tokens JWT de provedor externo, sem "
+            "contas nem cobrança; nenhuma ferramenta é paga ou "
+            "exclusiva e o stdio segue gratuito e completo. Ainda "
+            "não testado contra provedor real nem cliente MCP no "
+            "fluxo completo."
         ),
         "ferramentas": [
             "buscar_ente",

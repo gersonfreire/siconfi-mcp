@@ -152,7 +152,8 @@ aqui como item próprio; o modo local/stdio segue gratuito e completo.
   perdeu os municípios do ES (ordem instável entre páginas) e o
   cliente passou a ler a lista numa página de 10.000.
 - **11. Autenticação OAuth no HTTP hospedado** (issue #8) —
-  implementado, **ainda não lançado**: este servidor como *resource
+  publicado na 0.8.0 (28/12/2026) no GitHub, no PyPI e no registro
+  MCP: este servidor como *resource
   server* OAuth 2.1, validando access tokens JWT de provedor externo
   (`MCP_OAUTH_ISSUER` + `MCP_OAUTH_AUDIENCE`, JWKS descoberto via OIDC
   ou `MCP_OAUTH_JWKS_URL`, escopos opcionais), descoberta RFC 9728 e

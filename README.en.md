@@ -40,12 +40,13 @@ and the star above remains the immediate way to help.
 
 ## Project status and validation
 
-**Version 0.7.0 (2026-12-27)**: thirteen tools — the eight initial
+**Version 0.8.0 (2026-12-28)**: thirteen tools — the eight initial
 MVP tools (0.1.0) plus `comparar_cidades` (0.2.0),
 `dependencia_transferencias` (0.3.0), `ranking_municipios_uf` (0.4.0),
 `dinheiro_federal_na_cidade` (0.5.0) and `cidades_do_mesmo_porte`
-(this version), with protected HTTP and the client tests from 0.6.0
-and Patreon support from 0.6.1 — published on PyPI and the MCP registry.
+(0.7.0), with protected HTTP and the client tests from 0.6.0,
+Patreon support from 0.6.1 and OAuth 2.1 authentication for hosted
+HTTP in this version — published on PyPI and the MCP registry.
 The source-validation spike was completed on 2026-12-25 with real keyless queries: endpoints,
 annex-to-question mapping, population for per capita figures, rectification
 and missing-delivery behaviour are documented in
@@ -60,11 +61,12 @@ in the response (once per session, on the fifth successful response;
 by IBGE code and four prompts (roteiros). Patreon support is linked to the
 repository through `.github/FUNDING.yml` (`patreon: gersonamorim`),
 released in 0.6.1, with GitHub Sponsorships already enabled. OAuth
-authentication for hosted HTTP (resource server, issue #8) is
-implemented and not yet released: it validates JWT access tokens from
-an external provider, with no accounts and no charging — no tool is
+authentication for hosted HTTP (resource server, issue #8),
+released in this version: it validates JWT access tokens from an
+external provider, with no accounts and no charging — no tool is
 paid or exclusive, and local/stdio mode remains free and complete
-([ROADMAP.md](ROADMAP.md)).
+([ROADMAP.md](ROADMAP.md)). It has not been tested against a real
+provider or in an MCP client running the full flow yet.
 - **Protected HTTP**, released in 0.6.0:
   optional `streamable-http` transport via `MCP_TRANSPORT=http` or
   `--transporte http`, with per-user tokens, a shared token and/or a
@@ -72,7 +74,7 @@ paid or exclusive, and local/stdio mode remains free and complete
   offline tests (`tests/test_http.py`). It has not been tested in a
   full conversation inside a real HTTP client yet; stdio remains the
   default.
-- **`cidades_do_mesmo_porte`, released in this version**
+- **`cidades_do_mesmo_porte`, released in 0.7.0**
   (issue #6): automatic peers of similar population — same state by
   default, region or Brazil, default band of 0.5× to 2× the population
   from the official entity list (declared fiscal year), with caps on

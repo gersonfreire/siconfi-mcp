@@ -7,6 +7,8 @@ novo sobe a minor, correção e documentação sobem a patch.
 
 ## [Não lançado]
 
+## [0.8.0] - 2026-12-28
+
 ### Adicionado
 
 - OAuth 2.1 no modo HTTP (issue #8): este servidor como *resource
@@ -24,6 +26,15 @@ novo sobe a minor, correção e documentação sobem a patch.
   por testes sem internet (`tests/test_oauth.py`); ainda não testado
   contra um provedor real nem num cliente MCP fazendo o fluxo
   completo.
+
+### Documentado
+
+- Badges no topo dos READMEs (PyPI, downloads, estrelas no GitHub e
+  licença MIT) e seção "Onde o projeto aparece" / "Where this project
+  is listed" nos dois READMEs, com o registro oficial de servidores
+  MCP, a nota A no Glama e a listagem no LightNow, declarando que
+  downloads e clones incluem automação e não são contagem de
+  usuários.
 
 ## [0.7.0] - 2026-12-27
 
@@ -257,6 +268,7 @@ novo sobe a minor, correção e documentação sobem a patch.
   no GHCR (stdio, usuário não-root, sem base local), com actions fixadas
   por SHA de commit e Dependabot semanal.
 
+[0.8.0]: https://github.com/gersonfreire/siconfi-mcp/releases/tag/v0.8.0
 [0.7.0]: https://github.com/gersonfreire/siconfi-mcp/releases/tag/v0.7.0
 [0.6.1]: https://github.com/gersonfreire/siconfi-mcp/releases/tag/v0.6.1
 [0.6.0]: https://github.com/gersonfreire/siconfi-mcp/releases/tag/v0.6.0

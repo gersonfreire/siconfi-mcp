@@ -41,12 +41,13 @@ não apoiar, e a estrela acima segue sendo a forma imediata de ajudar.
 
 ## Estado do projeto e validação
 
-**Versão 0.7.0 (27/12/2026)**, publicada no PyPI e no registro MCP: treze
+**Versão 0.8.0 (28/12/2026)**, publicada no PyPI e no registro MCP: treze
 ferramentas — as oito iniciais do MVP (0.1.0),
 `comparar_cidades` (0.2.0), `dependencia_transferencias` (0.3.0),
 `ranking_municipios_uf` (0.4.0), `dinheiro_federal_na_cidade` (0.5.0) e
-`cidades_do_mesmo_porte` (desta versão), com o HTTP protegido e os testes
-de clientes da 0.6.0 e o apoio pelo Patreon da 0.6.1. O spike de validação da fonte foi concluído em 25/12/2026 com consultas reais sem chave: endpoints,
+`cidades_do_mesmo_porte` (0.7.0), com o HTTP protegido e os testes
+de clientes da 0.6.0, o apoio pelo Patreon da 0.6.1 e a autenticação
+OAuth 2.1 no HTTP hospedado desta versão. O spike de validação da fonte foi concluído em 25/12/2026 com consultas reais sem chave: endpoints,
 mapa anexo × pergunta, população para o per capita, retificação e ausência
 provados em [docs/validacao-fonte-siconfi.md](docs/validacao-fonte-siconfi.md).
 As ferramentas estão implementadas e as oito iniciais conferidas contra a API
@@ -59,11 +60,12 @@ desliga), `cruzamento_sugerido` estruturado pelo código IBGE e quatro
 roteiros. O apoio pelo Patreon está ligado ao repositório pelo
 `.github/FUNDING.yml` (`patreon: gersonamorim`), publicado na 0.6.1,
 com o GitHub Sponsorships já ativado.
-Autenticação OAuth no HTTP hospedado (resource server, issue #8) está
-implementada e ainda não lançada: valida access tokens JWT de um
-provedor externo, sem contas nem cobrança — nenhuma ferramenta é paga
-ou exclusiva, e o modo local/stdio segue gratuito e completo
-([ROADMAP.md](ROADMAP.md)).
+Autenticação OAuth no HTTP hospedado (resource server, issue #8),
+publicada nesta versão: valida access tokens JWT de um provedor
+externo, sem contas nem cobrança — nenhuma ferramenta é paga ou
+exclusiva, e o modo local/stdio segue gratuito e completo
+([ROADMAP.md](ROADMAP.md)). Ainda não foi testada contra um provedor
+real nem num cliente MCP fazendo o fluxo completo.
 - **HTTP protegido**, publicado na 0.6.0:
   transporte `streamable-http` opcional por `MCP_TRANSPORT=http` ou
   `--transporte http`, com token por usuário, token compartilhado e/ou
@@ -71,7 +73,7 @@ ou exclusiva, e o modo local/stdio segue gratuito e completo
   testes sem internet (`tests/test_http.py`). Ainda não foi testado
   numa conversa completa dentro de um cliente HTTP de verdade; o stdio
   continua o padrão.
-- **`cidades_do_mesmo_porte`, publicada nesta versão** (issue
+- **`cidades_do_mesmo_porte`, publicada na 0.7.0** (issue
   #6): pares automáticos de população próxima — mesma UF por padrão,
   região ou Brasil, faixa padrão de 0,5× a 2× a população da lista
   oficial de entes (exercício declarado) e teto de pares e de
