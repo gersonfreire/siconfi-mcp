@@ -2,6 +2,8 @@
 
 <!-- mcp-name: io.github.gersonfreire/siconfi-mcp -->
 
+[![PyPI](https://img.shields.io/pypi/v/siconfi-mcp)](https://pypi.org/project/siconfi-mcp/) [![Downloads](https://img.shields.io/pypi/dm/siconfi-mcp)](https://pypi.org/project/siconfi-mcp/) [![Estrelas no GitHub](https://img.shields.io/github/stars/gersonfreire/siconfi-mcp)](https://github.com/gersonfreire/siconfi-mcp) [![Licença MIT](https://img.shields.io/github/license/gersonfreire/siconfi-mcp)](LICENSE)
+
 **Pergunte ao seu assistente quanto a sua prefeitura arrecadou, gastou com
 saúde e educação e se está perto dos limites da Lei de Responsabilidade
 Fiscal — com fonte, período e código IBGE do ente.**
@@ -172,6 +174,16 @@ período e população declarados, descrições ricas com teto testado.
   servidor chama o outro.
 - **Valores nominais.** Série histórica em reais correntes superestima
   crescimento; corrigir exige índice e ano-base declarados.
+
+## Onde o projeto aparece
+
+- **Registro oficial de servidores MCP:** `io.github.gersonfreire/siconfi-mcp` (versão atual publicada)
+- **Glama:** nota A na avaliação do diretório — https://glama.ai/mcp/servers/gersonfreire/siconfi-mcp
+- **LightNow:** https://lightnow.ai/servers/io.github.gersonfreire/siconfi-mcp
+
+Downloads e clones incluem automação de diretórios e instaladores;
+não são contagem de usuários.
+
 
 ## Projetos irmãos
 

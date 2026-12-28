@@ -2,6 +2,8 @@
 
 <!-- mcp-name: io.github.gersonfreire/siconfi-mcp -->
 
+[![PyPI](https://img.shields.io/pypi/v/siconfi-mcp)](https://pypi.org/project/siconfi-mcp/) [![Downloads](https://img.shields.io/pypi/dm/siconfi-mcp)](https://pypi.org/project/siconfi-mcp/) [![GitHub stars](https://img.shields.io/github/stars/gersonfreire/siconfi-mcp)](https://github.com/gersonfreire/siconfi-mcp) [![MIT license](https://img.shields.io/github/license/gersonfreire/siconfi-mcp)](LICENSE)
+
 **Ask your assistant how much your city hall collected, spent on health and
 education, and whether it is close to Brazil's Fiscal Responsibility Law
 limits — with source, period and the entity's IBGE code.**
@@ -170,6 +172,16 @@ tested cap.
   reasons and no difference field. No server calls another.
 - **Nominal values.** Historical series in current reais overstate growth;
   correcting requires a declared index and base year.
+
+## Where this project is listed
+
+- **Official MCP server registry:** `io.github.gersonfreire/siconfi-mcp` (current published version)
+- **Glama:** grade A in the directory's evaluation — https://glama.ai/mcp/servers/gersonfreire/siconfi-mcp
+- **LightNow:** https://lightnow.ai/servers/io.github.gersonfreire/siconfi-mcp
+
+Downloads and clones include automation from directories and installers;
+they are not a user count.
+
 
 ## Sibling projects
 
