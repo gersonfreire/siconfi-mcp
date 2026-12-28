@@ -7,6 +7,50 @@ novo sobe a minor, correção e documentação sobem a patch.
 
 ## [Não lançado]
 
+### Adicionado
+
+- `cidades_do_mesmo_porte` (issue #6): pares automáticos de população
+  próxima e a posição da cidade entre eles. Seleção pela população da
+  lista oficial de entes (endpoint `/entes`, exercício declarado pela
+  fonte; conferido contra a API real em 27/12/2026: 5.570 municípios,
+  todos com população válida do mesmo exercício), na abrangência
+  declarada — mesma UF por padrão, mesma região ou Brasil —, dentro da
+  faixa declarada (padrão 0,5× a 2× a população da cidade), ordenados
+  pela proximidade populacional, com teto de pares (padrão 10, máximo
+  20) e teto de tentativas para repor excluídos. Cidade e pares no
+  mesmo exercício e bimestre do RREO, confirmados no extrato de
+  entregas de cada um (sem exercício informado, o anterior fechado,
+  como no ranking): receita e despesa por etapa, despesa por função
+  com per capita (população do próprio relatório, declarada separada
+  da de pareamento), dependência de transferências e limites da LRF
+  quando comparáveis. Posição da cidade contra mediana e quartis dos
+  pares em cada indicador, só com pelo menos três pares comparáveis
+  no indicador; denominador declarado (universo da abrangência, fora
+  da faixa, candidatos, tentados, incluídos) e excluídos nomeados com
+  motivo, na coleta e por indicador (não entregue, anexo vazio, sem
+  população, RGF sem período encerrado ou com fim diferente).
+  Demonstrativo simplificado entra com o tipo declarado; nos limites,
+  só com o mesmo fim de período da cidade. Posição é por valor, maior
+  primeiro e empate dividindo a posição, sem ranking de mérito;
+  população é o único critério de pareamento e isso é declarado.
+  Custo de consultas declarado na resposta (seleção custa uma leitura
+  da lista de entes com cache de 24 horas; o custo fiscal é só das
+  cidades tentadas, até 4 consultas cada, com concorrência limitada e
+  cache longo), bloco `fonte`, `formato` Markdown/CSV e
+  `cruzamento_sugerido` pelo código IBGE, como as demais. Conferida
+  contra a API real em Vitória/ES (5 pares incluídos de 5 candidatos
+  na UF) e Serra da Saudade/MG (9 de 9, simplificada), com o registro
+  em `docs/validacao-fonte-siconfi.md`. Ainda não lançada: o pacote
+  publicado segue na 0.6.1, com doze ferramentas.
+
+### Corrigido
+
+- Paginação do cliente: a API não garante ordem estável entre
+  páginas, e ler `/entes` em páginas de 5.000 devolveu 597 registros
+  duplicados e perdeu os 78 municípios do ES na conferência de
+  27/12/2026. A página passou a 10.000, que traz a lista inteira
+  (5.598 entes) numa leitura só.
+
 ## [0.6.1] - 2026-12-27
 
 ### Adicionado

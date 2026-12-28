@@ -2,11 +2,13 @@
 
 Oito ferramentas do MVP sobre o mapa anexo × pergunta provado no spike
 (docs/validacao-fonte-siconfi.md), mais `comparar_cidades`,
-`dependencia_transferencias`, `ranking_municipios_uf` e
-`dinheiro_federal_na_cidade`: comparação lado a lado, quanto da receita
-vem de transferências, o ranking dos municípios de uma UF com
-denominador declarado e o dinheiro federal declarado pelo ente, sempre
-com percentual ou diferença só quando os recortes são comparáveis.
+`dependencia_transferencias`, `ranking_municipios_uf`,
+`dinheiro_federal_na_cidade` e `cidades_do_mesmo_porte`: comparação
+lado a lado, quanto da receita vem de transferências, o ranking dos
+municípios de uma UF com denominador declarado, o dinheiro federal
+declarado pelo ente e os pares automáticos de população próxima com a
+posição da cidade entre eles, sempre com percentual, diferença ou
+posição só quando os recortes são comparáveis.
 Regras que atravessam todas:
 
 - Vazio nunca se interpreta sozinho: o extrato de entregas decide entre
@@ -81,6 +83,7 @@ def _ente_publico(linha: dict[str, Any]) -> dict[str, Any]:
         "nome": linha.get("ente"),
         "codigo_ibge": str(linha.get("cod_ibge") or ""),
         "uf": linha.get("uf"),
+        "regiao": linha.get("regiao"),
         "esfera": esfera,
         "esfera_nome": ESFERAS.get(esfera, esfera),
         "capital": str(linha.get("capital") or "").strip() == "1",
@@ -2690,6 +2693,37 @@ def _coletar_cidade(
             if receita is not None and empenhada is not None
             else None
         )
+        # Dependência de transferências no mesmo recorte do Anexo 01,
+        # como em dependencia_transferencias: percentual só com as duas
+        # contas de transferência presentes e denominador positivo;
+        # ausência nunca vira zero nem percentual estimado.
+        transf_correntes = _valor(
+            balanco, "TransferenciasCorrentes", anexos.COL_RECEITA_ATE_BIMESTRE
+        )
+        transf_capital = _valor(
+            balanco, "TransferenciasDeCapital", anexos.COL_RECEITA_ATE_BIMESTRE
+        )
+        receita_exceto_intra = _valor(
+            balanco,
+            anexos.CONTA_RECEITA_EXCETO_INTRA,
+            anexos.COL_RECEITA_ATE_BIMESTRE,
+        )
+        transf_total = (
+            round(transf_correntes + transf_capital, 2)
+            if transf_correntes is not None and transf_capital is not None
+            else None
+        )
+        cidade["transferencias_correntes"] = transf_correntes
+        cidade["transferencias_de_capital"] = transf_capital
+        cidade["transferencias_total"] = transf_total
+        cidade["receita_exceto_intra_orcamentarias"] = receita_exceto_intra
+        cidade["dependencia_transferencias_percentual"] = (
+            _percentual(transf_total, receita_exceto_intra)
+            if transf_total is not None
+            and receita_exceto_intra is not None
+            and receita_exceto_intra > 0
+            else None
+        )
         funcoes, total_funcao, sem_registro = _funcoes_do_anexo02(funcao_linhas)
         ordenadas = sorted(
             funcoes.values(),
@@ -3741,6 +3775,921 @@ def ranking_municipios_uf(
     return resposta
 
 
+# ------------------------------------------- cidades do mesmo porte
+#
+# A peça do meio entre comparar_cidades (pares escolhidos à mão) e
+# ranking_municipios_uf (a UF inteira, misturando portes): dado um
+# município, os pares são os de população próxima, e a cidade é situada
+# entre eles por mediana e quartis — posição por valor, nunca ranking de
+# mérito. A população de pareamento é a da lista oficial de entes
+# (/entes), conferida contra a API real em 27/12/2026: os 5.570
+# municípios trazem população válida, todos do mesmo exercício declarado
+# (2027 na conferência), com UF e região — selecionar pares custa uma
+# consulta à lista (cache de 24 h), qualquer que seja a abrangência; o
+# custo fiscal é só das cidades tentadas, com teto declarado. O per
+# capita dos indicadores continua usando a população do próprio
+# relatório e exercício fiscal, como nas demais ferramentas: população
+# de pareamento e população do per capita são declaradas separadas e
+# podem ser de exercícios diferentes. População é o único critério de
+# pareamento: função regional, capitalidade e base econômica não são
+# controladas, e isso é dito na resposta.
+
+_ABRANGENCIAS_PORTE = {
+    "uf": "uf",
+    "estado": "uf",
+    "regiao": "regiao",
+    "brasil": "brasil",
+    "nacional": "brasil",
+    "pais": "brasil",
+}
+
+_REGIOES_NOME = {
+    "NO": "Norte",
+    "NE": "Nordeste",
+    "SE": "Sudeste",
+    "SU": "Sul",
+    "CO": "Centro-Oeste",
+}
+
+# Indicadores da posição: (nome, unidade, tipo). Tipo decide a diferença
+# contra a mediana: per capita em percentual; percentual em pontos
+# percentuais, nunca variação percentual de percentual.
+_INDICADORES_PORTE = {
+    "receita_por_habitante": ("Receita arrecadada por habitante", "R$/habitante", "per_capita"),
+    "despesa_liquidada_por_habitante": ("Despesa liquidada por habitante", "R$/habitante", "per_capita"),
+    "saude_por_habitante": ("Despesa liquidada em saúde por habitante", "R$/habitante", "per_capita"),
+    "educacao_por_habitante": ("Despesa liquidada em educação por habitante", "R$/habitante", "per_capita"),
+    "dependencia_transferencias_percentual": (
+        "Dependência de transferências",
+        "% da receita exceto intra-orçamentárias",
+        "percentual",
+    ),
+    "pessoal_percentual_rcl": (
+        "Despesa com pessoal sobre a RCL ajustada (LRF)",
+        "% da RCL ajustada",
+        "percentual",
+    ),
+    "divida_percentual_rcl": (
+        "Dívida consolidada líquida sobre a RCL ajustada (LRF)",
+        "% da RCL ajustada",
+        "percentual",
+    ),
+}
+
+# Mediana e quartis com menos de três pares viram enfeite estatístico:
+# abaixo disso a posição do indicador é recusada com motivo e os valores
+# seguem lado a lado.
+_MINIMO_PARES_POSICAO = 3
+# Tentativas além do teto de pares, para repor excluídos sem transformar
+# a consulta em varredura: o teto de tentativas é declarado na resposta.
+_MARGEM_TENTATIVAS_PORTE = 10
+
+
+def _quantil(valores_ordenados: list[float], q: float) -> float:
+    """Quantil por interpolação linear entre os valores ordenados."""
+    if len(valores_ordenados) == 1:
+        return valores_ordenados[0]
+    posicao = (len(valores_ordenados) - 1) * q
+    inferior = int(math.floor(posicao))
+    superior = min(inferior + 1, len(valores_ordenados) - 1)
+    fracao = posicao - inferior
+    return round(
+        valores_ordenados[inferior] * (1 - fracao)
+        + valores_ordenados[superior] * fracao,
+        2,
+    )
+
+
+def _valor_indicador_porte(
+    cidade: dict[str, Any], indicador: str, fim_rgf_cidade: str | None
+) -> tuple[float | None, str | None, str | None]:
+    """Valor do indicador numa cidade coletada, ou (None, motivo, detalhe).
+
+    A exclusão é por indicador: sem população do relatório sai do per
+    capita, mas continua na dependência; RGF com fim de período
+    diferente do da cidade sai dos limites, mas continua no RREO.
+    """
+    if indicador in (
+        "receita_por_habitante",
+        "despesa_liquidada_por_habitante",
+        "saude_por_habitante",
+        "educacao_por_habitante",
+    ):
+        if not cidade.get("populacao"):
+            return None, "sem_populacao_confiavel", (
+                "sem população confiável do exercício no relatório: "
+                "per capita recusado, nunca estimado"
+            )
+        if indicador == "receita_por_habitante":
+            valor = cidade.get("receita_por_habitante")
+        elif indicador == "despesa_liquidada_por_habitante":
+            valor = cidade.get("despesa_liquidada_por_habitante")
+        elif indicador == "saude_por_habitante":
+            valor = _funcao_por_habitante(cidade, "Saúde")
+        else:
+            valor = _funcao_por_habitante(cidade, "Educação")
+        if valor is None:
+            return None, "conta_ausente", (
+                "conta do indicador ausente no anexo entregue: "
+                "ausência nunca vira zero"
+            )
+        return valor, None, None
+    if indicador == "dependencia_transferencias_percentual":
+        valor = cidade.get("dependencia_transferencias_percentual")
+        if valor is None:
+            return None, "recorte_nao_comparavel", (
+                "transferências ou receita exceto intra ausentes, ou "
+                "denominador não positivo, no Anexo 01 do bimestre: "
+                "percentual recusado, sem tratar ausência como zero"
+            )
+        return valor, None, None
+    # Limites da LRF: só com RGF entregue e o mesmo fim de período da
+    # cidade (quadrimestre e semestre que fecham na mesma data são
+    # comparáveis, como em comparar_cidades; tipo e porte declarados).
+    limites = cidade.get("limites_lrf") or {}
+    if not limites.get("entregue"):
+        return None, "rgf_nao_entregue", (
+            "RGF do recorte não entregue ou sem período encerrado até "
+            "o bimestre: limite indisponível, nunca zero"
+        )
+    if fim_rgf_cidade is None:
+        return None, "rgf_cidade_indisponivel", (
+            "a cidade consultada não tem RGF comparável neste recorte: "
+            "posição nos limites recusada"
+        )
+    if limites.get("fim_do_periodo") != fim_rgf_cidade:
+        return None, "rgf_fim_de_periodo_diferente", (
+            f"RGF termina em {limites.get('fim_do_periodo')}, diferente "
+            f"do fim do RGF da cidade ({fim_rgf_cidade}): recorte não "
+            "comparável nos limites"
+        )
+    if indicador == "pessoal_percentual_rcl":
+        valor = (limites.get("despesa_com_pessoal") or {}).get(
+            "percentual_sobre_rcl_ajustada"
+        )
+    else:
+        valor = (limites.get("divida_consolidada_liquida") or {}).get(
+            "percentual_sobre_rcl_ajustada"
+        )
+    if valor is None:
+        return None, "conta_ausente", (
+            "percentual do limite ausente no RGF Anexo 06 entregue: "
+            "ausência nunca vira zero"
+        )
+    return valor, None, None
+
+
+def _coletar_par_porte(
+    cliente: ClienteSiconfi,
+    ente: dict[str, Any],
+    ano: int,
+    bimestre: int,
+    hoje: dt.date,
+) -> dict[str, Any]:
+    """Um par tentado: incluído com a coleta, ou excluído com motivo.
+
+    O extrato de entregas decide: não entregue no mesmo exercício e
+    bimestre é exclusão nomeada, nunca zero nem último lugar. O
+    demonstrativo simplificado do RREO é bimestral como o padrão e
+    entra com o tipo declarado; a diferença de periodicidade que
+    importa é a do RGF, tratada por indicador.
+    """
+    falhas: list[str] = []
+    try:
+        entregas = _entregas_executivo(cliente, ente, ano)
+    except ErroFonte as exc:
+        return {
+            "incluido": False,
+            "falhas": [f"{ente['nome']}: extrato de entregas indisponível ({exc})"],
+            "exclusao": {
+                "codigo_ibge": ente["codigo_ibge"],
+                "cidade": ente["nome"],
+                "uf": ente["uf"],
+                "motivo_exclusao": "falha_na_fonte",
+                "situacao": "extrato_indisponivel",
+                "detalhe": f"Extrato de entregas indisponível ({exc}).",
+            },
+        }
+    cidade = _coletar_cidade(cliente, ente, entregas, ano, bimestre, hoje, falhas)
+    if not cidade["entregue"]:
+        return {
+            "incluido": False,
+            "falhas": falhas,
+            "exclusao": {
+                "codigo_ibge": ente["codigo_ibge"],
+                "cidade": ente["nome"],
+                "uf": ente["uf"],
+                "motivo_exclusao": "nao_entregue",
+                "situacao": cidade["situacao"],
+                "tipo_demonstrativo": cidade["tipo_demonstrativo"],
+                "detalhe": (
+                    f"RREO do {bimestre}º bimestre de {ano} não consta "
+                    f"no extrato de entregas ({cidade['situacao']}): "
+                    "ausência não é zero."
+                ),
+            },
+        }
+    if cidade.get("receita_arrecadada") is None or cidade.get("despesa_liquidada") is None:
+        return {
+            "incluido": False,
+            "falhas": falhas,
+            "exclusao": {
+                "codigo_ibge": ente["codigo_ibge"],
+                "cidade": ente["nome"],
+                "uf": ente["uf"],
+                "motivo_exclusao": "anexo_vazio_ou_indisponivel",
+                "situacao": cidade["situacao"],
+                "tipo_demonstrativo": cidade["tipo_demonstrativo"],
+                "detalhe": (
+                    "O extrato registra a entrega, mas o Anexo 01 voltou "
+                    "vazio ou indisponível: nenhum número fiscal é "
+                    "apresentado para este par."
+                ),
+            },
+        }
+    return {"incluido": True, "falhas": falhas, "cidade": cidade}
+
+
+def _resumo_cidade_porte(
+    cidade: dict[str, Any], papel: str, populacao_cidade: int
+) -> dict[str, Any]:
+    ente = cidade["ente"]
+    populacao_pareamento = ente.get("populacao")
+    limites = cidade.get("limites_lrf") or {}
+    return {
+        "papel": papel,
+        "codigo_ibge": ente["codigo_ibge"],
+        "cidade": ente["nome"],
+        "uf": ente["uf"],
+        "regiao": ente.get("regiao"),
+        "capital": ente["capital"],
+        "populacao_pareamento": populacao_pareamento,
+        "razao_populacao_vs_cidade": (
+            round(populacao_pareamento / populacao_cidade, 3)
+            if populacao_pareamento and populacao_cidade
+            else None
+        ),
+        "populacao_relatorio": cidade.get("populacao"),
+        "entregue": cidade["entregue"],
+        "situacao": cidade["situacao"],
+        "tipo_demonstrativo": cidade["tipo_demonstrativo"],
+        "simplificado": cidade["simplificado"],
+        "receita_arrecadada": cidade.get("receita_arrecadada"),
+        "receita_por_habitante": cidade.get("receita_por_habitante"),
+        "despesa_liquidada": cidade.get("despesa_liquidada"),
+        "despesa_liquidada_por_habitante": cidade.get(
+            "despesa_liquidada_por_habitante"
+        ),
+        "saude_por_habitante": _funcao_por_habitante(cidade, "Saúde"),
+        "educacao_por_habitante": _funcao_por_habitante(cidade, "Educação"),
+        "dependencia_transferencias_percentual": cidade.get(
+            "dependencia_transferencias_percentual"
+        ),
+        "pessoal_percentual_rcl": (limites.get("despesa_com_pessoal") or {}).get(
+            "percentual_sobre_rcl_ajustada"
+        ),
+        "divida_percentual_rcl": (
+            limites.get("divida_consolidada_liquida") or {}
+        ).get("percentual_sobre_rcl_ajustada"),
+        "rgf_fim_do_periodo": limites.get("fim_do_periodo"),
+        "rgf_tipo_demonstrativo": limites.get("tipo_demonstrativo"),
+    }
+
+
+def cidades_do_mesmo_porte(
+    codigo_ibge: str = "",
+    nome: str = "",
+    uf: str = "",
+    ano: int = 0,
+    bimestre: int = 0,
+    abrangencia: str = "uf",
+    limite_pares: int = 10,
+    faixa_minima: float = 0.5,
+    faixa_maxima: float = 2.0,
+    *,
+    cliente: ClienteSiconfi | None = None,
+    hoje: dt.date | None = None,
+) -> dict[str, Any]:
+    """Pares de população próxima e a posição da cidade entre eles.
+
+    Seleção pela população da lista oficial de entes (exercício
+    declarado), na abrangência pedida (mesma UF por padrão, região ou
+    Brasil), dentro da faixa declarada e ordenada pela proximidade
+    populacional. Cidade e pares no mesmo exercício e bimestre do RREO,
+    confirmados no extrato de cada um; posição contra mediana e quartis
+    dos pares em cada indicador, com denominador declarado e excluídos
+    nomeados. Sem ranking de mérito: posição é por valor, maior
+    primeiro, e número maior não é número melhor.
+    """
+    cliente = cliente or cliente_padrao()
+    hoje = hoje or _hoje()
+    cliente.limpar_trilha()
+    abrangencia_norm = _ABRANGENCIAS_PORTE.get(
+        _normalizar(abrangencia).replace(" ", "_")
+    )
+    if abrangencia_norm is None:
+        return {
+            "erro": (
+                "Abrangência desconhecida: use 'uf' (mesma UF, padrão), "
+                "'regiao' (mesma região) ou 'brasil' (faixa nacional)."
+            ),
+            "fonte": montar_fonte(),
+        }
+    if not 1 <= int(limite_pares) <= 20:
+        return {
+            "erro": "Limite de pares fora do intervalo: use de 1 a 20 (padrão 10).",
+            "fonte": montar_fonte(),
+        }
+    limite_pares = int(limite_pares)
+    try:
+        faixa_minima = float(faixa_minima)
+        faixa_maxima = float(faixa_maxima)
+    except (TypeError, ValueError):
+        return {
+            "erro": "Faixa de população inválida: informe números (padrão 0,5 a 2,0 vezes a população da cidade).",
+            "fonte": montar_fonte(),
+        }
+    if not (0.05 <= faixa_minima <= 1.0 <= faixa_maxima <= 10.0) or faixa_minima >= faixa_maxima:
+        return {
+            "erro": (
+                "Faixa de população fora do intervalo: a mínima vai de "
+                "0,05 a 1,0 e a máxima de 1,0 a 10,0 vezes a população "
+                "da cidade, com a mínima menor que a máxima (padrão "
+                "0,5 a 2,0)."
+            ),
+            "fonte": montar_fonte(),
+        }
+    if bimestre and not 1 <= bimestre <= 6:
+        return {
+            "erro": "Bimestre fora do intervalo: use de 1 a 6 (ou 0 para o padrão declarado).",
+            "fonte": montar_fonte(),
+        }
+    if ano and ano > hoje.year:
+        return {
+            "erro": f"Exercício {ano} ainda não começou; o ano corrente é {hoje.year}.",
+            "fonte": montar_fonte(),
+        }
+
+    ente, erro = _resolver_ente(cliente, codigo_ibge, nome, uf)
+    if erro:
+        return erro
+    if ente["esfera"] != "M":
+        return {
+            "erro": (
+                "Cidades do mesmo porte é ferramenta de município: o ente "
+                f"resolvido é {ente['nome']} ({ente['esfera_nome']}). Para "
+                "estado ou Distrito Federal, use comparar_cidades com os "
+                "entes escolhidos ou panorama_fiscal."
+            ),
+            "ente": ente,
+            "fonte": montar_fonte(consultas=_consultas_resumidas(cliente)),
+        }
+    populacao_cidade = ente.get("populacao")
+    if not isinstance(populacao_cidade, (int, float)) or populacao_cidade <= 0:
+        return {
+            "erro": (
+                "A lista oficial de entes não traz população válida para "
+                f"{ente['nome']}/{ente['uf']}: sem população de "
+                "pareamento declarada, nenhum par é selecionado — "
+                "população nunca é estimada nem tratada como zero."
+            ),
+            "ente": ente,
+            "fonte": montar_fonte(consultas=_consultas_resumidas(cliente)),
+        }
+    populacao_cidade = int(populacao_cidade)
+    exercicio_populacao = ente.get("populacao_exercicio")
+    if abrangencia_norm == "regiao" and not ente.get("regiao"):
+        return {
+            "erro": (
+                "A lista oficial de entes não declara a região de "
+                f"{ente['nome']}/{ente['uf']}: use abrangência 'uf' ou "
+                "'brasil'."
+            ),
+            "ente": ente,
+            "fonte": montar_fonte(consultas=_consultas_resumidas(cliente)),
+        }
+
+    alertas: list[str] = []
+    if not ano:
+        # Como no ranking: cobertura pede o exercício anterior fechado.
+        ano = hoje.year - 1
+        bimestre = bimestre or 6
+        alertas.append(
+            "Sem exercício informado, vale o exercício anterior fechado "
+            f"({ano}, {bimestre}º bimestre), com mais entregas que o ano "
+            "em andamento."
+        )
+    elif not bimestre:
+        if ano < hoje.year:
+            bimestre = 6
+        else:
+            bimestre = (hoje.month - 1) // 2
+            if bimestre < 1:
+                return {
+                    "erro": (
+                        f"Nenhum bimestre de {ano} terminou ainda; informe "
+                        "um exercício anterior."
+                    ),
+                    "fonte": montar_fonte(
+                        consultas=_consultas_resumidas(cliente)
+                    ),
+                }
+            alertas.append(
+                f"Exercício em andamento: recorte do {bimestre}º bimestre "
+                f"de {ano}, execução parcial acumulada, não o ano fechado."
+            )
+
+    # Seleção de pares: uma leitura da lista de entes (cache de 24 h),
+    # sem consultar extrato nem anexo de quem não for tentado.
+    linhas = cliente.entes()
+    vistos: set[str] = set()
+    universo: list[dict[str, Any]] = []
+    for linha in linhas:
+        if str(linha.get("esfera") or "").strip() != "M":
+            continue
+        candidato = _ente_publico(linha)
+        if candidato["codigo_ibge"] == ente["codigo_ibge"]:
+            continue
+        if candidato["codigo_ibge"] in vistos:
+            continue
+        vistos.add(candidato["codigo_ibge"])
+        if abrangencia_norm == "uf" and candidato["uf"] != ente["uf"]:
+            continue
+        if abrangencia_norm == "regiao" and candidato.get("regiao") != ente.get("regiao"):
+            continue
+        universo.append(candidato)
+    sem_populacao = [
+        c
+        for c in universo
+        if not isinstance(c.get("populacao"), (int, float)) or c["populacao"] <= 0
+    ]
+    ids_sem_populacao = {id(c) for c in sem_populacao}
+    com_populacao = [c for c in universo if id(c) not in ids_sem_populacao]
+    piso = faixa_minima * populacao_cidade
+    teto = faixa_maxima * populacao_cidade
+    candidatos = [
+        c for c in com_populacao if piso <= c["populacao"] <= teto
+    ]
+    fora_da_faixa = len(com_populacao) - len(candidatos)
+    candidatos.sort(
+        key=lambda c: (
+            abs(math.log(c["populacao"] / populacao_cidade)),
+            abs(c["populacao"] - populacao_cidade),
+            _normalizar(c["nome"]),
+            c["codigo_ibge"],
+        )
+    )
+    teto_tentativas = min(
+        len(candidatos), limite_pares + _MARGEM_TENTATIVAS_PORTE
+    )
+    abrangencia_nome = {
+        "uf": f"mesma UF ({ente['uf']})",
+        "regiao": (
+            f"mesma região ({_REGIOES_NOME.get(ente.get('regiao'), ente.get('regiao'))})"
+        ),
+        "brasil": "Brasil inteiro (faixa nacional)",
+    }[abrangencia_norm]
+    selecao = {
+        "abrangencia": abrangencia_norm,
+        "abrangencia_descricao": abrangencia_nome,
+        "faixa_populacao": {
+            "minima_vezes_a_cidade": faixa_minima,
+            "maxima_vezes_a_cidade": faixa_maxima,
+            "piso_habitantes": round(piso),
+            "teto_habitantes": round(teto),
+        },
+        "populacao_pareamento": {
+            "cidade": populacao_cidade,
+            "exercicio_declarado_na_fonte": exercicio_populacao,
+            "origem": (
+                "lista oficial de entes do SICONFI (endpoint /entes), "
+                "população e exercício declarados pela fonte para cada "
+                "município; conferido contra a API real em 27/12/2026 "
+                "(5.570 municípios, todos com população válida do "
+                "mesmo exercício declarado)"
+            ),
+            "nota": (
+                "A população de pareamento só seleciona os pares e pode "
+                "ser de exercício diferente do fiscal; o per capita dos "
+                "indicadores usa a população do próprio relatório e "
+                "exercício de cada cidade, declarada em cada linha."
+            ),
+        },
+        "criterio": (
+            "População próxima é o único critério de pareamento, "
+            "ordenado pela proximidade populacional (razão mais perto "
+            "de 1 primeiro). Função regional, capitalidade, base "
+            "econômica e responsabilidades locais não são controladas: "
+            "porte parecido não significa realidade parecida."
+        ),
+        "limite_pares": limite_pares,
+        "teto_tentativas": teto_tentativas,
+    }
+    custo_esperado = (
+        "Selecionar os pares custa uma leitura da lista de entes "
+        "(cache de 24 horas no processo), qualquer que seja a "
+        "abrangência. O custo fiscal é só das cidades tentadas: a "
+        "cidade consultada e até "
+        f"{teto_tentativas} pares tentados, cada um com até 4 "
+        "consultas (extrato de entregas, RREO Anexo 01, RREO Anexo 02 "
+        "e RGF Anexo 06 quando há período encerrado), com concorrência "
+        "limitada e cache longo; na repetição dentro da sessão, o "
+        "cache responde. Abrangência Brasil não varre o país: só os "
+        "pares tentados são consultados."
+    )
+
+    falhas: list[str] = []
+    resultado_cidade = _coletar_par_porte(cliente, ente, ano, bimestre, hoje)
+    falhas.extend(resultado_cidade["falhas"])
+
+    def denominador(incluidos: int, tentados: int, excluidos_coleta: int) -> dict[str, Any]:
+        return {
+            "universo_municipios_abrangencia": len(universo),
+            "excluidos_sem_populacao_pareamento": len(sem_populacao),
+            "fora_da_faixa_populacao": fora_da_faixa,
+            "candidatos_na_faixa": len(candidatos),
+            "pares_tentados": tentados,
+            "pares_incluidos": incluidos,
+            "pares_excluidos_na_coleta": excluidos_coleta,
+            "leitura": (
+                f"Pares selecionados de {len(candidatos)} candidatos na "
+                f"faixa de população, de {len(universo)} municípios da "
+                f"abrangência ({abrangencia_nome}, sem contar a cidade "
+                "consultada); incluídos são os que entregaram o mesmo "
+                f"exercício e bimestre ({ano}, {bimestre}º bimestre) "
+                "com o Anexo 01 presente. Fora da faixa é contagem, "
+                "não lista; excluído tentado é nomeado com motivo e "
+                "não é zero nem último lugar."
+            ),
+        }
+
+    metodo = (
+        "Pares por população próxima (lista oficial de entes, exercício "
+        "declarado) na abrangência e faixa declaradas, ordenados pela "
+        "proximidade populacional, com teto de pares e de tentativas. "
+        "Cidade e pares no mesmo exercício e bimestre do RREO, "
+        "confirmados no extrato de entregas de cada um: receita e "
+        "despesa por etapa e dependência de transferências do Anexo 01, "
+        "despesa por função com per capita do Anexo 02 (população do "
+        "próprio relatório) e limites da LRF do RGF Anexo 06 no período "
+        "que fecha junto ou logo antes do bimestre. Posição da cidade "
+        "contra mediana e quartis dos pares incluídos em cada "
+        "indicador, só com pelo menos três pares comparáveis no "
+        "indicador; excluído por indicador é nomeado com motivo. "
+        "Posição é por valor (maior primeiro, empate dividindo a "
+        "posição), sem ranking de mérito."
+    )
+
+    if not resultado_cidade["incluido"]:
+        exclusao_cidade = resultado_cidade["exclusao"]
+        alertas.append(
+            f"{ente['nome']}/{ente['uf']} fora do recorte "
+            f"({exclusao_cidade['motivo_exclusao']}): sem a cidade no "
+            "mesmo exercício e bimestre, nenhuma posição é calculada e "
+            "os pares não são coletados, para não gastar consultas sem "
+            "posição possível. Tente outro exercício/bimestre ou veja "
+            "entregas_e_prazos."
+        )
+        resposta: dict[str, Any] = {
+            "cidade": ente,
+            "exercicio": ano,
+            "bimestre": bimestre,
+            "periodo": f"{bimestre}º bimestre de {ano}",
+            "execucao_em_andamento": ano == hoje.year and bimestre < 6,
+            "entregue": False,
+            "situacao": exclusao_cidade.get("situacao"),
+            "selecao": selecao,
+            "denominador": denominador(0, 0, 0),
+            "comparabilidade": {
+                "comparavel": False,
+                "motivos_recusa_posicao": [exclusao_cidade["detalhe"]],
+                "criterio": (
+                    "Posição só com a cidade e os pares no mesmo "
+                    "exercício e bimestre entregues, mesma esfera "
+                    "(municípios) e pelo menos três pares comparáveis "
+                    "por indicador."
+                ),
+            },
+            "excluidos": [exclusao_cidade],
+            "custo_consultas": {
+                "estimativa_declarada": custo_esperado,
+                "chamadas_realizadas": sum(
+                    c["chamadas"] for c in _consultas_resumidas(cliente)
+                ),
+                "chamadas_por_endpoint": _consultas_resumidas(cliente),
+            },
+            "parcial": True,
+            "alertas": alertas,
+            "cruzamento_sugerido": cruzamento_sugerido(ente["codigo_ibge"]),
+            "fonte": montar_fonte(
+                exercicio=ano,
+                periodo=f"{bimestre}º bimestre de {ano}",
+                metodo=metodo,
+                consultas=_consultas_resumidas(cliente),
+                falhas=falhas or None,
+            ),
+        }
+        if falhas:
+            resposta["falhas_parciais"] = falhas
+        return resposta
+
+    cidade = resultado_cidade["cidade"]
+    incluidos: list[dict[str, Any]] = []
+    excluidos: list[dict[str, Any]] = []
+    tentados = 0
+    indice = 0
+    while (
+        len(incluidos) < limite_pares
+        and tentados < teto_tentativas
+        and indice < len(candidatos)
+    ):
+        lote = candidatos[
+            indice : indice
+            + min(limite_pares - len(incluidos), teto_tentativas - tentados)
+        ]
+        indice += len(lote)
+        tentados += len(lote)
+        with ThreadPoolExecutor(max_workers=_CONCORRENCIA_RANKING) as executor:
+            resultados = list(
+                executor.map(
+                    lambda par: _coletar_par_porte(
+                        cliente, par, ano, bimestre, hoje
+                    ),
+                    lote,
+                )
+            )
+        for resultado in resultados:
+            falhas.extend(resultado["falhas"])
+            if resultado["incluido"]:
+                incluidos.append(resultado["cidade"])
+            else:
+                excluidos.append(resultado["exclusao"])
+
+    motivos_exclusao: dict[str, int] = {}
+    for excluido in excluidos:
+        motivos_exclusao[excluido["motivo_exclusao"]] = (
+            motivos_exclusao.get(excluido["motivo_exclusao"], 0) + 1
+        )
+    denominador_resposta = denominador(len(incluidos), tentados, len(excluidos))
+    denominador_resposta["motivos_exclusao_coleta"] = motivos_exclusao
+
+    fim_rgf_cidade = (cidade.get("limites_lrf") or {}).get("fim_do_periodo")
+    if not (cidade.get("limites_lrf") or {}).get("entregue"):
+        fim_rgf_cidade = None
+
+    posicao_por_indicador: list[dict[str, Any]] = []
+    excluidos_por_indicador: list[dict[str, Any]] = []
+    for indicador, (nome_indicador, unidade, tipo) in _INDICADORES_PORTE.items():
+        valor_cidade, motivo_cidade, detalhe_cidade = _valor_indicador_porte(
+            cidade, indicador, fim_rgf_cidade
+        )
+        valores_pares: list[float] = []
+        excluidos_indicador: list[dict[str, Any]] = []
+        for par in incluidos:
+            valor, motivo, detalhe = _valor_indicador_porte(
+                par, indicador, fim_rgf_cidade
+            )
+            if valor is None:
+                registro = {
+                    "indicador": indicador,
+                    "codigo_ibge": par["ente"]["codigo_ibge"],
+                    "cidade": par["ente"]["nome"],
+                    "uf": par["ente"]["uf"],
+                    "motivo_exclusao": motivo,
+                    "detalhe": detalhe,
+                }
+                excluidos_indicador.append(registro)
+                excluidos_por_indicador.append(registro)
+            else:
+                valores_pares.append(valor)
+        linha: dict[str, Any] = {
+            "indicador": indicador,
+            "indicador_nome": nome_indicador,
+            "unidade": unidade,
+            "valor_cidade": valor_cidade,
+            "pares_incluidos_no_indicador": len(valores_pares),
+            "pares_excluidos_no_indicador": len(excluidos_indicador),
+        }
+        motivos_recusa: list[str] = []
+        if valor_cidade is None:
+            motivos_recusa.append(
+                f"cidade sem valor comparável no indicador ({detalhe_cidade})"
+            )
+        if len(valores_pares) < _MINIMO_PARES_POSICAO:
+            motivos_recusa.append(
+                f"menos de {_MINIMO_PARES_POSICAO} pares comparáveis no "
+                f"indicador ({len(valores_pares)} de {len(incluidos)} "
+                "pares incluídos): mediana, quartis e posição recusados"
+            )
+        if motivos_recusa:
+            linha["posicao_recusada"] = True
+            linha["motivos_recusa"] = motivos_recusa
+        else:
+            ordenados = sorted(valores_pares)
+            mediana = _quantil(ordenados, 0.5)
+            linha.update(
+                {
+                    "posicao_recusada": False,
+                    "mediana_pares": mediana,
+                    "primeiro_quartil_pares": _quantil(ordenados, 0.25),
+                    "terceiro_quartil_pares": _quantil(ordenados, 0.75),
+                    "minimo_pares": ordenados[0],
+                    "maximo_pares": ordenados[-1],
+                    "posicao_cidade": 1
+                    + sum(1 for valor in valores_pares if valor > valor_cidade),
+                    "posicao_de": len(valores_pares) + 1,
+                    "empate_com_par": any(
+                        valor == valor_cidade for valor in valores_pares
+                    ),
+                    "leitura_posicao": (
+                        "Posição por valor entre a cidade e os pares "
+                        "incluídos no indicador, maior primeiro e empate "
+                        "dividindo a posição. Não é ranking de mérito: "
+                        "valor maior não é valor melhor."
+                    ),
+                }
+            )
+            if tipo == "percentual":
+                linha["diferenca_pontos_percentuais_vs_mediana"] = round(
+                    valor_cidade - mediana, 2
+                )
+            else:
+                linha["diferenca_percentual_vs_mediana"] = (
+                    _diferenca_percentual(valor_cidade, mediana)
+                    if mediana > 0
+                    else None
+                )
+        posicao_por_indicador.append(linha)
+
+    simplificados = sum(1 for par in incluidos if par.get("simplificado"))
+    retificados = sum(
+        1
+        for par in incluidos
+        if any("retificado" in alerta for alerta in par.get("alertas") or [])
+    )
+    capitais = [par["ente"]["nome"] for par in incluidos if par["ente"]["capital"]]
+    diferencas_declaradas: list[str] = []
+    tipos = {cidade["tipo_demonstrativo"]} | {
+        par["tipo_demonstrativo"] for par in incluidos
+    }
+    if len(tipos) > 1:
+        diferencas_declaradas.append(
+            "tipos de demonstrativo diferentes ("
+            + " × ".join(sorted(tipos))
+            + "): o RREO simplificado é bimestral como o padrão, com "
+            "menos detalhe; nos limites, o RGF simplificado é "
+            "semestral e só entra com o mesmo fim de período da cidade"
+        )
+    if ente["capital"]:
+        diferencas_declaradas.append(
+            f"{ente['nome']} é capital: funções de capitalidade não são "
+            "controladas pelo pareamento por população"
+        )
+    if capitais:
+        diferencas_declaradas.append(
+            "pares que são capitais: " + ", ".join(capitais)
+        )
+    comparavel = len(incluidos) >= _MINIMO_PARES_POSICAO
+    motivos_recusa_posicao: list[str] = []
+    if not comparavel:
+        motivos_recusa_posicao.append(
+            f"menos de {_MINIMO_PARES_POSICAO} pares incluídos no mesmo "
+            f"recorte ({len(incluidos)} de {tentados} tentados, de "
+            f"{len(candidatos)} candidatos na faixa): posição recusada, "
+            "valores lado a lado com o denominador declarado"
+        )
+        alertas.append(
+            "Posição entre pares recusada: " + motivos_recusa_posicao[0] + "."
+        )
+    if excluidos:
+        alertas.append(
+            f"{len(excluidos)} de {tentados} pares tentados fora da "
+            "comparação, nomeados em excluidos com motivo; excluído "
+            "não é zero nem último lugar."
+        )
+    if len(incluidos) < limite_pares and tentados >= teto_tentativas and indice < len(candidatos):
+        alertas.append(
+            f"Teto de tentativas atingido ({teto_tentativas}) antes de "
+            f"completar {limite_pares} pares incluídos: há mais "
+            "candidatos na faixa não tentados, declarados no "
+            "denominador."
+        )
+    elif len(incluidos) < limite_pares and indice >= len(candidatos):
+        alertas.append(
+            "Candidatos na faixa esgotados antes do limite de pares: "
+            "amplie a faixa ou a abrangência para mais pares, com o "
+            "recorte novo declarado."
+        )
+    alertas.append(
+        "População é o único critério de pareamento: função regional, "
+        "capitalidade e base econômica não são controladas. Per capita "
+        "alto não é qualidade nem desperdício, e dependência de "
+        "transferências é fato estrutural, não acusação."
+    )
+    if retificados:
+        alertas.append(
+            f"{retificados} par(es) incluído(s) com o RREO do bimestre "
+            "retificado; valores da versão vigente na fonte."
+        )
+    if ano == hoje.year and bimestre < 6:
+        alertas.append(
+            "Exercício em andamento: valores acumulados até o bimestre, "
+            "não o resultado final do ano."
+        )
+
+    pares_resumo = [_resumo_cidade_porte(cidade, "cidade", populacao_cidade)] + [
+        _resumo_cidade_porte(par, "par", populacao_cidade) for par in incluidos
+    ]
+    resposta = {
+        "cidade": ente,
+        "exercicio": ano,
+        "bimestre": bimestre,
+        "periodo": f"{bimestre}º bimestre de {ano}",
+        "execucao_em_andamento": ano == hoje.year and bimestre < 6,
+        "entregue": True,
+        "situacao": cidade["situacao"],
+        "selecao": selecao,
+        "denominador": denominador_resposta,
+        "comparabilidade": {
+            "comparavel": comparavel,
+            "motivos_recusa_posicao": motivos_recusa_posicao,
+            "criterio": (
+                "Mesmo exercício e bimestre do RREO entregues pela "
+                "cidade e pelos pares, mesma esfera (só municípios), "
+                "mesmos anexos e contas; per capita só com população "
+                "do próprio relatório de cada cidade; limites da LRF "
+                "só com RGF entregue de mesmo fim de período que o da "
+                "cidade; posição por indicador só com pelo menos três "
+                "pares comparáveis nele. Fora disso, exclusão nomeada "
+                "com motivo ou posição recusada, nunca estimativa."
+            ),
+            "pares_com_demonstrativo_simplificado": simplificados,
+            "pares_retificados": retificados,
+            "diferencas_declaradas": diferencas_declaradas,
+        },
+        "cidade_resumo": pares_resumo[0],
+        "pares": pares_resumo[1:],
+        "ordem_pares": (
+            "proximidade populacional em relação à cidade (razão mais "
+            "perto de 1 primeiro), não por valor de indicador"
+        ),
+        "posicao_por_indicador": posicao_por_indicador,
+        "funcoes_por_cidade": [
+            {
+                "papel": "cidade" if coletada is cidade else "par",
+                "codigo_ibge": coletada["ente"]["codigo_ibge"],
+                "cidade": coletada["ente"]["nome"],
+                "uf": coletada["ente"]["uf"],
+                **funcao,
+            }
+            for coletada in [cidade, *incluidos]
+            for funcao in coletada.get("funcoes") or []
+        ],
+        "excluidos": excluidos,
+        "excluidos_por_indicador": excluidos_por_indicador,
+        "excluidos_sem_populacao_pareamento": [
+            {
+                "codigo_ibge": c["codigo_ibge"],
+                "cidade": c["nome"],
+                "uf": c["uf"],
+                "motivo_exclusao": "sem_populacao_pareamento",
+                "detalhe": (
+                    "lista oficial de entes sem população válida: fora "
+                    "da seleção, nunca tratada como zero"
+                ),
+            }
+            for c in sem_populacao
+        ],
+        "custo_consultas": {
+            "estimativa_declarada": custo_esperado,
+            "chamadas_realizadas": sum(
+                c["chamadas"] for c in _consultas_resumidas(cliente)
+            ),
+            "chamadas_por_endpoint": _consultas_resumidas(cliente),
+        },
+        "alertas": alertas,
+        "cruzamento_sugerido": cruzamento_sugerido(ente["codigo_ibge"]),
+        "cruzamentos_sugeridos": [
+            cruzamento_sugerido(coletada["ente"]["codigo_ibge"])
+            for coletada in [cidade, *incluidos]
+        ],
+        "fonte": montar_fonte(
+            exercicio=ano,
+            periodo=f"{bimestre}º bimestre de {ano}",
+            metodo=metodo,
+            consultas=_consultas_resumidas(cliente),
+            falhas=falhas or None,
+        ),
+    }
+    if falhas:
+        resposta["falhas_parciais"] = falhas
+    if excluidos or excluidos_por_indicador or not comparavel:
+        resposta["parcial"] = True
+    if indice < len(candidatos):
+        resposta["pode_haver_mais"] = True
+    return resposta
+
+
 # ------------------------------------------------------- cobertura/método
 
 
@@ -3753,7 +4702,12 @@ def cobertura_e_metodologia() -> dict[str, Any]:
             "(0.2.0), dependencia_transferencias (0.3.0), "
             "ranking_municipios_uf (0.4.0) e "
             "dinheiro_federal_na_cidade (0.5.0) somadas às oito "
-            "iniciais do MVP (0.1.0). "
+            "iniciais do MVP (0.1.0). No código-fonte, ainda não "
+            "lançada, a décima terceira ferramenta, "
+            "cidades_do_mesmo_porte (pares automáticos por população, "
+            "issue #6), conferida contra a API real em cidade média e "
+            "município pequeno; o pacote publicado segue com doze "
+            "ferramentas até a próxima release. "
             "Spike de validação da fonte concluído em 25/12/2026. "
             "Clientes testados em 26/12/2026: Codex "
             "reconheceu a configuração publicada e Cursor listou as "
@@ -3778,6 +4732,7 @@ def cobertura_e_metodologia() -> dict[str, Any]:
             "dependencia_transferencias",
             "ranking_municipios_uf",
             "dinheiro_federal_na_cidade",
+            "cidades_do_mesmo_porte",
             "cobertura_e_metodologia",
         ],
         "fonte": montar_fonte(
@@ -3838,12 +4793,13 @@ def cobertura_e_metodologia() -> dict[str, Any]:
             "Dependência de transferências usa o Anexo 01 no acumulado até o bimestre, exceto intra-orçamentárias, com a receita própria ao lado; percentual só com numerador e denominador do mesmo recorte (conta ausente ou total não positivo recusa com motivo). O detalhe FPM/ICMS/IPVA/FUNDEB e IPTU/ISS/ITBI/IRRF é dos últimos 12 meses (Anexo 03), base separada, com participação só entre as linhas detalhadas da mesma natureza.",
             "Ranking de municípios da UF usa o mesmo exercício e bimestre para todos, com denominador declarado (incluídos de quantos municípios da UF) e excluídos com motivo; per capita usa a população do próprio relatório e município sem recorte comparável é excluído, nunca estimado. A varredura consulta extrato e anexo por município com concorrência limitada e cache longo.",
             "Dinheiro federal na cidade é o que o ente declara ter recebido da União como transferência corrente (Anexo 01, acumulado até o bimestre); transferência de capital entra só como total, com origem não detalhada declarada, e FUNDEB (12 meses, Anexo 03) é origem mista, nunca contado como federal. O confronto com um valor do Portal da Transparência informado por quem consulta só calcula diferença com recortes comparáveis (mesma natureza, destino, etapa e período acumulado, fonte declarada); fora disso, comparavel false, motivos declarados e nenhum campo de diferença. Nenhum servidor chama o outro.",
+            "Cidades do mesmo porte seleciona pares pela população da lista oficial de entes (exercício declarado; conferido em 27/12/2026: 5.570 municípios, todos com população válida do mesmo exercício), na abrangência declarada (mesma UF por padrão, região ou Brasil) e faixa declarada (padrão 0,5× a 2×), ordenados pela proximidade populacional, com teto de pares e de tentativas. Cidade e pares no mesmo exercício e bimestre confirmados no extrato; posição contra mediana e quartis dos pares por indicador, só com pelo menos três pares comparáveis no indicador, denominador declarado e excluídos nomeados com motivo. A população de pareamento pode ser de exercício diferente do fiscal; o per capita usa a população do próprio relatório. População é o único critério: função regional, capitalidade e base econômica não são controladas, e posição é por valor, sem ranking de mérito.",
             "Cache longo por endpoint (dado bimestral), erro e vazio nunca cacheados; SICONFI_CACHE_SEGUNDOS=0 desliga.",
         ],
         "limitacoes": [
             "Dado autodeclarado pelo ente; não é auditoria e divergência não é prova de irregularidade.",
             "Atrasos, ausências e retificações existem: não entregue nunca vira zero, e a data da entrega usada é declarada.",
-            "Comparação entre cidades de portes muito diferentes é frágil; porte, ano da população e período são declarados. Ranking sai só com denominador declarado e cobertura; per capita alto de município pequeno é efeito de repartição e custo fixo, não qualidade.",
+            "Comparação entre cidades de portes muito diferentes é frágil; porte, ano da população e período são declarados. Ranking sai só com denominador declarado e cobertura; per capita alto de município pequeno é efeito de repartição e custo fixo, não qualidade. Pares do mesmo porte pareiam só por população: realidade parecida não é garantida, e a posição entre pares não é ranking de mérito.",
             "Empenhado, liquidado e pago são etapas distintas; superávit de execução não é lucro; restos a pagar não é dívida escondida.",
             "Anexos 08 e 12 não existem na API: mínimos de educação (MDE/FUNDEB) e saúde (ASPS) só pelo Anexo 14 do RREO.",
             "População muda de patamar entre exercícios (efeito censo); série per capita longa avisa da quebra.",

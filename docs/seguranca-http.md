@@ -24,7 +24,7 @@ maior, coloque autenticação por usuário — por exemplo, OAuth — num
 proxy na frente e mantenha o servidor acessível somente por esse
 proxy.
 
-Todas as doze ferramentas são de leitura sobre dado público: não há
+Todas as ferramentas são de leitura sobre dado público: não há
 arquivo local de quem usa, nem estado por pessoa além da contagem do
 pedido de estrela em memória. O cache de consultas à fonte é do
 processo e compartilhado entre quem chama — ele guarda só respostas
@@ -64,10 +64,13 @@ públicas da API, nunca credencial — e reiniciar o processo o zera.
   `python -c "import secrets; print(secrets.token_urlsafe(32))"`, e não
   use palavra, nome do projeto ou valor reaproveitado de outro serviço.
 - Não há papéis nem permissões por ferramenta: quem entra pode chamar
-  as doze ferramentas, inclusive `ranking_municipios_uf`, cuja
+  todas as ferramentas, inclusive `ranking_municipios_uf`, cuja
   varredura consulta extrato e anexo por município — numa UF grande,
   centenas de chamadas à API do Tesouro na primeira vez, com
-  concorrência limitada e cache longo depois. Não há período de
+  concorrência limitada e cache longo depois — e
+  `cidades_do_mesmo_porte`, que consulta só a cidade e os pares
+  tentados, com teto declarado (no máximo 20 pares incluídos e 30
+  tentados por chamada, até 4 consultas por cidade). Não há período de
   sobreposição na rotação: trocar um valor e reiniciar invalida o
   antigo na hora.
 - O aplicativo não limita tentativas de autenticação nem de

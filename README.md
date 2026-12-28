@@ -66,6 +66,19 @@ Próximo passo: recursos gratuitos e pagos com autenticação OAuth
   testes sem internet (`tests/test_http.py`). Ainda não foi testado
   numa conversa completa dentro de um cliente HTTP de verdade; o stdio
   continua o padrão.
+- **`cidades_do_mesmo_porte`, no código e ainda não lançada** (issue
+  #6): pares automáticos de população próxima — mesma UF por padrão,
+  região ou Brasil, faixa padrão de 0,5× a 2× a população da lista
+  oficial de entes (exercício declarado) e teto de pares e de
+  tentativas — no mesmo exercício e bimestre, com a posição da cidade
+  contra mediana e quartis dos pares em receita, despesa e
+  saúde/educação por habitante, dependência de transferências e
+  limites da LRF quando comparáveis; denominador declarado, excluídos
+  nomeados com motivo e nenhum ranking de mérito. Conferida contra a
+  API real em 27/12/2026 (Vitória/ES e Serra da Saudade/MG; registro
+  em [docs/validacao-fonte-siconfi.md](docs/validacao-fonte-siconfi.md)).
+  O pacote publicado 0.6.1 segue com doze ferramentas até a próxima
+  release.
 - **Clientes testados em 26/12/2026** (detalhes em
   "Instalação e clientes" abaixo): o Codex reconheceu a configuração
   publicada e o Cursor subiu o servidor publicado e listou as 12
@@ -107,7 +120,8 @@ Próximo passo: recursos gratuitos e pagos com autenticação OAuth
 Doze ferramentas publicadas (as oito do MVP, `comparar_cidades`, da
 0.2.0, `dependencia_transferencias`, da 0.3.0,
 `ranking_municipios_uf`, da 0.4.0, e `dinheiro_federal_na_cidade`, da
-0.5.0), no padrão dos projetos irmãos:
+0.5.0) e uma décima terceira no código, ainda não lançada
+(`cidades_do_mesmo_porte`), no padrão dos projetos irmãos:
 bloco `fonte` em toda resposta (inclusive erro), `formato` Markdown/CSV, falha parcial declarada,
 período e população declarados, descrições ricas com teto testado.
 
@@ -124,6 +138,7 @@ período e população declarados, descrições ricas com teto testado.
 | `dependencia_transferencias` | Quanto da receita vem de transferências (correntes e de capital) e quanto é receita própria, com origem (União, estados) e detalhe de 12 meses de FPM, ICMS, IPVA e FUNDEB contra IPTU, ISS, ITBI e IRRF; percentual só com recorte comparável, recusado com motivo fora disso | disponível |
 | `ranking_municipios_uf` | Posição dos municípios da UF num indicador (receita, despesa liquidada, saúde ou educação por habitante, ou dependência de transferências), mesmo exercício e bimestre, com denominador declarado — incluídos de quantos municípios da UF —, excluídos com motivo e cidade destacada | disponível |
 | `dinheiro_federal_na_cidade` | Dinheiro federal declarado pelo ente (transferências correntes da União), percentual da receita e por habitante, FPM de 12 meses em base separada e confronto opcional com valor do Portal da Transparência informado por quem consulta; diferença só com recortes comparáveis, recusada com motivos e nenhum campo de diferença fora disso | disponível |
+| `cidades_do_mesmo_porte` | Pares automáticos de população próxima (mesma UF por padrão, região ou Brasil; faixa e teto declarados) no mesmo exercício e bimestre, e a posição da cidade contra mediana e quartis dos pares em per capita, dependência de transferências e limites da LRF comparáveis; denominador declarado, excluídos com motivo, sem ranking de mérito | no código, ainda não lançada |
 | `cobertura_e_metodologia` | O que a fonte cobre, frescor, limites honestos e link oficial | **disponível** |
 
 ## Limites honestos
@@ -140,7 +155,9 @@ período e população declarados, descrições ricas com teto testado.
   sai só com denominador declarado e cobertura (incluídos de quantos
   municípios da UF, excluídos com motivo) e é recusado com menos de dois
   municípios comparáveis; per capita alto de município pequeno é efeito de
-  repartição e custo fixo, não qualidade.
+  repartição e custo fixo, não qualidade. Pares do mesmo porte pareiam só
+  por população — função regional, capitalidade e base econômica não são
+  controladas — e a posição entre pares é por valor, sem ranking de mérito.
 - **Jargão que vira manchete errada.** Empenhado ≠ liquidado ≠ pago; receita
   orçada ≠ arrecadada; restos a pagar não é “dívida escondida”; superávit de
   execução não é lucro. Nenhum alerta usa linguagem acusatória.
@@ -288,7 +305,7 @@ MCP_TRANSPORT=http siconfi-mcp
 
 Por padrão ele escuta só em `127.0.0.1:8000`, com o endpoint MCP em
 `/mcp` e a rota aberta `GET /health` (só status e versão — nunca
-credencial, e sem consultar a fonte). As doze ferramentas respondem
+credencial, e sem consultar a fonte). As ferramentas respondem
 igual ao stdio, consultando a API pública ao vivo; o cache de
 consultas é do processo e compartilhado entre quem chama.
 
@@ -328,7 +345,9 @@ confiável, aplica limite de taxa e alertas nele e define
 `MCP_ALLOWED_HOSTS` com o domínio público (validação de Host/Origin
 contra DNS rebinding). Atenção ao custo de quem chama:
 `ranking_municipios_uf` numa UF grande faz centenas de consultas à API
-do Tesouro na primeira vez. O detalhe, com o plano de resposta a
+do Tesouro na primeira vez; `cidades_do_mesmo_porte` consulta só a
+cidade e os pares tentados, com teto declarado (no máximo 20 pares
+incluídos e 30 tentados por chamada). O detalhe, com o plano de resposta a
 incidentes, está em [docs/seguranca-http.md](docs/seguranca-http.md).
 
 Com Docker, o HTTP é opt-in na mesma imagem (o padrão da imagem segue

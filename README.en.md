@@ -65,6 +65,19 @@ released in this version, with checking the Sponsor button still pending. Next: 
   offline tests (`tests/test_http.py`). It has not been tested in a
   full conversation inside a real HTTP client yet; stdio remains the
   default.
+- **`cidades_do_mesmo_porte`, in the code and not yet released**
+  (issue #6): automatic peers of similar population — same state by
+  default, region or Brazil, default band of 0.5× to 2× the population
+  from the official entity list (declared fiscal year), with caps on
+  peers and attempts — in the same fiscal year and bimester, with the
+  city's position against the peers' median and quartiles for revenue,
+  spending and health/education per inhabitant, transfer dependence
+  and LRF limits when comparable; declared denominator, exclusions
+  named with reasons and no merit ranking. Checked against the real
+  API on 2026-12-27 (Vitória/ES and Serra da Saudade/MG; recorded in
+  [docs/validacao-fonte-siconfi.md](docs/validacao-fonte-siconfi.md),
+  Portuguese). The published 0.6.1 package still ships twelve tools
+  until the next release.
 - **Clients tested on 2026-12-26** (details under
   "Install and clients" below): Codex recognized the published
   configuration and Cursor started the published server and listed
@@ -107,7 +120,8 @@ released in this version, with checking the Sponsor button still pending. Next: 
 Twelve published tools (the eight MVP tools plus `comparar_cidades`, from
 0.2.0, `dependencia_transferencias`, from 0.3.0,
 `ranking_municipios_uf`, from 0.4.0, and `dinheiro_federal_na_cidade`,
-from 0.5.0), following the sibling projects' conventions: a `fonte` (source) block in every response including errors, Markdown/CSV `formato`, declared
+from 0.5.0) and a thirteenth in the code, not yet released
+(`cidades_do_mesmo_porte`), following the sibling projects' conventions: a `fonte` (source) block in every response including errors, Markdown/CSV `formato`, declared
 partial failure, declared period and population, rich descriptions with a
 tested cap.
 
@@ -124,6 +138,7 @@ tested cap.
 | `dependencia_transferencias` | How much revenue comes from transfers (current and capital) and how much is own revenue, with origin (Union, states) and a 12-month detail of FPM, ICMS, IPVA and FUNDEB against IPTU, ISS, ITBI and IRRF; percentages only on a comparable cut, refused with a reason otherwise | available |
 | `ranking_municipios_uf` | Ranking of a state's municipalities on one indicator (revenue, liquidated spending, health or education per inhabitant, or transfer dependence), same fiscal year and bimester, with a declared denominator — included out of how many municipalities —, exclusions with reasons and a highlighted city | available |
 | `dinheiro_federal_na_cidade` | Federal money the entity declares receiving (current transfers from the Union), share of revenue and per inhabitant, 12-month FPM on a separate basis and an optional confrontation with a Portal da Transparência value supplied by the caller; a difference only on comparable cuts, refused with reasons and no difference field otherwise | available |
+| `cidades_do_mesmo_porte` | Automatic peers of similar population (same state by default, region or Brazil; declared band and caps) in the same fiscal year and bimester, and the city's position against the peers' median and quartiles for per-capita figures, transfer dependence and comparable LRF limits; declared denominator, exclusions with reasons, no merit ranking | in the code, not yet released |
 | `cobertura_e_metodologia` | What the source covers, freshness, honest limits and official link | **available** |
 
 ## Honest limits
@@ -289,8 +304,8 @@ MCP_TRANSPORT=http siconfi-mcp
 
 By default it listens only on `127.0.0.1:8000`, with the MCP endpoint
 at `/mcp` and an open `GET /health` route (status and version only —
-never a credential, and it does not query the source). All twelve
-tools answer exactly as over stdio, querying the public API live; the
+never a credential, and it does not query the source). All tools
+answer exactly as over stdio, querying the public API live; the
 query cache belongs to the process and is shared among callers.
 
 **Protection.** Outside the local machine (`MCP_HOST` other than

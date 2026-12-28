@@ -21,6 +21,12 @@ def test_cobertura_tem_fonte_e_limites() -> None:
     assert resposta["fonte"]["limitacoes"]
     assert resposta["limitacoes"]
     assert "0.6.1" in resposta["estado_do_projeto"]
+    # A décima terceira ferramenta está no código, ainda não lançada:
+    # o estado declara isso em vez de fingir release.
+    assert "cidades_do_mesmo_porte" in resposta["estado_do_projeto"]
+    assert "ainda não" in resposta["estado_do_projeto"]
+    assert "cidades_do_mesmo_porte" in resposta["ferramentas"]
+    assert len(resposta["ferramentas"]) == 13
     assert "Codex" in resposta["estado_do_projeto"]
     assert "Cursor" in resposta["estado_do_projeto"]
 
@@ -49,6 +55,7 @@ def test_ferramentas_registradas() -> None:
         "dependencia_transferencias",
         "ranking_municipios_uf",
         "dinheiro_federal_na_cidade",
+        "cidades_do_mesmo_porte",
         "cobertura_e_metodologia",
     }
 

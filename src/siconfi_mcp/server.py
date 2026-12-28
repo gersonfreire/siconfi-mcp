@@ -2,8 +2,8 @@
 
 Oito ferramentas do MVP sobre o mapa anexo × pergunta provado no spike de
 validação da fonte, mais `comparar_cidades`,
-`dependencia_transferencias`, `ranking_municipios_uf` e
-`dinheiro_federal_na_cidade`. A lógica vive em
+`dependencia_transferencias`, `ranking_municipios_uf`,
+`dinheiro_federal_na_cidade` e `cidades_do_mesmo_porte`. A lógica vive em
 `consultas.py`; aqui ficam só as descrições, o envelope de
 exportação/pedido de estrela e os transportes: stdio (padrão, clientes
 locais) e HTTP protegido opcional (`servidor_http.py`, com token por
@@ -60,6 +60,17 @@ Como usar:
   capita alto de município pequeno não é qualidade. Informe
   codigo_ibge para destacar a cidade da pessoa mesmo fora do limite
   de posições devolvidas.
+- Para saber se a cidade gasta muito ou pouco perto de cidades
+  parecidas, use cidades_do_mesmo_porte: pares automáticos de
+  população próxima (mesma UF por padrão; região ou Brasil se pedido,
+  faixa e teto declarados), mesmo exercício e bimestre, e a posição
+  da cidade contra mediana e quartis dos pares em receita, despesa e
+  saúde/educação por habitante, dependência de transferências e
+  limites da LRF quando comparáveis. Apresente sempre o denominador
+  (candidatos na faixa, tentados, incluídos e excluídos com motivo) e
+  a ressalva de que população é o único critério de pareamento;
+  posição é por valor, nunca ranking de mérito, e posição recusada
+  vem com motivo — não calcule mediana nem posição por fora.
 - Para o dinheiro federal que o ente declara ter recebido, use
   dinheiro_federal_na_cidade. O confronto com um valor do Portal da
   Transparência é opcional e o valor vem de quem consulta (este
@@ -461,6 +472,43 @@ def dinheiro_federal_na_cidade(
         etapa_portal=etapa_portal,
         destino_portal=destino_portal,
         fonte_portal=fonte_portal,
+    )
+
+
+@mcp.tool(
+    annotations=LEITURA,
+    description=(
+        "Cidades do mesmo porte: pares automáticos de população "
+        "próxima (mesma UF por padrão, região ou Brasil; faixa e teto "
+        "declarados) no mesmo exercício e bimestre, e a posição da "
+        "cidade contra mediana e quartis dos pares em per capita, "
+        "dependência e limites da LRF comparáveis. Denominador "
+        "declarado, excluídos com motivo, sem ranking de mérito. "
+        "Aceita formato='markdown' ou 'csv'."
+    ),
+)
+@_com_formato("cidades_do_mesmo_porte")
+def cidades_do_mesmo_porte(
+    codigo_ibge: str = "",
+    nome: str = "",
+    uf: str = "",
+    ano: int = 0,
+    bimestre: int = 0,
+    abrangencia: str = "uf",
+    limite_pares: int = 10,
+    faixa_minima: float = 0.5,
+    faixa_maxima: float = 2.0,
+) -> dict[str, Any]:
+    return consultas.cidades_do_mesmo_porte(
+        codigo_ibge=codigo_ibge,
+        nome=nome,
+        uf=uf,
+        ano=ano,
+        bimestre=bimestre,
+        abrangencia=abrangencia,
+        limite_pares=limite_pares,
+        faixa_minima=faixa_minima,
+        faixa_maxima=faixa_maxima,
     )
 
 

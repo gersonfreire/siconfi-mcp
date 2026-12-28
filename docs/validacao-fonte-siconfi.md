@@ -227,3 +227,44 @@ derivada segue não confirmada e fora do caminho.
 7. Conferências entre anexos (receita, despesa liquidada, RCL) rodam em
    toda resposta que usar os dois lados; divergência vira alerta com os
    dois valores.
+
+## 9. Conferência de `cidades_do_mesmo_porte` (27/12/2026)
+
+População de pareamento conferida contra a API real: `/entes` traz
+população válida para os 5.570 municípios, todos do mesmo exercício
+declarado (2027 nesta conferência), com `uf` e `regiao` — selecionar
+pares custa uma leitura da lista (cache de 24 h), e o per capita dos
+indicadores continua com a população do próprio relatório e exercício
+fiscal, declarada separada.
+
+Armadilha nova registrada: a API não garante ordem estável entre
+páginas. Com páginas de 5.000, a leitura de `/entes` devolveu 597
+registros duplicados e perdeu os 78 municípios do ES (5.598 linhas,
+5.001 códigos únicos); com página de 10.000, a lista vem inteira numa
+leitura só (5.598 códigos únicos). O cliente passou a pedir página de
+10.000.
+
+Conferência da ferramenta (mesma UF, faixa 0,5×–2×, 2025, 6º
+bimestre):
+
+- **Vitória/ES** (população de pareamento 343.378, exercício 2027):
+  5 candidatos na faixa entre os 77 municípios do ES além da cidade,
+  5 incluídos (Cariacica, Vila Velha, Serra, Cachoeiro de Itapemirim
+  e Linhares), nenhum excluído. Receita por habitante de
+  R$ 11.411,22 contra mediana dos pares de R$ 5.725,53 (posição 1 de
+  6 por valor); dependência de transferências de 40,47% contra
+  mediana de 65,79% (posição 6 de 6). 26 chamadas à API, a primeira
+  leitura da lista de entes incluída; cerca de 30 segundos sem cache.
+- **Serra da Saudade/MG** (856 habitantes, demonstrativo
+  simplificado): 9 candidatos na faixa entre os 852 municípios de MG
+  além da cidade, 9 incluídos, nenhum excluído na coleta; na dívida
+  sobre a RCL, 7 pares comparáveis e 2 excluídos nomeados por conta
+  ausente no RGF. Receita por habitante de R$ 34.644,60 contra
+  mediana de R$ 19.338,98 (posição 1 de 10 por valor — per capita
+  alto de município pequeno é efeito de repartição e custo fixo, não
+  qualidade); dependência de 92,45% contra mediana de 92,20%. 42
+  chamadas; cerca de 37 segundos sem cache.
+
+Posição é por valor, maior primeiro, sem ranking de mérito, e
+população é o único critério de pareamento: função regional,
+capitalidade e base econômica não são controladas.

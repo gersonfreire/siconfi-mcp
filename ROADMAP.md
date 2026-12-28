@@ -12,24 +12,7 @@ por último, com o modo local gratuito e completo.
 | Prioridade | Item | Tipo | Valor | Complexidade |
 |---|---|---|---|---|
 | 1 | 11. Recursos gratuitos e pagos com autenticação OAuth | Sustentação | 3 | 5 |
-| 2 | 12. Cidades do mesmo porte: pares automáticos por população ([#6](https://github.com/gersonfreire/siconfi-mcp/issues/6)) | Nova ferramenta | 5 | 3 |
 
-
-### 12. Cidades do mesmo porte: pares automáticos por população
-
-Nova ferramenta `cidades_do_mesmo_porte` ([#6](https://github.com/gersonfreire/siconfi-mcp/issues/6)):
-dado um município, encontrar automaticamente os pares de população próxima
-(mesma UF, região ou Brasil, com faixa e teto declarados) e situar a cidade
-entre eles — mediana e quartis de receita, despesa por função com per capita,
-dependência de transferências e limites da LRF quando comparáveis. Hoje
-`comparar_cidades` exige escolher os pares à mão e `ranking_municipios_uf`
-mistura portes muito diferentes; esta é a peça do meio, e a diferenciação
-declarada do projeto desde o desenho. Reaproveita as regras de
-comparabilidade, a concorrência limitada e o cache do ranking. Cuidados:
-fonte e ano da população de pareamento conferidos e declarados antes de
-implementar, denominador e excluídos com motivo sempre na resposta,
-demonstrativo simplificado fora de recorte não comparável, e declaração de
-que população é o único critério de pareamento.
 
 ## Já feito
 
@@ -142,6 +125,29 @@ que população é o único critério de pareamento.
   nenhuma funcionalidade depende dele; o modo local continua gratuito e
   completo. Conferência pendente: confirmar que o botão Sponsor aparece
   e leva à página do Patreon.
+- **12. Cidades do mesmo porte: pares automáticos por população**
+  ([#6](https://github.com/gersonfreire/siconfi-mcp/issues/6)) —
+  implementado em 27/12/2026, ainda não lançado (o pacote publicado
+  segue na 0.6.1, com doze ferramentas): `cidades_do_mesmo_porte`
+  seleciona pares pela população da lista oficial de entes (exercício
+  declarado; conferido contra a API real: 5.570 municípios, todos com
+  população válida do mesmo exercício), mesma UF por padrão (região ou
+  Brasil a pedido), faixa padrão de 0,5× a 2×, ordenados pela
+  proximidade populacional, com teto de pares e de tentativas. Cidade
+  e pares no mesmo exercício e bimestre confirmados no extrato;
+  posição contra mediana e quartis dos pares em receita, despesa e
+  saúde/educação por habitante, dependência de transferências e
+  limites da LRF quando comparáveis, só com pelo menos três pares
+  comparáveis por indicador, denominador declarado e excluídos
+  nomeados com motivo. Demonstrativo simplificado com tipo declarado
+  e, nos limites, só com o mesmo fim de período da cidade. Posição
+  por valor, sem ranking de mérito, com a declaração de que população
+  é o único critério de pareamento. Conferido contra a API real em
+  Vitória/ES e Serra da Saudade/MG, com registro em
+  [docs/validacao-fonte-siconfi.md](docs/validacao-fonte-siconfi.md);
+  na mesma conferência, a paginação de `/entes` em páginas de 5.000
+  perdeu os municípios do ES (ordem instável entre páginas) e o
+  cliente passou a ler a lista numa página de 10.000.
 - **Estrutura inicial do repositório** — READMEs PT/EN com pedido de estrela e
   seção “Projetos irmãos” citando os quatro projetos, este roadmap, changelog,
   segurança, suporte, licença MIT, `pyproject.toml`, `server.json`, servidor

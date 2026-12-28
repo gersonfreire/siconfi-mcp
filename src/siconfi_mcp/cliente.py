@@ -36,7 +36,14 @@ TTL_POR_ENDPOINT = {
     "/dca": 6 * 60 * 60,
 }
 TTL_PADRAO = 60 * 60
-LIMITE_PAGINA = 5000
+# Página grande de propósito: a lista de entes tem 5.598 registros e a API
+# não garante ordem estável entre páginas — paginar /entes em páginas
+# menores devolve duplicados e perde entes (conferido contra a API real em
+# 27/12/2026: páginas de 5.000 perderam os municípios do ES). Com 10.000,
+# /entes vem numa página só e os demais endpoints, filtrados por anexo,
+# também cabem numa página nos casos provados; a paginação segue como
+# rede de segurança para respostas maiores.
+LIMITE_PAGINA = 10000
 MAX_PAGINAS = 20
 
 
