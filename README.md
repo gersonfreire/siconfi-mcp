@@ -39,12 +39,12 @@ não apoiar, e a estrela acima segue sendo a forma imediata de ajudar.
 
 ## Estado do projeto e validação
 
-**Versão 0.6.1 (27/12/2026)**, publicada no PyPI e no registro MCP: doze
-ferramentas publicadas — as oito iniciais do MVP (0.1.0),
+**Versão 0.7.0 (27/12/2026)**, publicada no PyPI e no registro MCP: treze
+ferramentas — as oito iniciais do MVP (0.1.0),
 `comparar_cidades` (0.2.0), `dependencia_transferencias` (0.3.0),
-`ranking_municipios_uf` (0.4.0) e `dinheiro_federal_na_cidade` (0.5.0),
-com o HTTP protegido e os testes de clientes da 0.6.0 e o apoio pelo
-Patreon desta versão. O spike de validação da fonte foi concluído em 25/12/2026 com consultas reais sem chave: endpoints,
+`ranking_municipios_uf` (0.4.0), `dinheiro_federal_na_cidade` (0.5.0) e
+`cidades_do_mesmo_porte` (desta versão), com o HTTP protegido e os testes
+de clientes da 0.6.0 e o apoio pelo Patreon da 0.6.1. O spike de validação da fonte foi concluído em 25/12/2026 com consultas reais sem chave: endpoints,
 mapa anexo × pergunta, população para o per capita, retificação e ausência
 provados em [docs/validacao-fonte-siconfi.md](docs/validacao-fonte-siconfi.md).
 As ferramentas estão implementadas e as oito iniciais conferidas contra a API
@@ -55,7 +55,7 @@ conteúdo e parcialidade sinalizada, pedido de estrela na resposta (uma vez
 por sessão, na quinta resposta com sucesso; `SICONFI_PEDIDO_ESTRELA=0`
 desliga), `cruzamento_sugerido` estruturado pelo código IBGE e quatro
 roteiros. O apoio pelo Patreon está ligado ao repositório pelo
-`.github/FUNDING.yml` (`patreon: gersonamorim`), publicado nesta versão,
+`.github/FUNDING.yml` (`patreon: gersonamorim`), publicado na 0.6.1,
 com o GitHub Sponsorships já ativado.
 Próximo passo: recursos gratuitos e pagos com autenticação OAuth
 ([ROADMAP.md](ROADMAP.md)).
@@ -66,7 +66,7 @@ Próximo passo: recursos gratuitos e pagos com autenticação OAuth
   testes sem internet (`tests/test_http.py`). Ainda não foi testado
   numa conversa completa dentro de um cliente HTTP de verdade; o stdio
   continua o padrão.
-- **`cidades_do_mesmo_porte`, no código e ainda não lançada** (issue
+- **`cidades_do_mesmo_porte`, publicada nesta versão** (issue
   #6): pares automáticos de população próxima — mesma UF por padrão,
   região ou Brasil, faixa padrão de 0,5× a 2× a população da lista
   oficial de entes (exercício declarado) e teto de pares e de
@@ -77,8 +77,7 @@ Próximo passo: recursos gratuitos e pagos com autenticação OAuth
   nomeados com motivo e nenhum ranking de mérito. Conferida contra a
   API real em 27/12/2026 (Vitória/ES e Serra da Saudade/MG; registro
   em [docs/validacao-fonte-siconfi.md](docs/validacao-fonte-siconfi.md)).
-  O pacote publicado 0.6.1 segue com doze ferramentas até a próxima
-  release.
+  É a décima terceira ferramenta do pacote.
 - **Clientes testados em 26/12/2026** (detalhes em
   "Instalação e clientes" abaixo): o Codex reconheceu a configuração
   publicada e o Cursor subiu o servidor publicado e listou as 12
@@ -117,11 +116,11 @@ Próximo passo: recursos gratuitos e pagos com autenticação OAuth
 
 ## Ferramentas
 
-Doze ferramentas publicadas (as oito do MVP, `comparar_cidades`, da
+Treze ferramentas (as oito do MVP, `comparar_cidades`, da
 0.2.0, `dependencia_transferencias`, da 0.3.0,
-`ranking_municipios_uf`, da 0.4.0, e `dinheiro_federal_na_cidade`, da
-0.5.0) e uma décima terceira no código, ainda não lançada
-(`cidades_do_mesmo_porte`), no padrão dos projetos irmãos:
+`ranking_municipios_uf`, da 0.4.0, `dinheiro_federal_na_cidade`, da
+0.5.0, e `cidades_do_mesmo_porte`, da 0.7.0), no padrão dos projetos
+irmãos:
 bloco `fonte` em toda resposta (inclusive erro), `formato` Markdown/CSV, falha parcial declarada,
 período e população declarados, descrições ricas com teto testado.
 
@@ -138,7 +137,7 @@ período e população declarados, descrições ricas com teto testado.
 | `dependencia_transferencias` | Quanto da receita vem de transferências (correntes e de capital) e quanto é receita própria, com origem (União, estados) e detalhe de 12 meses de FPM, ICMS, IPVA e FUNDEB contra IPTU, ISS, ITBI e IRRF; percentual só com recorte comparável, recusado com motivo fora disso | disponível |
 | `ranking_municipios_uf` | Posição dos municípios da UF num indicador (receita, despesa liquidada, saúde ou educação por habitante, ou dependência de transferências), mesmo exercício e bimestre, com denominador declarado — incluídos de quantos municípios da UF —, excluídos com motivo e cidade destacada | disponível |
 | `dinheiro_federal_na_cidade` | Dinheiro federal declarado pelo ente (transferências correntes da União), percentual da receita e por habitante, FPM de 12 meses em base separada e confronto opcional com valor do Portal da Transparência informado por quem consulta; diferença só com recortes comparáveis, recusada com motivos e nenhum campo de diferença fora disso | disponível |
-| `cidades_do_mesmo_porte` | Pares automáticos de população próxima (mesma UF por padrão, região ou Brasil; faixa e teto declarados) no mesmo exercício e bimestre, e a posição da cidade contra mediana e quartis dos pares em per capita, dependência de transferências e limites da LRF comparáveis; denominador declarado, excluídos com motivo, sem ranking de mérito | no código, ainda não lançada |
+| `cidades_do_mesmo_porte` | Pares automáticos de população próxima (mesma UF por padrão, região ou Brasil; faixa e teto declarados) no mesmo exercício e bimestre, e a posição da cidade contra mediana e quartis dos pares em per capita, dependência de transferências e limites da LRF comparáveis; denominador declarado, excluídos com motivo, sem ranking de mérito | disponível |
 | `cobertura_e_metodologia` | O que a fonte cobre, frescor, limites honestos e link oficial | **disponível** |
 
 ## Limites honestos

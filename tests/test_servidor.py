@@ -12,7 +12,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 
 
 def test_versao() -> None:
-    assert __version__ == "0.6.1"
+    assert __version__ == "0.7.0"
 
 
 def test_cobertura_tem_fonte_e_limites() -> None:
@@ -20,11 +20,10 @@ def test_cobertura_tem_fonte_e_limites() -> None:
     assert resposta["fonte"]["fonte_oficial"].startswith("Secretaria do Tesouro Nacional")
     assert resposta["fonte"]["limitacoes"]
     assert resposta["limitacoes"]
-    assert "0.6.1" in resposta["estado_do_projeto"]
-    # A décima terceira ferramenta está no código, ainda não lançada:
-    # o estado declara isso em vez de fingir release.
+    assert "0.7.0" in resposta["estado_do_projeto"]
+    # A décima terceira ferramenta saiu na 0.7.0:
     assert "cidades_do_mesmo_porte" in resposta["estado_do_projeto"]
-    assert "ainda não" in resposta["estado_do_projeto"]
+    assert "treze ferramentas" in resposta["estado_do_projeto"]
     assert "cidades_do_mesmo_porte" in resposta["ferramentas"]
     assert len(resposta["ferramentas"]) == 13
     assert "Codex" in resposta["estado_do_projeto"]

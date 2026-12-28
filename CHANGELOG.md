@@ -7,6 +7,8 @@ novo sobe a minor, correção e documentação sobem a patch.
 
 ## [Não lançado]
 
+## [0.7.0] - 2026-12-27
+
 ### Adicionado
 
 - `cidades_do_mesmo_porte` (issue #6): pares automáticos de população
@@ -40,8 +42,8 @@ novo sobe a minor, correção e documentação sobem a patch.
   `cruzamento_sugerido` pelo código IBGE, como as demais. Conferida
   contra a API real em Vitória/ES (5 pares incluídos de 5 candidatos
   na UF) e Serra da Saudade/MG (9 de 9, simplificada), com o registro
-  em `docs/validacao-fonte-siconfi.md`. Ainda não lançada: o pacote
-  publicado segue na 0.6.1, com doze ferramentas.
+  em `docs/validacao-fonte-siconfi.md`. É a décima terceira
+  ferramenta do pacote.
 
 ### Corrigido
 
@@ -237,6 +239,7 @@ novo sobe a minor, correção e documentação sobem a patch.
   no GHCR (stdio, usuário não-root, sem base local), com actions fixadas
   por SHA de commit e Dependabot semanal.
 
+[0.7.0]: https://github.com/gersonfreire/siconfi-mcp/releases/tag/v0.7.0
 [0.6.1]: https://github.com/gersonfreire/siconfi-mcp/releases/tag/v0.6.1
 [0.6.0]: https://github.com/gersonfreire/siconfi-mcp/releases/tag/v0.6.0
 [0.5.0]: https://github.com/gersonfreire/siconfi-mcp/releases/tag/v0.5.0

@@ -38,11 +38,12 @@ and the star above remains the immediate way to help.
 
 ## Project status and validation
 
-**Version 0.6.1 (2026-12-27)**: twelve published tools — the eight initial
+**Version 0.7.0 (2026-12-27)**: thirteen tools — the eight initial
 MVP tools (0.1.0) plus `comparar_cidades` (0.2.0),
-`dependencia_transferencias` (0.3.0), `ranking_municipios_uf` (0.4.0)
-and `dinheiro_federal_na_cidade` (0.5.0), with protected HTTP and the
-client tests from 0.6.0 and Patreon support in this version — published on PyPI and the MCP registry.
+`dependencia_transferencias` (0.3.0), `ranking_municipios_uf` (0.4.0),
+`dinheiro_federal_na_cidade` (0.5.0) and `cidades_do_mesmo_porte`
+(this version), with protected HTTP and the client tests from 0.6.0
+and Patreon support from 0.6.1 — published on PyPI and the MCP registry.
 The source-validation spike was completed on 2026-12-25 with real keyless queries: endpoints,
 annex-to-question mapping, population for per capita figures, rectification
 and missing-delivery behaviour are documented in
@@ -56,7 +57,7 @@ in the response (once per session, on the fifth successful response;
 `SICONFI_PEDIDO_ESTRELA=0` disables it), structured `cruzamento_sugerido`
 by IBGE code and four prompts (roteiros). Patreon support is linked to the
 repository through `.github/FUNDING.yml` (`patreon: gersonamorim`),
-released in this version, with checking the Sponsor button still pending. Next: free and paid features with OAuth authentication
+released in 0.6.1, with GitHub Sponsorships already enabled. Next: free and paid features with OAuth authentication
 ([ROADMAP.md](ROADMAP.md)).
 - **Protected HTTP**, released in 0.6.0:
   optional `streamable-http` transport via `MCP_TRANSPORT=http` or
@@ -65,7 +66,7 @@ released in this version, with checking the Sponsor button still pending. Next: 
   offline tests (`tests/test_http.py`). It has not been tested in a
   full conversation inside a real HTTP client yet; stdio remains the
   default.
-- **`cidades_do_mesmo_porte`, in the code and not yet released**
+- **`cidades_do_mesmo_porte`, released in this version**
   (issue #6): automatic peers of similar population — same state by
   default, region or Brazil, default band of 0.5× to 2× the population
   from the official entity list (declared fiscal year), with caps on
@@ -76,8 +77,7 @@ released in this version, with checking the Sponsor button still pending. Next: 
   named with reasons and no merit ranking. Checked against the real
   API on 2026-12-27 (Vitória/ES and Serra da Saudade/MG; recorded in
   [docs/validacao-fonte-siconfi.md](docs/validacao-fonte-siconfi.md),
-  Portuguese). The published 0.6.1 package still ships twelve tools
-  until the next release.
+  Portuguese). It is the package's thirteenth tool.
 - **Clients tested on 2026-12-26** (details under
   "Install and clients" below): Codex recognized the published
   configuration and Cursor started the published server and listed
@@ -117,11 +117,11 @@ released in this version, with checking the Sponsor button still pending. Next: 
 
 ## Tools
 
-Twelve published tools (the eight MVP tools plus `comparar_cidades`, from
+Thirteen tools (the eight MVP tools plus `comparar_cidades`, from
 0.2.0, `dependencia_transferencias`, from 0.3.0,
-`ranking_municipios_uf`, from 0.4.0, and `dinheiro_federal_na_cidade`,
-from 0.5.0) and a thirteenth in the code, not yet released
-(`cidades_do_mesmo_porte`), following the sibling projects' conventions: a `fonte` (source) block in every response including errors, Markdown/CSV `formato`, declared
+`ranking_municipios_uf`, from 0.4.0, `dinheiro_federal_na_cidade`,
+from 0.5.0, and `cidades_do_mesmo_porte`, from 0.7.0), following the
+sibling projects' conventions: a `fonte` (source) block in every response including errors, Markdown/CSV `formato`, declared
 partial failure, declared period and population, rich descriptions with a
 tested cap.
 
@@ -138,7 +138,7 @@ tested cap.
 | `dependencia_transferencias` | How much revenue comes from transfers (current and capital) and how much is own revenue, with origin (Union, states) and a 12-month detail of FPM, ICMS, IPVA and FUNDEB against IPTU, ISS, ITBI and IRRF; percentages only on a comparable cut, refused with a reason otherwise | available |
 | `ranking_municipios_uf` | Ranking of a state's municipalities on one indicator (revenue, liquidated spending, health or education per inhabitant, or transfer dependence), same fiscal year and bimester, with a declared denominator — included out of how many municipalities —, exclusions with reasons and a highlighted city | available |
 | `dinheiro_federal_na_cidade` | Federal money the entity declares receiving (current transfers from the Union), share of revenue and per inhabitant, 12-month FPM on a separate basis and an optional confrontation with a Portal da Transparência value supplied by the caller; a difference only on comparable cuts, refused with reasons and no difference field otherwise | available |
-| `cidades_do_mesmo_porte` | Automatic peers of similar population (same state by default, region or Brazil; declared band and caps) in the same fiscal year and bimester, and the city's position against the peers' median and quartiles for per-capita figures, transfer dependence and comparable LRF limits; declared denominator, exclusions with reasons, no merit ranking | in the code, not yet released |
+| `cidades_do_mesmo_porte` | Automatic peers of similar population (same state by default, region or Brazil; declared band and caps) in the same fiscal year and bimester, and the city's position against the peers' median and quartiles for per-capita figures, transfer dependence and comparable LRF limits; declared denominator, exclusions with reasons, no merit ranking | available |
 | `cobertura_e_metodologia` | What the source covers, freshness, honest limits and official link | **available** |
 
 ## Honest limits

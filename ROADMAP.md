@@ -127,8 +127,8 @@ por último, com o modo local gratuito e completo.
   e leva à página do Patreon.
 - **12. Cidades do mesmo porte: pares automáticos por população**
   ([#6](https://github.com/gersonfreire/siconfi-mcp/issues/6)) —
-  implementado em 27/12/2026, ainda não lançado (o pacote publicado
-  segue na 0.6.1, com doze ferramentas): `cidades_do_mesmo_porte`
+  publicado na 0.7.0 (27/12/2026) no GitHub, no PyPI e no registro
+  MCP: `cidades_do_mesmo_porte`
   seleciona pares pela população da lista oficial de entes (exercício
   declarado; conferido contra a API real: 5.570 municípios, todos com
   população válida do mesmo exercício), mesma UF por padrão (região ou
