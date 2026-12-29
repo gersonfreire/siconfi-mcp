@@ -13,8 +13,8 @@ por último, com o modo local gratuito e completo.
 |---|---|---|---|---|
 
 Fila vazia: os itens 11 (OAuth), 13 (projeção do fechamento) e 14
-(credibilidade do orçamento) foram implementados — ver "Já feito"
-(13 e 14 na `main`, ainda sem release). Recurso pago, se um dia
+(credibilidade do orçamento) foram implementados e publicados — ver
+"Já feito" (13 e 14 na 0.9.0, 29/12/2026). Recurso pago, se um dia
 existir, é decisão nova e entra aqui como item próprio; o modo
 local/stdio segue gratuito e completo.
 
@@ -166,8 +166,8 @@ local/stdio segue gratuito e completo.
   cobrança, e o modo local/stdio segue gratuito e completo. Testes sem
   internet com chaves geradas no teste (`tests/test_oauth.py`); não
   provado contra provedor real nem cliente MCP no fluxo completo.
-- **13. Projeção do fechamento do exercício** (issue #9) — implementado
-  na `main` em 29/12/2026, ainda sem release:
+- **13. Projeção do fechamento do exercício** (issue #9) — publicado na
+  0.9.0 (29/12/2026) no GitHub, no PyPI e no registro MCP:
   `projecao_fechamento_exercicio` projeta o fechamento a partir do
   bimestre entregue em três cenários estatísticos (conservador, central
   e otimista) com premissas e fórmula declaradas, alerta preventivo de
@@ -175,8 +175,8 @@ local/stdio segue gratuito e completo.
   anterior ou ano anterior comparável. Projeção não oficial; distância
   a limite só com recorte comparável. Conferido contra a API real em
   Vitória/ES e Serra da Saudade/MG.
-- **14. Credibilidade do orçamento** (issue #10) — implementado na
-  `main` em 29/12/2026, ainda sem release:
+- **14. Credibilidade do orçamento** (issue #10) — publicado na
+  0.9.0 (29/12/2026) no GitHub, no PyPI e no registro MCP:
   `credibilidade_do_orcamento` mede o erro com sinal da LOA contra a
   realidade por exercício fechado e função, bases inicial e atualizada
   nunca misturadas, créditos adicionais líquidos em percentual,

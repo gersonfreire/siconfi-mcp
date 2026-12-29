@@ -41,15 +41,16 @@ não apoiar, e a estrela acima segue sendo a forma imediata de ajudar.
 
 ## Estado do projeto e validação
 
-**Versão 0.8.0 (28/12/2026)**, publicada no PyPI e no registro MCP com treze
-ferramentas; na `main`, ainda sem release, `projecao_fechamento_exercicio`
-(issue #9) e `credibilidade_do_orcamento` (issue #10) somam quinze
-ferramentas no código. As publicadas são as oito iniciais do MVP (0.1.0),
+**Versão 0.9.0 (29/12/2026)**, publicada no PyPI e no registro MCP com quinze
+ferramentas: as oito iniciais do MVP (0.1.0),
 `comparar_cidades` (0.2.0), `dependencia_transferencias` (0.3.0),
-`ranking_municipios_uf` (0.4.0), `dinheiro_federal_na_cidade` (0.5.0) e
-`cidades_do_mesmo_porte` (0.7.0), com o HTTP protegido e os testes
-de clientes da 0.6.0, o apoio pelo Patreon da 0.6.1 e a autenticação
-OAuth 2.1 no HTTP hospedado desta versão. O spike de validação da fonte foi concluído em 25/12/2026 com consultas reais sem chave: endpoints,
+`ranking_municipios_uf` (0.4.0), `dinheiro_federal_na_cidade` (0.5.0),
+`cidades_do_mesmo_porte` (0.7.0), `projecao_fechamento_exercicio`
+(issue #9) e `credibilidade_do_orcamento` (issue #10), com o HTTP protegido
+e os testes de clientes da 0.6.0, o apoio pelo Patreon da 0.6.1 e a
+autenticação OAuth 2.1 no HTTP hospedado da 0.8.0. As duas novas foram
+conferidas contra a API real em 29/12/2026 (Vitória/ES e Serra da
+Saudade/MG). O spike de validação da fonte foi concluído em 25/12/2026 com consultas reais sem chave: endpoints,
 mapa anexo × pergunta, população para o per capita, retificação e ausência
 provados em [docs/validacao-fonte-siconfi.md](docs/validacao-fonte-siconfi.md).
 As ferramentas estão implementadas e as oito iniciais conferidas contra a API
@@ -63,7 +64,7 @@ roteiros. O apoio pelo Patreon está ligado ao repositório pelo
 `.github/FUNDING.yml` (`patreon: gersonamorim`), publicado na 0.6.1,
 com o GitHub Sponsorships já ativado.
 Autenticação OAuth no HTTP hospedado (resource server, issue #8),
-publicada nesta versão: valida access tokens JWT de um provedor
+publicada na 0.8.0: valida access tokens JWT de um provedor
 externo, sem contas nem cobrança — nenhuma ferramenta é paga ou
 exclusiva, e o modo local/stdio segue gratuito e completo
 ([ROADMAP.md](ROADMAP.md)). Ainda não foi testada contra um provedor
@@ -125,12 +126,12 @@ real nem num cliente MCP fazendo o fluxo completo.
 
 ## Ferramentas
 
-Quinze ferramentas no código (as oito do MVP, `comparar_cidades`, da
+Quinze ferramentas (as oito do MVP, `comparar_cidades`, da
 0.2.0, `dependencia_transferencias`, da 0.3.0,
 `ranking_municipios_uf`, da 0.4.0, `dinheiro_federal_na_cidade`, da
 0.5.0, `cidades_do_mesmo_porte`, da 0.7.0, e
-`projecao_fechamento_exercicio` e `credibilidade_do_orcamento`, na
-`main` ainda sem release), no padrão dos projetos
+`projecao_fechamento_exercicio` e `credibilidade_do_orcamento`, da
+0.9.0), no padrão dos projetos
 irmãos:
 bloco `fonte` em toda resposta (inclusive erro), `formato` Markdown/CSV, falha parcial declarada,
 período e população declarados, descrições ricas com teto testado.
@@ -149,8 +150,8 @@ período e população declarados, descrições ricas com teto testado.
 | `ranking_municipios_uf` | Posição dos municípios da UF num indicador (receita, despesa liquidada, saúde ou educação por habitante, ou dependência de transferências), mesmo exercício e bimestre, com denominador declarado — incluídos de quantos municípios da UF —, excluídos com motivo e cidade destacada | disponível |
 | `dinheiro_federal_na_cidade` | Dinheiro federal declarado pelo ente (transferências correntes da União), percentual da receita e por habitante, FPM de 12 meses em base separada e confronto opcional com valor do Portal da Transparência informado por quem consulta; diferença só com recortes comparáveis, recusada com motivos e nenhum campo de diferença fora disso | disponível |
 | `cidades_do_mesmo_porte` | Pares automáticos de população próxima (mesma UF por padrão, região ou Brasil; faixa e teto declarados) no mesmo exercício e bimestre, e a posição da cidade contra mediana e quartis dos pares em per capita, dependência de transferências e limites da LRF comparáveis; denominador declarado, excluídos com motivo, sem ranking de mérito | disponível |
-| `projecao_fechamento_exercicio` | Alerta preventivo: três cenários estatísticos (conservador, central, otimista) de fechamento do exercício a partir do bimestre entregue — receita, despesa por etapa, resultado, restos a pagar, pessoal/RCL contra o limite da LRF e mínimos de educação/saúde, com premissas e fórmula declaradas; projeção não oficial, base insuficiente recusa o cenário com motivo | na `main`, próxima release |
-| `credibilidade_do_orcamento` | A LOA acerta a realidade? Erro com sinal da receita prevista e da despesa fixada contra o realizado, por exercício fechado e por função, base inicial e atualizada sempre separadas, créditos adicionais líquidos, funções cronicamente sub/superestimadas e pares do mesmo porte sem ranking | na `main`, próxima release |
+| `projecao_fechamento_exercicio` | Alerta preventivo: três cenários estatísticos (conservador, central, otimista) de fechamento do exercício a partir do bimestre entregue — receita, despesa por etapa, resultado, restos a pagar, pessoal/RCL contra o limite da LRF e mínimos de educação/saúde, com premissas e fórmula declaradas; projeção não oficial, base insuficiente recusa o cenário com motivo | disponível |
+| `credibilidade_do_orcamento` | A LOA acerta a realidade? Erro com sinal da receita prevista e da despesa fixada contra o realizado, por exercício fechado e por função, base inicial e atualizada sempre separadas, créditos adicionais líquidos, funções cronicamente sub/superestimadas e pares do mesmo porte sem ranking | disponível |
 | `cobertura_e_metodologia` | O que a fonte cobre, frescor, limites honestos e link oficial | **disponível** |
 
 ## Limites honestos
