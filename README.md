@@ -182,6 +182,7 @@ período e população declarados, descrições ricas com teto testado.
 
 ## Onde o projeto aparece
 
+- **Página dos projetos:** https://gersonfreire.github.io/ — vitrine dos quatro servidores MCP de dados abertos
 - **Registro oficial de servidores MCP:** `io.github.gersonfreire/siconfi-mcp` (versão atual publicada)
 - **Glama:** nota A na avaliação do diretório — https://glama.ai/mcp/servers/gersonfreire/siconfi-mcp
 - **LightNow:** https://lightnow.ai/servers/io.github.gersonfreire/siconfi-mcp
