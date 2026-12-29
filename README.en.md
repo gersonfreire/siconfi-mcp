@@ -181,6 +181,7 @@ tested cap.
 
 ## Where this project is listed
 
+- **Project page:** https://gersonfreire.github.io/ — showcase of the four open-data MCP servers
 - **Official MCP server registry:** `io.github.gersonfreire/siconfi-mcp` (current published version)
 - **Glama:** grade A in the directory's evaluation — https://glama.ai/mcp/servers/gersonfreire/siconfi-mcp
 - **LightNow:** https://lightnow.ai/servers/io.github.gersonfreire/siconfi-mcp
