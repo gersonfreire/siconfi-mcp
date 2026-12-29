@@ -7,6 +7,37 @@ novo sobe a minor, correção e documentação sobem a patch.
 
 ## [Não lançado]
 
+### Adicionado
+
+- `projecao_fechamento_exercicio` (issue #9): alerta preventivo de
+  fechamento do exercício a partir do bimestre entregue e confirmado
+  no extrato, em três cenários estatísticos lado a lado (conservador,
+  central e otimista, nenhum como certeza) para receita, despesa por
+  etapa, resultado orçamentário, restos a pagar, despesa com pessoal
+  sobre a RCL contra o limite da LRF e mínimos de educação e saúde.
+  Três estimadores declarados com fórmula na resposta e na exportação
+  (sazonalidade do ano anterior, ritmo médio do exercício e ritmo do
+  último bimestre); pessoal/RCL projeta a janela de 12 meses mês a mês
+  (RGF Anexo 01 e RREO Anexo 03) e os mínimos projetam o percentual
+  aplicado do Anexo 14. Projeção não oficial; sem bimestre anterior ou
+  sem ano anterior comparável o cenário é recusado com motivo,
+  preservando os valores já entregues, e distância a limite só sai com
+  recorte comparável, sem campo de diferença fora disso. Conferida
+  contra a API real em 29/12/2026 (Vitória/ES e Serra da Saudade/MG,
+  demonstrativo simplificado com Anexo 14 vazio declarado).
+- `credibilidade_do_orcamento` (issue #10): o quanto a LOA acerta a
+  realidade nos exercícios fechados (6º bimestre confirmado no
+  extrato) — erro com sinal da receita prevista e da despesa fixada
+  contra o realizado, por ano e por função, com base inicial e base
+  atualizada declaradas e nunca misturadas, créditos adicionais como
+  variação líquida da dotação em percentual da inicial, funções
+  cronicamente sub/superestimadas por critério declarado e comparação
+  com cidades do mesmo porte (mesma UF, faixa de população declarada)
+  por mediana e quartis, denominador declarado e sem ranking.
+  Percentual só com corte comparável; base ausente ou não positiva
+  recusa com motivo e nenhum campo de diferença. Conferida contra a
+  API real em 29/12/2026 (Vitória/ES e Serra da Saudade/MG, 2021–2025).
+
 ## [0.8.0] - 2026-12-28
 
 ### Adicionado

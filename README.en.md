@@ -40,13 +40,17 @@ and the star above remains the immediate way to help.
 
 ## Project status and validation
 
-**Version 0.8.0 (2026-12-28)**: thirteen tools — the eight initial
+**Version 0.8.0 (2026-12-28)**, published on PyPI and the MCP registry
+with thirteen tools; on `main`, not yet released,
+`projecao_fechamento_exercicio` (issue #9) and
+`credibilidade_do_orcamento` (issue #10) bring the code to fifteen
+tools. The released ones are the eight initial
 MVP tools (0.1.0) plus `comparar_cidades` (0.2.0),
 `dependencia_transferencias` (0.3.0), `ranking_municipios_uf` (0.4.0),
 `dinheiro_federal_na_cidade` (0.5.0) and `cidades_do_mesmo_porte`
 (0.7.0), with protected HTTP and the client tests from 0.6.0,
 Patreon support from 0.6.1 and OAuth 2.1 authentication for hosted
-HTTP in this version — published on PyPI and the MCP registry.
+HTTP in this version.
 The source-validation spike was completed on 2026-12-25 with real keyless queries: endpoints,
 annex-to-question mapping, population for per capita figures, rectification
 and missing-delivery behaviour are documented in
@@ -125,10 +129,12 @@ provider or in an MCP client running the full flow yet.
 
 ## Tools
 
-Thirteen tools (the eight MVP tools plus `comparar_cidades`, from
+Fifteen tools in the code (the eight MVP tools plus `comparar_cidades`, from
 0.2.0, `dependencia_transferencias`, from 0.3.0,
 `ranking_municipios_uf`, from 0.4.0, `dinheiro_federal_na_cidade`,
-from 0.5.0, and `cidades_do_mesmo_porte`, from 0.7.0), following the
+from 0.5.0, `cidades_do_mesmo_porte`, from 0.7.0, and
+`projecao_fechamento_exercicio` and `credibilidade_do_orcamento`, on
+`main` not yet released), following the
 sibling projects' conventions: a `fonte` (source) block in every response including errors, Markdown/CSV `formato`, declared
 partial failure, declared period and population, rich descriptions with a
 tested cap.
@@ -147,6 +153,8 @@ tested cap.
 | `ranking_municipios_uf` | Ranking of a state's municipalities on one indicator (revenue, liquidated spending, health or education per inhabitant, or transfer dependence), same fiscal year and bimester, with a declared denominator — included out of how many municipalities —, exclusions with reasons and a highlighted city | available |
 | `dinheiro_federal_na_cidade` | Federal money the entity declares receiving (current transfers from the Union), share of revenue and per inhabitant, 12-month FPM on a separate basis and an optional confrontation with a Portal da Transparência value supplied by the caller; a difference only on comparable cuts, refused with reasons and no difference field otherwise | available |
 | `cidades_do_mesmo_porte` | Automatic peers of similar population (same state by default, region or Brazil; declared band and caps) in the same fiscal year and bimester, and the city's position against the peers' median and quartiles for per-capita figures, transfer dependence and comparable LRF limits; declared denominator, exclusions with reasons, no merit ranking | available |
+| `projecao_fechamento_exercicio` | Early warning: three statistical scenarios (conservative, central, optimistic) for closing the fiscal year from the filed bimester — revenue, spending by stage, result, carry-over payables, personnel/net revenue against the LRF limit and education/health minimums, with declared assumptions and formula; not an official forecast, insufficient base refuses the scenario with a reason | on `main`, next release |
+| `credibilidade_do_orcamento` | Does the approved budget (LOA) match reality? Signed error of forecast revenue and fixed spending against actuals, by closed fiscal year and by function, initial and updated bases always separate, net additional credits, chronically under/overestimated functions and same-size peers with no ranking | on `main`, next release |
 | `cobertura_e_metodologia` | What the source covers, freshness, honest limits and official link | **available** |
 
 ## Honest limits

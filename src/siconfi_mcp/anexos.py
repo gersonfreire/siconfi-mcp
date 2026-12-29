@@ -19,7 +19,14 @@ ANEXO_RREO_RESUMO = "RREO-Anexo 14"
 # mínimos de educação e saúde só pelo Anexo 14.
 
 COL_RECEITA_ATE_BIMESTRE = "Até o Bimestre (c)"
+# Previsão/dotação inicial (LOA) e atualizada são bases distintas: a
+# inicial mede a credibilidade do orçamento aprovado, a atualizada mede
+# a execução contra o orçamento vigente. Nunca se misturam num mesmo
+# percentual. Nomes conferidos na API real em 29/12/2026 (Vitória/ES e
+# Serra da Saudade/MG, demonstrativo padrão e simplificado).
+COL_RECEITA_PREVISAO_INICIAL = "PREVISÃO INICIAL"
 COL_RECEITA_PREVISAO_ATUALIZADA = "PREVISÃO ATUALIZADA (a)"
+COL_DOTACAO_INICIAL = "DOTAÇÃO INICIAL (d)"
 COL_DOTACAO_ATUALIZADA = "DOTAÇÃO ATUALIZADA (e)"
 COL_EMPENHADA_ATE_BIMESTRE = "DESPESAS EMPENHADAS ATÉ O BIMESTRE (f)"
 COL_LIQUIDADA_ATE_BIMESTRE = "DESPESAS LIQUIDADAS ATÉ O BIMESTRE (h)"
@@ -30,6 +37,7 @@ COL_INSCRITA_RPNP = "INSCRITAS EM RESTOS A PAGAR NÃO PROCESSADOS (k)"
 COL_FUNCAO_EMPENHADA = "DESPESAS EMPENHADAS ATÉ O BIMESTRE (b)"
 COL_FUNCAO_LIQUIDADA = "DESPESAS LIQUIDADAS ATÉ O BIMESTRE (d)"
 COL_FUNCAO_DOTACAO = "DOTAÇÃO ATUALIZADA (a)"
+COL_FUNCAO_DOTACAO_INICIAL = "DOTAÇÃO INICIAL"
 ROTULO_EXCETO_INTRA = "Total das Despesas Exceto Intra-Orçamentárias"
 CONTA_TOTAL_FUNCAO = "DESPESAS (EXCETO INTRA-ORÇAMENTÁRIAS) (I)"
 
@@ -121,6 +129,17 @@ COL_MINIMO_APLICADO = "% Aplicado Até o Bimestre"
 # ------------------------------------------------------------------- RGF
 
 ANEXO_RGF_RESUMO = "RGF-Anexo 06"
+# Anexo 01 do RGF: despesa com pessoal mês a mês dos últimos 12 meses
+# (colunas <MR-11>..<MR>), conferido na API real em 29/12/2026 nos
+# demonstrativos padrão e simplificado. É o que permite projetar a
+# janela de 12 meses até dezembro substituindo os meses que saem.
+ANEXO_RGF_PESSOAL = "RGF-Anexo 01"
+# A série mensal é a despesa líquida; o total do limite soma a ela as
+# inscritas em restos a pagar não processados (coluna (b)), conferido
+# na API real em 29/12/2026: total = líquida 12 meses + RPNP.
+CONTA_PESSOAL_LIQUIDA_MENSAL = "DespesaComPessoalLiquida"
+CONTA_PESSOAL_TOTAL = "DespesaComPessoalTotal"
+COLUNAS_MENSAIS_12M = ["<MR-11>"] + [f"<MR-{i}>" for i in range(10, 0, -1)] + ["<MR>"]
 
 # Contas do Anexo 06 do RGF: limites já calculados pela fonte.
 # (cod_conta, nome) — valor e % sobre a RCL ajustada vêm em colunas próprias.

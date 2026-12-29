@@ -3,7 +3,8 @@
 Oito ferramentas do MVP sobre o mapa anexo × pergunta provado no spike de
 validação da fonte, mais `comparar_cidades`,
 `dependencia_transferencias`, `ranking_municipios_uf`,
-`dinheiro_federal_na_cidade` e `cidades_do_mesmo_porte`. A lógica vive em
+`dinheiro_federal_na_cidade`, `cidades_do_mesmo_porte`,
+`projecao_fechamento_exercicio` e `credibilidade_do_orcamento`. A lógica vive em
 `consultas.py`; aqui ficam só as descrições, o envelope de
 exportação/pedido de estrela e os transportes: stdio (padrão, clientes
 locais) e HTTP protegido opcional (`servidor_http.py`, com token por
@@ -80,6 +81,19 @@ Como usar:
   empenhado/liquidado ou período diferente recusa com motivos e
   nenhum campo de diferença — apresente os absolutos de cada lado
   com o seu recorte, sem calcular a diferença por fora.
+- Para saber se a cidade tende a fechar o ano dentro dos limites, use
+  projecao_fechamento_exercicio: projeção estatística não oficial em
+  três cenários (conservador, central, otimista) a partir do bimestre
+  entregue, com premissas e fórmula declaradas. Apresente os três lado
+  a lado, nenhum como certeza, e o alerta preventivo como trajetória,
+  não descumprimento. Cenário ou distância a limite recusados vêm com
+  motivo — apresente a recusa como veio, sem projetar por fora.
+- Para saber se a LOA acerta a realidade, use
+  credibilidade_do_orcamento: erro com sinal da previsão/dotação
+  inicial e, em base separada, da atualizada, por ano e função, com
+  créditos adicionais líquidos, funções cronicamente sub/superestimadas
+  e pares do mesmo porte sem ranking. Nunca misture as bases nem
+  apresente erro de previsão como má gestão por si.
 - O dado é autodeclarado pelo ente ao SICONFI, não auditoria. Empenhado,
   liquidado e pago são etapas distintas; empenhado nunca é chamado de pago.
   Superávit de execução não é lucro e divergência entre anexos não é prova
@@ -509,6 +523,50 @@ def cidades_do_mesmo_porte(
         limite_pares=limite_pares,
         faixa_minima=faixa_minima,
         faixa_maxima=faixa_maxima,
+    )
+
+
+@mcp.tool(
+    annotations=LEITURA,
+    description=(
+        "Alerta preventivo: projeta o fechamento do exercício a partir "
+        "do bimestre entregue, em três cenários estatísticos "
+        "(conservador, central, otimista) com premissas declaradas — "
+        "receita, despesa por etapa, resultado, restos a pagar, "
+        "pessoal/RCL contra o limite da LRF e mínimos de "
+        "educação/saúde. Não oficial; base insuficiente "
+        "recusa o cenário com motivo. Aceita formato='markdown' ou 'csv'."
+    ),
+)
+@_com_formato("projecao_fechamento_exercicio")
+def projecao_fechamento_exercicio(
+    codigo_ibge: str = "", nome: str = "", uf: str = "",
+    ano: int = 0, bimestre: int = 0,
+) -> dict[str, Any]:
+    return consultas.projecao_fechamento_exercicio(
+        codigo_ibge=codigo_ibge, nome=nome, uf=uf, ano=ano, bimestre=bimestre
+    )
+
+
+@mcp.tool(
+    annotations=LEITURA,
+    description=(
+        "A LOA acerta a realidade? Erro com sinal da receita prevista "
+        "e da despesa fixada contra o realizado, por exercício fechado "
+        "e por função, com base inicial e atualizada sempre separadas, "
+        "créditos adicionais líquidos, funções cronicamente "
+        "sub/superestimadas e comparação com cidades do mesmo porte "
+        "sem ranking. Aceita formato='markdown' ou 'csv'."
+    ),
+)
+@_com_formato("credibilidade_do_orcamento")
+def credibilidade_do_orcamento(
+    codigo_ibge: str = "", nome: str = "", uf: str = "",
+    anos: int = 5, ano_final: int = 0, limite_pares: int = 5,
+) -> dict[str, Any]:
+    return consultas.credibilidade_do_orcamento(
+        codigo_ibge=codigo_ibge, nome=nome, uf=uf, anos=anos,
+        ano_final=ano_final, limite_pares=limite_pares,
     )
 
 

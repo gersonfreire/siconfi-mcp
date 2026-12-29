@@ -268,3 +268,36 @@ bimestre):
 Posição é por valor, maior primeiro, sem ranking de mérito, e
 população é o único critério de pareamento: função regional,
 capitalidade e base econômica não são controladas.
+
+## 10. Conferência de projeção e credibilidade (29/12/2026)
+
+Colunas novas conferidas na API real (Vitória/ES, demonstrativo
+padrão, e Serra da Saudade/MG, simplificado): no RREO Anexo 01,
+`PREVISÃO INICIAL` e `DOTAÇÃO INICIAL (d)` ao lado das atualizadas; no
+Anexo 02, `DOTAÇÃO INICIAL` por função; no RGF Anexo 01, a série
+mensal de pessoal é `DespesaComPessoalLiquida` nas colunas
+`<MR-11>`..`<MR>` e o total do limite (`DespesaComPessoalTotal`,
+coluna `Valor`) é a líquida de 12 meses mais as inscritas em restos a
+pagar não processados; no RREO Anexo 03, a RCL ajustada para pessoal
+traz as mesmas colunas mensais. No demonstrativo simplificado de
+Serra da Saudade o Anexo 14 voltou vazio no 4º e no 5º bimestres de
+2026: mínimos e saldo de restos anteriores ficam indisponíveis
+declarados, nunca estimados.
+
+Conferência das ferramentas:
+
+- **`projecao_fechamento_exercicio`** (5º bimestre de 2026 entregue
+  nos dois entes): Vitória projeta resultado orçamentário central de
+  cerca de R$ 155 milhões e pessoal de 32,62% da RCL ajustada no
+  cenário central (36,99% no RGF entregue), sem alerta preventivo;
+  Serra da Saudade projeta resultado central de cerca de
+  −R$ 0,2 milhão, com alerta preventivo de resultado e parcialidade
+  declarada pelo Anexo 14 vazio. Projeção estatística, não oficial.
+- **`credibilidade_do_orcamento`** (2021–2025, fechamentos entregues
+  nos dois entes): Vitória arrecadou acima da previsão inicial nos
+  cinco anos (erro médio de +14,64%, receita cronicamente
+  subestimada pelo critério declarado) com créditos adicionais
+  líquidos médios de 20,69% da dotação inicial; Serra da Saudade teve
+  erro médio de receita de +2,75% sem padrão crônico. Pares do mesmo
+  porte na mesma UF incluídos com denominador declarado nos dois
+  casos. Erro de previsão não é má gestão por si.

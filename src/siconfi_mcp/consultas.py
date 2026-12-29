@@ -3,12 +3,17 @@
 Oito ferramentas do MVP sobre o mapa anexo × pergunta provado no spike
 (docs/validacao-fonte-siconfi.md), mais `comparar_cidades`,
 `dependencia_transferencias`, `ranking_municipios_uf`,
-`dinheiro_federal_na_cidade` e `cidades_do_mesmo_porte`: comparação
-lado a lado, quanto da receita vem de transferências, o ranking dos
-municípios de uma UF com denominador declarado, o dinheiro federal
-declarado pelo ente e os pares automáticos de população próxima com a
-posição da cidade entre eles, sempre com percentual, diferença ou
-posição só quando os recortes são comparáveis.
+`dinheiro_federal_na_cidade`, `cidades_do_mesmo_porte`,
+`projecao_fechamento_exercicio` e `credibilidade_do_orcamento`:
+comparação lado a lado, quanto da receita vem de transferências, o
+ranking dos municípios de uma UF com denominador declarado, o dinheiro
+federal declarado pelo ente, os pares automáticos de população próxima
+com a posição da cidade entre eles, a projeção estatística (não
+oficial) do fechamento do exercício em três cenários e o erro da LOA
+contra a realidade, sempre com percentual, diferença, distância a
+limite ou posição só quando os recortes são comparáveis — e, na
+projeção e na credibilidade, sem misturar bases (previsão/dotação
+inicial da LOA nunca se mistura com a atualizada).
 Regras que atravessam todas:
 
 - Vazio nunca se interpreta sozinho: o extrato de entregas decide entre
@@ -574,6 +579,7 @@ def _funcoes_do_anexo02(
             funcoes[conta] = {
                 "codigo": anexos.CODIGO_FUNCAO[conta],
                 "funcao": conta,
+                "dotacao_inicial": valores.get(anexos.COL_FUNCAO_DOTACAO_INICIAL),
                 "dotacao_atualizada": valores.get(anexos.COL_FUNCAO_DOTACAO),
                 "empenhada": valores.get(anexos.COL_FUNCAO_EMPENHADA),
                 "liquidada": valores.get(anexos.COL_FUNCAO_LIQUIDADA),
@@ -4690,6 +4696,1454 @@ def cidades_do_mesmo_porte(
     return resposta
 
 
+# --------------------------------- projeção do fechamento do exercício
+#
+# Alerta preventivo, não previsão oficial: a partir do bimestre entregue
+# e confirmado no extrato, três estimadores declarados projetam o
+# acumulado até dezembro — sazonalidade do ano anterior (mesmo bimestre
+# -> fechamento), ritmo médio do exercício e ritmo do último bimestre.
+# Os cenários conservador/central/otimista são, por variável, o pior, a
+# mediana e o melhor dos três estimadores no sentido fiscal (receita
+# menor é conservador; despesa maior é conservador). Sem bimestre
+# anterior, sem ano anterior comparável ou com o exercício já fechado,
+# a projeção é recusada com motivo e só os valores já entregues ficam.
+# Pessoal/RCL projeta a janela de 12 meses mês a mês (RGF Anexo 01 e
+# RREO Anexo 03, colunas <MR>): os meses que saem da janela são
+# substituídos pela média de 12 meses, média dos últimos 3 ou último
+# mês. Mínimos de educação/saúde projetam o percentual aplicado do
+# Anexo 14 pela sazonalidade do próprio percentual, pelo ritmo entre
+# bimestres e mantendo o percentual atual. Distância a limite só sai
+# com recorte comparável; fora disso, recusa com motivo e nenhum campo
+# de distância.
+
+
+def _mediana(valores: list[float]) -> float:
+    ordenados = sorted(valores)
+    meio = len(ordenados) // 2
+    if len(ordenados) % 2:
+        return ordenados[meio]
+    return (ordenados[meio - 1] + ordenados[meio]) / 2
+
+
+def _valores_balanco(linhas: list[dict[str, Any]]) -> dict[str, float | None]:
+    return {
+        "receita": _valor(
+            linhas, anexos.CONTA_RECEITA_TOTAL, anexos.COL_RECEITA_ATE_BIMESTRE
+        ),
+        "despesa_empenhada": _valor(
+            linhas, anexos.CONTA_DESPESA_TOTAL, anexos.COL_EMPENHADA_ATE_BIMESTRE
+        ),
+        "despesa_liquidada": _valor(
+            linhas, anexos.CONTA_DESPESA_TOTAL, anexos.COL_LIQUIDADA_ATE_BIMESTRE
+        ),
+        "despesa_paga": _valor(
+            linhas, anexos.CONTA_DESPESA_TOTAL, anexos.COL_PAGA_ATE_BIMESTRE
+        ),
+    }
+
+
+def _estimadores_fluxo(
+    atual: float,
+    bimestre_anterior: float,
+    ano_anterior_bimestre: float,
+    ano_anterior_fechamento: float,
+    bimestre: int,
+) -> dict[str, float]:
+    restantes = 6 - bimestre
+    return {
+        "sazonalidade_ano_anterior": round(
+            atual * ano_anterior_fechamento / ano_anterior_bimestre, 2
+        ),
+        "ritmo_medio_do_exercicio": round(
+            atual + (atual / bimestre) * restantes, 2
+        ),
+        "ritmo_ultimo_bimestre": round(
+            atual + (atual - bimestre_anterior) * restantes, 2
+        ),
+    }
+
+
+def _cenarios_de_estimadores(
+    estimadores: dict[str, float], *, maior_e_favoravel: bool
+) -> dict[str, float]:
+    valores = list(estimadores.values())
+    baixo, central, alto = min(valores), round(_mediana(valores), 2), max(valores)
+    if maior_e_favoravel:
+        return {"conservador": baixo, "central": central, "otimista": alto}
+    return {"conservador": alto, "central": central, "otimista": baixo}
+
+
+def projecao_fechamento_exercicio(
+    codigo_ibge: str = "",
+    nome: str = "",
+    uf: str = "",
+    ano: int = 0,
+    bimestre: int = 0,
+    *,
+    cliente: ClienteSiconfi | None = None,
+    hoje: dt.date | None = None,
+) -> dict[str, Any]:
+    """Três cenários estatísticos de fechamento do ano, com premissas.
+
+    Projeção não oficial a partir do bimestre entregue: receita,
+    despesa por etapa, resultado, restos a pagar, pessoal sobre a RCL
+    contra o limite da LRF e mínimos de educação/saúde quando a base
+    sustenta. Base insuficiente recusa o cenário com motivo, sem
+    transformar ausência em zero.
+    """
+    cliente = cliente or cliente_padrao()
+    hoje = hoje or _hoje()
+    cliente.limpar_trilha()
+    if bimestre and not 1 <= bimestre <= 6:
+        return {
+            "erro": "Bimestre fora do intervalo: use de 1 a 6 (ou 0 para o último entregue).",
+            "fonte": montar_fonte(),
+        }
+    if ano and ano > hoje.year:
+        return {
+            "erro": f"Exercício {ano} ainda não começou; o ano corrente é {hoje.year}.",
+            "fonte": montar_fonte(),
+        }
+    ente, erro = _resolver_ente(cliente, codigo_ibge, nome, uf)
+    if erro:
+        return erro
+    prep = _preparar_rreo(cliente, ente, ano, bimestre, hoje)
+    ano, bimestre = prep["ano"], prep["bimestre"]
+    metodo = (
+        "Projeção estatística não oficial a partir do bimestre entregue "
+        "e confirmado no extrato de entregas. Receita e despesa por "
+        "etapa (RREO Anexo 01) projetadas por três estimadores "
+        "declarados — sazonalidade do ano anterior (mesmo bimestre até "
+        "o fechamento), ritmo médio do exercício e ritmo do último "
+        "bimestre —; conservador/central/otimista são o pior, a mediana "
+        "e o melhor estimador no sentido fiscal. Pessoal sobre a RCL "
+        "projeta a janela de 12 meses mês a mês (RGF Anexo 01 e RREO "
+        "Anexo 03) contra os limites do RGF Anexo 06. Mínimos de "
+        "educação e saúde projetam o percentual aplicado do Anexo 14. "
+        "Distância a limite só com recorte comparável; fora disso, "
+        "recusa com motivo e nenhum campo de distância."
+    )
+    if not prep["situacao"]["entregue"]:
+        return _resposta_nao_entregue(ente, prep, "RREO", cliente, metodo)
+
+    codigo = int(ente["codigo_ibge"])
+    tipo = prep["tipo_demonstrativo"]
+    falhas: list[str] = []
+
+    def buscar_rreo(ano_q: int, bim_q: int, tipo_q: str, anexo: str, rotulo: str):
+        try:
+            return cliente.rreo(codigo, ano_q, bim_q, tipo_q, anexo)
+        except ErroFonte as exc:
+            falhas.append(f"{rotulo} indisponível: {exc}")
+            return []
+
+    balanco = buscar_rreo(ano, bimestre, tipo, anexos.ANEXO_RREO_BALANCO, "Anexo 01")
+    resumo = buscar_rreo(ano, bimestre, tipo, anexos.ANEXO_RREO_RESUMO, "Anexo 14")
+    entregas = _entregas_executivo(cliente, ente, ano)
+    entregas_anterior = _entregas_executivo(cliente, ente, ano - 1)
+    tipo_anterior, _per, periodos_anterior = _tipo_e_periodos(
+        entregas_anterior, "RREO"
+    )
+
+    atuais = _valores_balanco(balanco)
+    motivos: list[str] = []
+    if bimestre >= 6:
+        motivos.append(
+            "o 6º bimestre já é o fechamento do exercício: não há o que "
+            "projetar, os valores são os realizados"
+        )
+    if bimestre < 2:
+        motivos.append(
+            "só o 1º bimestre entregue: ritmo do último bimestre e "
+            "sazonalidade não sustentam cenário honesto"
+        )
+    if bimestre >= 2 and (bimestre - 1) not in prep["periodos_entregues"]:
+        motivos.append(
+            f"o {bimestre - 1}º bimestre de {ano} não consta no extrato "
+            "de entregas: sem o ritmo do último bimestre, o cenário é "
+            "recusado (ausência nunca vira zero)"
+        )
+    if bimestre not in periodos_anterior or 6 not in periodos_anterior:
+        motivos.append(
+            f"sem ano anterior comparável: o RREO de {ano - 1} não tem o "
+            f"{bimestre}º e o 6º bimestres entregues no extrato, e a "
+            "sazonalidade é premissa declarada da projeção"
+        )
+    if any(valor is None for valor in atuais.values()):
+        motivos.append(
+            "conta de receita ou despesa ausente no Anexo 01 entregue: "
+            "ausência nunca vira zero nem projeção"
+        )
+
+    balanco_anterior_bim: list[dict[str, Any]] = []
+    balanco_prev_bim: list[dict[str, Any]] = []
+    balanco_prev_fim: list[dict[str, Any]] = []
+    resumo_anterior_bim: list[dict[str, Any]] = []
+    resumo_prev_bim: list[dict[str, Any]] = []
+    resumo_prev_fim: list[dict[str, Any]] = []
+    if not motivos:
+        balanco_anterior_bim = buscar_rreo(
+            ano, bimestre - 1, tipo, anexos.ANEXO_RREO_BALANCO,
+            f"Anexo 01 do {bimestre - 1}º bimestre",
+        )
+        balanco_prev_bim = buscar_rreo(
+            ano - 1, bimestre, tipo_anterior, anexos.ANEXO_RREO_BALANCO,
+            f"Anexo 01 do {bimestre}º bimestre de {ano - 1}",
+        )
+        balanco_prev_fim = buscar_rreo(
+            ano - 1, 6, tipo_anterior, anexos.ANEXO_RREO_BALANCO,
+            f"Anexo 01 do fechamento de {ano - 1}",
+        )
+        resumo_anterior_bim = buscar_rreo(
+            ano, bimestre - 1, tipo, anexos.ANEXO_RREO_RESUMO,
+            f"Anexo 14 do {bimestre - 1}º bimestre",
+        )
+        resumo_prev_bim = buscar_rreo(
+            ano - 1, bimestre, tipo_anterior, anexos.ANEXO_RREO_RESUMO,
+            f"Anexo 14 do {bimestre}º bimestre de {ano - 1}",
+        )
+        resumo_prev_fim = buscar_rreo(
+            ano - 1, 6, tipo_anterior, anexos.ANEXO_RREO_RESUMO,
+            f"Anexo 14 do fechamento de {ano - 1}",
+        )
+        anteriores = _valores_balanco(balanco_anterior_bim)
+        prev_bim = _valores_balanco(balanco_prev_bim)
+        prev_fim = _valores_balanco(balanco_prev_fim)
+        for variavel in atuais:
+            if (
+                anteriores[variavel] is None
+                or not prev_bim[variavel]
+                or prev_fim[variavel] is None
+            ):
+                motivos.append(
+                    f"conta de {variavel.replace('_', ' ')} ausente ou não "
+                    "positiva na base de comparação (bimestre anterior ou "
+                    "ano anterior): cenário recusado para não projetar "
+                    "sobre ausência"
+                )
+                break
+
+    periodo_nome = f"{bimestre}º bimestre de {ano}"
+    resposta = _base_resposta(ente, prep, cliente, metodo, periodo_nome, falhas)
+    resposta["bimestre"] = bimestre
+    resposta["tipo_demonstrativo"] = tipo
+    resposta["projecao_oficial"] = False
+    resposta["leitura"] = (
+        "Projeção estatística, não previsão oficial nem compromisso do "
+        "ente: mudanças de receita, decretos, emendas e decisões de "
+        "gestão podem alterar o fechamento. Nenhum cenário é certeza; "
+        "os três vão sempre lado a lado."
+    )
+    resposta["valores_ja_entregues"] = {
+        "recorte": f"acumulado até o {periodo_nome}, RREO Anexo 01",
+        **atuais,
+        "resultado_execucao": (
+            round(atuais["receita"] - atuais["despesa_empenhada"], 2)
+            if atuais["receita"] is not None
+            and atuais["despesa_empenhada"] is not None
+            else None
+        ),
+    }
+    resposta["premissas"] = [
+        "Fórmula do fluxo (receita e cada etapa da despesa): "
+        "sazonalidade = acumulado atual × (fechamento do ano anterior ÷ "
+        "mesmo bimestre do ano anterior); ritmo médio = acumulado atual "
+        "+ (acumulado atual ÷ bimestres decorridos) × bimestres "
+        "restantes; ritmo do último bimestre = acumulado atual + "
+        "(acumulado atual − acumulado do bimestre anterior) × bimestres "
+        "restantes.",
+        "Conservador é o pior estimador no sentido fiscal (receita "
+        "menor, despesa maior), central é a mediana dos três e otimista "
+        "é o melhor; resultado do cenário combina receita e despesa do "
+        "mesmo cenário.",
+        "Restos a pagar do cenário: inscrição potencial do exercício = "
+        "empenhada projetada − paga projetada (processados = liquidada "
+        "− paga; não processados = empenhada − liquidada, com piso "
+        "zero), somada ao saldo atual de restos de exercícios "
+        "anteriores do Anexo 14 sem projetar pagamento nem cancelamento "
+        "desse saldo — premissa declarada, tende a superestimar o total.",
+        "Pessoal/RCL: os meses que saem da janela de 12 meses até "
+        "dezembro são substituídos, mês a mês, pela média dos 12 meses, "
+        "pela média dos últimos 3 ou pelo último mês (despesa líquida "
+        "mensal do RGF Anexo 01, mais as inscritas em restos a pagar "
+        "não processados atuais mantidas constantes; RCL ajustada do "
+        "RREO Anexo 03, mesmo fim de período); conservador combina "
+        "pessoal maior com RCL menor.",
+        "Mínimos: percentual aplicado projetado pela sazonalidade do "
+        "próprio percentual no ano anterior, pelo ritmo entre os dois "
+        "últimos bimestres e mantendo o percentual atual; distância em "
+        "pontos percentuais ao mínimo legal do Anexo 14.",
+        f"Recorte real usado: {tipo} do {periodo_nome}"
+        + (
+            " (demonstrativo simplificado de município pequeno; o RREO "
+            "segue bimestral e o RGF, semestral)"
+            if prep["simplificado"]
+            else ""
+        )
+        + f", ano anterior {ano - 1} no mesmo bimestre e no fechamento.",
+    ]
+    alertas: list[str] = resposta["alertas"]
+    if falhas:
+        resposta["falhas_parciais"] = falhas
+
+    if motivos:
+        resposta["cenarios"] = []
+        resposta["projecao_recusada"] = {"motivos": motivos}
+        resposta["parcial"] = True
+        alertas.append(
+            "Projeção recusada: " + "; ".join(motivos) + ". Os valores "
+            "já entregues ficam preservados acima, sem cenário inventado."
+        )
+        resposta["fonte"]["consultas"] = list(cliente.trilha)
+        return resposta
+
+    anteriores = _valores_balanco(balanco_anterior_bim)
+    prev_bim = _valores_balanco(balanco_prev_bim)
+    prev_fim = _valores_balanco(balanco_prev_fim)
+    estimadores_por_variavel: list[dict[str, Any]] = []
+    cenarios_fluxo: dict[str, dict[str, float]] = {}
+    for variavel, favoravel_maior in (
+        ("receita", True),
+        ("despesa_empenhada", False),
+        ("despesa_liquidada", False),
+        ("despesa_paga", False),
+    ):
+        estimadores = _estimadores_fluxo(
+            atuais[variavel], anteriores[variavel],
+            prev_bim[variavel], prev_fim[variavel], bimestre,
+        )
+        cenarios = _cenarios_de_estimadores(
+            estimadores, maior_e_favoravel=favoravel_maior
+        )
+        cenarios_fluxo[variavel] = cenarios
+        estimadores_por_variavel.append(
+            {
+                "variavel": variavel,
+                "valor_ate_o_bimestre": atuais[variavel],
+                "ritmo_ultimo_bimestre_valor": round(
+                    atuais[variavel] - anteriores[variavel], 2
+                ),
+                "ano_anterior_mesmo_bimestre": prev_bim[variavel],
+                "ano_anterior_fechamento": prev_fim[variavel],
+                "estimadores": estimadores,
+                "cenarios": cenarios,
+            }
+        )
+    resposta["estimadores_por_variavel"] = estimadores_por_variavel
+
+    saldo_restos_anteriores = _valor(
+        resumo, anexos.CONTA_RESTOS_TOTAL, "Saldo a Pagar"
+    )
+
+    # ---- pessoal sobre a RCL (janela de 12 meses, mês a mês)
+    pessoal: dict[str, Any] = {}
+    limites = _limites_resumo(cliente, ente, entregas, ano, bimestre, hoje, falhas)
+    motivos_pessoal: list[str] = []
+    if not limites.get("entregue"):
+        motivos_pessoal.append(
+            "RGF do recorte não entregue ou sem período encerrado até o "
+            "bimestre: percentual de pessoal projetado e distância ao "
+            "limite recusados, nunca zero"
+        )
+    mes_fim_rgf = None
+    if limites.get("periodo"):
+        meses_periodo = 4 if limites["periodicidade"] == "Q" else 6
+        mes_fim_rgf = limites["periodo"] * meses_periodo
+        if mes_fim_rgf >= 12:
+            motivos_pessoal.append(
+                "o RGF entregue já fecha em dezembro: percentual de "
+                "pessoal é o realizado do exercício, sem projeção"
+            )
+    cenarios_pessoal_pct: dict[str, float] = {}
+    if not motivos_pessoal and mes_fim_rgf:
+        restantes_meses = 12 - mes_fim_rgf
+        bimestre_rgf = mes_fim_rgf // 2
+        try:
+            rgf_pessoal = cliente.rgf(
+                codigo, ano, limites["periodo"], limites["periodicidade"],
+                limites["tipo_demonstrativo"], ente["esfera"], "E",
+                anexos.ANEXO_RGF_PESSOAL,
+            )
+        except ErroFonte as exc:
+            rgf_pessoal = []
+            falhas.append(f"RGF Anexo 01 indisponível: {exc}")
+        try:
+            rgf_resumo = cliente.rgf(
+                codigo, ano, limites["periodo"], limites["periodicidade"],
+                limites["tipo_demonstrativo"], ente["esfera"], "E",
+                anexos.ANEXO_RGF_RESUMO,
+            )
+        except ErroFonte as exc:
+            rgf_resumo = []
+            falhas.append(f"RGF Anexo 06 indisponível: {exc}")
+        rcl_linhas = buscar_rreo(
+            ano, bimestre_rgf, tipo, anexos.ANEXO_RREO_RCL,
+            f"Anexo 03 do {bimestre_rgf}º bimestre (RCL mensal)",
+        )
+        mensal_pessoal = [
+            _valor(rgf_pessoal, anexos.CONTA_PESSOAL_LIQUIDA_MENSAL, coluna)
+            for coluna in anexos.COLUNAS_MENSAIS_12M
+        ]
+        total_pessoal_atual = _valor(
+            rgf_pessoal, anexos.CONTA_PESSOAL_TOTAL, "Valor"
+        )
+        mensal_rcl = [
+            _valor(rcl_linhas, anexos.CONTA_RCL_AJUSTADA_PESSOAL, coluna)
+            for coluna in anexos.COLUNAS_MENSAIS_12M
+        ]
+        if (
+            any(v is None for v in mensal_pessoal)
+            or sum(v for v in mensal_pessoal if v) <= 0
+            or total_pessoal_atual is None
+        ):
+            motivos_pessoal.append(
+                "série mensal de pessoal do RGF Anexo 01 ausente ou "
+                "incompleta neste recorte: projeção de pessoal recusada"
+            )
+        if any(v is None for v in mensal_rcl) or sum(
+            v for v in mensal_rcl if v
+        ) <= 0:
+            motivos_pessoal.append(
+                "série mensal da RCL ajustada do RREO Anexo 03 ausente "
+                "ou incompleta no mesmo fim de período do RGF: "
+                "percentual projetado recusado para não misturar bases"
+            )
+        if not motivos_pessoal:
+            def projetar_janela(mensal: list[float]) -> dict[str, float]:
+                ficam = sum(mensal[restantes_meses:])
+                estimadores = {
+                    "media_12_meses": ficam
+                    + restantes_meses * (sum(mensal) / 12),
+                    "media_ultimos_3_meses": ficam
+                    + restantes_meses * (sum(mensal[-3:]) / 3),
+                    "ultimo_mes": ficam + restantes_meses * mensal[-1],
+                }
+                return {k: round(v, 2) for k, v in estimadores.items()}
+
+            # Total do limite = líquida de 12 meses + inscritas em
+            # RPNP; a parcela de RPNP atual entra constante, declarada
+            # nas premissas.
+            rpnp_atual = round(
+                total_pessoal_atual - sum(float(v) for v in mensal_pessoal), 2
+            )
+            est_pessoal = {
+                nome: round(valor + rpnp_atual, 2)
+                for nome, valor in projetar_janela(
+                    [float(v) for v in mensal_pessoal]
+                ).items()
+            }
+            est_rcl = projetar_janela([float(v) for v in mensal_rcl])
+            cen_pessoal = _cenarios_de_estimadores(
+                est_pessoal, maior_e_favoravel=False
+            )
+            cen_rcl = _cenarios_de_estimadores(est_rcl, maior_e_favoravel=True)
+            _max_v, maximo_pct = _valor_e_percentual(
+                rgf_resumo, anexos.CONTA_PESSOAL_MAXIMO
+            )
+            _prud_v, prudencial_pct = _valor_e_percentual(
+                rgf_resumo, anexos.CONTA_PESSOAL_PRUDENCIAL
+            )
+            _alerta_v, alerta_pct = _valor_e_percentual(
+                rgf_resumo, anexos.CONTA_PESSOAL_ALERTA
+            )
+            cenarios_pessoal: dict[str, Any] = {}
+            for nome_cenario in ("conservador", "central", "otimista"):
+                pct = _percentual(
+                    cen_pessoal[nome_cenario], cen_rcl[nome_cenario]
+                )
+                cenarios_pessoal_pct[nome_cenario] = pct
+                item: dict[str, Any] = {
+                    "despesa_com_pessoal_12_meses_projetada": cen_pessoal[
+                        nome_cenario
+                    ],
+                    "rcl_ajustada_12_meses_projetada": cen_rcl[nome_cenario],
+                    "percentual_sobre_rcl_ajustada_projetado": pct,
+                    "situacao_projetada": _situacao_limite(
+                        pct, alerta_pct, prudencial_pct, maximo_pct
+                    ),
+                }
+                if maximo_pct is not None and pct is not None:
+                    distancia = {
+                        "limite_maximo_pp": round(maximo_pct - pct, 2)
+                    }
+                    if prudencial_pct is not None:
+                        distancia["limite_prudencial_pp"] = round(
+                            prudencial_pct - pct, 2
+                        )
+                    if alerta_pct is not None:
+                        distancia["limite_de_alerta_pp"] = round(
+                            alerta_pct - pct, 2
+                        )
+                    item["distancia_ao_limite"] = distancia
+                cenarios_pessoal[nome_cenario] = item
+            pessoal = {
+                "recorte": (
+                    f"RGF {limites['tipo_demonstrativo']} período "
+                    f"{limites['periodo']} ({limites['periodicidade']}), "
+                    f"fim em {limites.get('fim_do_periodo')}; janela de "
+                    f"12 meses projetada até dezembro substituindo "
+                    f"{restantes_meses} mês(es)"
+                ),
+                "percentual_atual_sobre_rcl_ajustada": (
+                    limites.get("despesa_com_pessoal") or {}
+                ).get("percentual_sobre_rcl_ajustada"),
+                "limite_maximo_percentual": maximo_pct,
+                "limite_prudencial_percentual": prudencial_pct,
+                "limite_de_alerta_percentual": alerta_pct,
+                "estimadores_pessoal_12_meses": est_pessoal,
+                "estimadores_rcl_ajustada_12_meses": est_rcl,
+                "cenarios": cenarios_pessoal,
+            }
+            if maximo_pct is None:
+                pessoal["distancia_recusada"] = (
+                    "limite máximo de pessoal ausente no RGF Anexo 06 "
+                    "deste recorte: distância recusada, sem campo de "
+                    "diferença"
+                )
+            central_pessoal = cenarios_pessoal["central"]
+            if central_pessoal["situacao_projetada"] in (
+                "acima_do_limite_maximo",
+                "acima_do_limite_prudencial",
+            ):
+                alertas.append(
+                    "Alerta preventivo de pessoal: no cenário central a "
+                    "despesa com pessoal projetada fecha em "
+                    f"{central_pessoal['percentual_sobre_rcl_ajustada_projetado']}% "
+                    "da RCL ajustada "
+                    f"({central_pessoal['situacao_projetada'].replace('_', ' ')}). "
+                    "É trajetória projetada, não descumprimento apurado."
+                )
+            elif (
+                cenarios_pessoal["conservador"]["situacao_projetada"]
+                == "acima_do_limite_maximo"
+            ):
+                alertas.append(
+                    "Alerta preventivo de pessoal: só no cenário "
+                    "conservador a despesa com pessoal projetada passa do "
+                    "limite máximo; no central, fecha em "
+                    f"{central_pessoal['percentual_sobre_rcl_ajustada_projetado']}% "
+                    "da RCL ajustada."
+                )
+    if motivos_pessoal:
+        pessoal = {
+            "projecao_recusada": {"motivos": motivos_pessoal},
+            "percentual_atual_sobre_rcl_ajustada": (
+                (limites.get("despesa_com_pessoal") or {}).get(
+                    "percentual_sobre_rcl_ajustada"
+                )
+                if limites.get("entregue")
+                else None
+            ),
+        }
+        resposta["parcial"] = True
+    resposta["pessoal_sobre_rcl"] = pessoal
+
+    # ---- mínimos de educação e saúde (Anexo 14)
+    minimos: list[dict[str, Any]] = []
+    cenarios_minimos: dict[str, list[dict[str, Any]]] = {
+        "conservador": [], "central": [], "otimista": [],
+    }
+    for conta, nome_minimo in anexos.MINIMOS:
+        pct_atual = _valor(resumo, conta, anexos.COL_MINIMO_APLICADO)
+        pct_minimo = _valor(resumo, conta, anexos.COL_MINIMO_PERCENTUAL)
+        valor_apurado = _valor(resumo, conta, anexos.COL_MINIMO_VALOR)
+        if pct_atual is None and valor_apurado is None:
+            continue
+        item_minimo: dict[str, Any] = {
+            "minimo": nome_minimo,
+            "valor_apurado_ate_o_bimestre": valor_apurado,
+            "percentual_aplicado_ate_o_bimestre": pct_atual,
+            "percentual_minimo": pct_minimo,
+        }
+        pct_anterior = _valor(
+            resumo_anterior_bim, conta, anexos.COL_MINIMO_APLICADO
+        )
+        pct_prev_bim = _valor(resumo_prev_bim, conta, anexos.COL_MINIMO_APLICADO)
+        pct_prev_fim = _valor(resumo_prev_fim, conta, anexos.COL_MINIMO_APLICADO)
+        motivos_minimo: list[str] = []
+        if pct_atual is None:
+            motivos_minimo.append(
+                "percentual aplicado ausente no Anexo 14 deste bimestre"
+            )
+        if pct_anterior is None:
+            motivos_minimo.append(
+                "percentual aplicado do bimestre anterior ausente no "
+                "Anexo 14: sem ritmo entre bimestres"
+            )
+        if not pct_prev_bim or pct_prev_fim is None:
+            motivos_minimo.append(
+                "sem percentual do ano anterior no mesmo bimestre e no "
+                "fechamento: sem sazonalidade do próprio percentual"
+            )
+        if motivos_minimo:
+            item_minimo["projecao_recusada"] = {"motivos": motivos_minimo}
+            resposta["parcial"] = True
+        else:
+            restantes = 6 - bimestre
+            estimadores = {
+                "sazonalidade_ano_anterior": round(
+                    pct_atual * pct_prev_fim / pct_prev_bim, 2
+                ),
+                "ritmo_entre_bimestres": round(
+                    pct_atual + (pct_atual - pct_anterior) * restantes, 2
+                ),
+                "manter_percentual_atual": pct_atual,
+            }
+            cenarios = _cenarios_de_estimadores(
+                estimadores, maior_e_favoravel=True
+            )
+            item_minimo["estimadores_percentual"] = estimadores
+            item_minimo["cenarios_percentual"] = cenarios
+            if pct_minimo is not None:
+                item_minimo["distancia_ao_minimo_pp"] = {
+                    nome_cenario: round(cenarios[nome_cenario] - pct_minimo, 2)
+                    for nome_cenario in cenarios
+                }
+                if cenarios["central"] < pct_minimo:
+                    alertas.append(
+                        f"Alerta preventivo de mínimo: {nome_minimo} "
+                        f"projeta {cenarios['central']}% no cenário "
+                        f"central, abaixo do mínimo de {pct_minimo}% "
+                        f"(aplicado até o bimestre: {pct_atual}%). "
+                        "Trajetória projetada, não descumprimento apurado; "
+                        "o percentual costuma subir no fechamento."
+                    )
+            else:
+                item_minimo["distancia_recusada"] = (
+                    "percentual mínimo ausente no Anexo 14 deste "
+                    "recorte: distância recusada, sem campo de diferença"
+                )
+            for nome_cenario in cenarios:
+                entrada: dict[str, Any] = {
+                    "minimo": nome_minimo,
+                    "percentual_projetado": cenarios[nome_cenario],
+                }
+                if pct_minimo is not None:
+                    entrada["distancia_ao_minimo_pp"] = round(
+                        cenarios[nome_cenario] - pct_minimo, 2
+                    )
+                cenarios_minimos[nome_cenario].append(entrada)
+        minimos.append(item_minimo)
+    if minimos:
+        resposta["minimos_educacao_saude"] = minimos
+    elif not resumo:
+        resposta["minimos_educacao_saude"] = []
+        resposta["parcial"] = True
+        alertas.append(
+            "Anexo 14 vazio ou indisponível neste recorte (no "
+            "demonstrativo simplificado ele pode não vir): mínimos de "
+            "educação e saúde e saldo de restos anteriores indisponíveis, "
+            "nunca zero."
+        )
+
+    cenarios_saida: list[dict[str, Any]] = []
+    for nome_cenario in ("conservador", "central", "otimista"):
+        receita = cenarios_fluxo["receita"][nome_cenario]
+        empenhada = cenarios_fluxo["despesa_empenhada"][nome_cenario]
+        liquidada = cenarios_fluxo["despesa_liquidada"][nome_cenario]
+        paga = cenarios_fluxo["despesa_paga"][nome_cenario]
+        inscricao = round(max(0.0, empenhada - paga), 2)
+        restos: dict[str, Any] = {
+            "inscricao_potencial_do_exercicio": inscricao,
+            "processados_potencial": round(max(0.0, liquidada - paga), 2),
+            "nao_processados_potencial": round(
+                max(0.0, empenhada - liquidada), 2
+            ),
+            "saldo_restos_anteriores_atual": saldo_restos_anteriores,
+        }
+        if saldo_restos_anteriores is not None:
+            restos["total_estimado"] = round(
+                saldo_restos_anteriores + inscricao, 2
+            )
+            restos["leitura"] = (
+                "Total com a premissa declarada de não projetar "
+                "pagamento nem cancelamento do saldo anterior."
+            )
+        else:
+            restos["total_recusado_motivo"] = (
+                "saldo de restos de exercícios anteriores ausente no "
+                "Anexo 14: total recusado, só a inscrição potencial do "
+                "exercício é projetada"
+            )
+        item_cenario: dict[str, Any] = {
+            "cenario": nome_cenario,
+            "receita_projetada": receita,
+            "despesa_empenhada_projetada": empenhada,
+            "despesa_liquidada_projetada": liquidada,
+            "despesa_paga_projetada": paga,
+            "resultado_orcamentario_projetado": round(receita - empenhada, 2),
+            "resultado_liquidado_projetado": round(receita - liquidada, 2),
+            "restos_a_pagar": restos,
+        }
+        if nome_cenario in cenarios_pessoal_pct:
+            item_cenario["pessoal_percentual_rcl_projetado"] = (
+                cenarios_pessoal_pct[nome_cenario]
+            )
+        if cenarios_minimos[nome_cenario]:
+            item_cenario["minimos"] = cenarios_minimos[nome_cenario]
+        cenarios_saida.append(item_cenario)
+    resposta["cenarios"] = cenarios_saida
+
+    central = cenarios_saida[1]
+    conservador = cenarios_saida[0]
+    if central["resultado_orcamentario_projetado"] < 0:
+        alertas.append(
+            "Alerta preventivo de resultado: no cenário central o "
+            "exercício fecha com resultado orçamentário projetado de "
+            f"R$ {central['resultado_orcamentario_projetado']:,.2f} "
+            "(receita menos despesa empenhada). Déficit projetado não é "
+            "irregularidade apurada; é trajetória a acompanhar antes do "
+            "fechamento."
+        )
+    elif conservador["resultado_orcamentario_projetado"] < 0:
+        alertas.append(
+            "Resultado projetado positivo no cenário central "
+            f"(R$ {central['resultado_orcamentario_projetado']:,.2f}), "
+            "mas negativo no conservador "
+            f"(R$ {conservador['resultado_orcamentario_projetado']:,.2f}): "
+            "a margem depende do ritmo dos próximos bimestres."
+        )
+    if falhas:
+        resposta["falhas_parciais"] = falhas
+        resposta["parcial"] = True
+        resposta["fonte"]["falhas"] = falhas
+    resposta["fonte"]["consultas"] = list(cliente.trilha)
+    return resposta
+
+
+# --------------------------------------- credibilidade do orçamento (LOA)
+#
+# A LOA acerta a realidade? Receita prevista inicial (e, em base
+# separada, a atualizada) contra a arrecadada, dotação inicial (e a
+# atualizada) contra a liquidada, por função, nos exercícios fechados
+# (6º bimestre entregue e confirmado no extrato). Erro com sinal:
+# positivo é realizado acima do orçado. As duas bases nunca se misturam
+# num mesmo percentual; base ausente ou não positiva recusa o erro com
+# motivo e nenhum campo de diferença. Créditos adicionais aparecem como
+# a variação líquida entre dotação inicial e atualizada, declarada como
+# líquida de anulações e remanejamentos. Comparação com cidades do
+# mesmo porte (mesma UF, faixa de população declarada) só com mediana e
+# quartis dos pares, denominador declarado e sem ranking.
+
+
+def _erro_vs_base(
+    realizado: float | None, base: float | None, rotulo_base: str
+) -> dict[str, Any]:
+    """Erro com sinal contra uma base declarada, ou recusa sem diferença."""
+    if realizado is None:
+        return {
+            "recusado": True,
+            "motivo": (
+                f"valor realizado ausente no anexo entregue: erro contra "
+                f"a base {rotulo_base} recusado, ausência nunca vira zero"
+            ),
+        }
+    if base is None or base <= 0:
+        return {
+            "recusado": True,
+            "motivo": (
+                f"base {rotulo_base} ausente ou não positiva no anexo "
+                "entregue: percentual recusado para não dividir por "
+                "ausência nem por zero"
+            ),
+        }
+    diferenca = round(realizado - base, 2)
+    return {
+        "diferenca": diferenca,
+        "percentual": round(100.0 * diferenca / base, 2),
+    }
+
+
+def _media(valores: list[float]) -> float | None:
+    if not valores:
+        return None
+    return round(sum(valores) / len(valores), 2)
+
+
+def _classificar_cronico(erros: list[float]) -> dict[str, Any]:
+    """Crônico: >=3 anos, |média|>=10% e mesmo sinal em >=2/3 dos anos."""
+    anos = len(erros)
+    media = _media(erros)
+    acima = sum(1 for e in erros if e > 0)
+    abaixo = sum(1 for e in erros if e < 0)
+    classificacao = "sem_padrao_cronico"
+    if anos >= 3 and media is not None and abs(media) >= 10:
+        if media > 0 and acima >= (2 * anos + 2) // 3:
+            classificacao = "cronicamente_subestimada"
+        elif media < 0 and abaixo >= (2 * anos + 2) // 3:
+            classificacao = "cronicamente_superestimada"
+    return {
+        "anos_comparaveis": anos,
+        "erro_medio_percentual": media,
+        "anos_realizado_acima_do_orcado": acima,
+        "anos_realizado_abaixo_do_orcado": abaixo,
+        "classificacao": classificacao,
+    }
+
+
+def credibilidade_do_orcamento(
+    codigo_ibge: str = "",
+    nome: str = "",
+    uf: str = "",
+    anos: int = 5,
+    ano_final: int = 0,
+    limite_pares: int = 5,
+    *,
+    cliente: ClienteSiconfi | None = None,
+    hoje: dt.date | None = None,
+) -> dict[str, Any]:
+    """Erro da LOA contra a realidade, por ano e função, com pares.
+
+    Bases inicial e atualizada sempre separadas; exercício sem o 6º
+    bimestre entregue fica sem valor, nunca zero. Erro de previsão não
+    é má gestão por si: choques de receita e emendas alteram o quadro.
+    """
+    cliente = cliente or cliente_padrao()
+    hoje = hoje or _hoje()
+    cliente.limpar_trilha()
+    if not 1 <= int(anos) <= 8:
+        return {
+            "erro": "Anos fora do intervalo: use de 1 a 8 exercícios (padrão 5).",
+            "fonte": montar_fonte(),
+        }
+    anos = int(anos)
+    if not 0 <= int(limite_pares) <= 10:
+        return {
+            "erro": (
+                "Limite de pares fora do intervalo: use de 0 (sem "
+                "comparação) a 10 (padrão 5)."
+            ),
+            "fonte": montar_fonte(),
+        }
+    limite_pares = int(limite_pares)
+    if ano_final and ano_final > hoje.year:
+        return {
+            "erro": f"Exercício {ano_final} ainda não começou; o ano corrente é {hoje.year}.",
+            "fonte": montar_fonte(),
+        }
+    ente, erro = _resolver_ente(cliente, codigo_ibge, nome, uf)
+    if erro:
+        return erro
+    ano_final = ano_final or (hoje.year - 1)
+    codigo = int(ente["codigo_ibge"])
+    metodo = (
+        "RREO Anexos 01 e 02 do 6º bimestre de cada exercício, "
+        "confirmado no extrato de entregas antes de qualquer número. "
+        "Erro com sinal = (realizado − orçado) ÷ orçado: positivo é "
+        "realizado acima do orçado. Base inicial é a LOA (previsão e "
+        "dotação iniciais); base atualizada é o orçamento vigente ao "
+        "fim do ano — as duas são declaradas e nunca misturadas num "
+        "mesmo percentual. Créditos adicionais são a variação líquida "
+        "entre dotação inicial e atualizada (líquida de anulações e "
+        "remanejamentos, como aparece entre as duas colunas). Função "
+        "crônica: pelo menos 3 exercícios comparáveis, erro médio de "
+        "pelo menos 10% em módulo e mesmo sinal em pelo menos dois "
+        "terços dos anos. Pares do mesmo porte: mesma UF, população "
+        "entre 0,5× e 2× a da cidade (lista oficial de entes), mesmo "
+        "exercício fechado, mediana e quartis sem ranking."
+    )
+    falhas: list[str] = []
+    serie: list[dict[str, Any]] = []
+    for ano in range(ano_final - anos + 1, ano_final + 1):
+        try:
+            entregas = _entregas_executivo(cliente, ente, ano)
+        except ErroFonte as exc:
+            falhas.append(f"{ano}: extrato indisponível ({exc})")
+            serie.append(
+                {
+                    "exercicio": ano,
+                    "entregue": False,
+                    "motivo_recusa": (
+                        "extrato de entregas indisponível: ano sem valor, "
+                        "nunca zero"
+                    ),
+                }
+            )
+            continue
+        tipo, _per, periodos = _tipo_e_periodos(entregas, "RREO")
+        if 6 not in periodos:
+            entrega6 = None
+            situacao = _situacao_periodo(entrega6, ano, "B", 6, "RREO", hoje)
+            serie.append(
+                {
+                    "exercicio": ano,
+                    "entregue": False,
+                    "situacao": situacao["situacao"],
+                    "periodos_entregues": periodos,
+                    "tipo_demonstrativo": tipo,
+                    "motivo_recusa": (
+                        "6º bimestre não consta no extrato de entregas "
+                        f"({situacao['situacao']}): exercício sem "
+                        "fechamento entregue fica sem erro calculado, "
+                        "nunca zero"
+                    ),
+                }
+            )
+            continue
+        try:
+            balanco = cliente.rreo(
+                codigo, ano, 6, tipo, anexos.ANEXO_RREO_BALANCO
+            )
+        except ErroFonte as exc:
+            balanco = []
+            falhas.append(f"{ano}: Anexo 01 indisponível ({exc})")
+        try:
+            funcao_linhas = cliente.rreo(
+                codigo, ano, 6, tipo, anexos.ANEXO_RREO_FUNCAO
+            )
+        except ErroFonte as exc:
+            funcao_linhas = []
+            falhas.append(f"{ano}: Anexo 02 indisponível ({exc})")
+        if not balanco:
+            serie.append(
+                {
+                    "exercicio": ano,
+                    "entregue": True,
+                    "tipo_demonstrativo": tipo,
+                    "motivo_recusa": (
+                        "o extrato registra a entrega do 6º bimestre, "
+                        "mas o Anexo 01 voltou vazio ou indisponível: "
+                        "nenhum erro é calculado para este ano"
+                    ),
+                }
+            )
+            continue
+        previsao_inicial = _valor(
+            balanco, anexos.CONTA_RECEITA_TOTAL,
+            anexos.COL_RECEITA_PREVISAO_INICIAL,
+        )
+        previsao_atualizada = _valor(
+            balanco, anexos.CONTA_RECEITA_TOTAL,
+            anexos.COL_RECEITA_PREVISAO_ATUALIZADA,
+        )
+        realizada = _valor(
+            balanco, anexos.CONTA_RECEITA_TOTAL, anexos.COL_RECEITA_ATE_BIMESTRE
+        )
+        dotacao_inicial = _valor(
+            balanco, anexos.CONTA_DESPESA_TOTAL, anexos.COL_DOTACAO_INICIAL
+        )
+        dotacao_atualizada = _valor(
+            balanco, anexos.CONTA_DESPESA_TOTAL, anexos.COL_DOTACAO_ATUALIZADA
+        )
+        empenhada = _valor(
+            balanco, anexos.CONTA_DESPESA_TOTAL,
+            anexos.COL_EMPENHADA_ATE_BIMESTRE,
+        )
+        liquidada = _valor(
+            balanco, anexos.CONTA_DESPESA_TOTAL,
+            anexos.COL_LIQUIDADA_ATE_BIMESTRE,
+        )
+        paga = _valor(
+            balanco, anexos.CONTA_DESPESA_TOTAL, anexos.COL_PAGA_ATE_BIMESTRE
+        )
+        creditos = _erro_vs_base(
+            dotacao_atualizada, dotacao_inicial, "dotação inicial (LOA)"
+        )
+        receita = {
+            "previsao_inicial_loa": previsao_inicial,
+            "previsao_atualizada": previsao_atualizada,
+            "realizada": realizada,
+            "erro_vs_inicial": _erro_vs_base(
+                realizada, previsao_inicial, "previsão inicial (LOA)"
+            ),
+            "erro_vs_atualizada": _erro_vs_base(
+                realizada, previsao_atualizada, "previsão atualizada"
+            ),
+            "revisao_da_previsao": _erro_vs_base(
+                previsao_atualizada, previsao_inicial,
+                "previsão inicial (LOA)",
+            ),
+        }
+        despesa = {
+            "dotacao_inicial_loa": dotacao_inicial,
+            "dotacao_atualizada": dotacao_atualizada,
+            "creditos_adicionais_liquidos": creditos,
+            "empenhada": empenhada,
+            "liquidada": liquidada,
+            "paga": paga,
+            "erro_liquidada_vs_inicial": _erro_vs_base(
+                liquidada, dotacao_inicial, "dotação inicial (LOA)"
+            ),
+            "erro_liquidada_vs_atualizada": _erro_vs_base(
+                liquidada, dotacao_atualizada, "dotação atualizada"
+            ),
+        }
+        funcoes, _total, _sem = _funcoes_do_anexo02(funcao_linhas)
+        funcoes_saida = []
+        for funcao in sorted(
+            funcoes.values(), key=lambda f: f["codigo"]
+        ):
+            funcoes_saida.append(
+                {
+                    "codigo": funcao["codigo"],
+                    "funcao": funcao["funcao"],
+                    "dotacao_inicial_loa": funcao.get("dotacao_inicial"),
+                    "dotacao_atualizada": funcao.get("dotacao_atualizada"),
+                    "liquidada": funcao.get("liquidada"),
+                    "erro_liquidada_vs_inicial": _erro_vs_base(
+                        funcao.get("liquidada"),
+                        funcao.get("dotacao_inicial"),
+                        "dotação inicial da função (LOA)",
+                    ),
+                    "erro_liquidada_vs_atualizada": _erro_vs_base(
+                        funcao.get("liquidada"),
+                        funcao.get("dotacao_atualizada"),
+                        "dotação atualizada da função",
+                    ),
+                }
+            )
+        serie.append(
+            {
+                "exercicio": ano,
+                "entregue": True,
+                "tipo_demonstrativo": tipo,
+                "simplificado": tipo.endswith("Simplificado"),
+                "receita": receita,
+                "despesa": despesa,
+                "funcoes": funcoes_saida,
+            }
+        )
+
+    comparaveis = [
+        item for item in serie if item.get("entregue") and "receita" in item
+    ]
+
+    def erros_de(caminho: tuple[str, str]) -> list[float]:
+        valores = []
+        for item in comparaveis:
+            erro_item = item[caminho[0]][caminho[1]]
+            if not erro_item.get("recusado"):
+                valores.append(erro_item["percentual"])
+        return valores
+
+    resumo = {
+        "exercicios_pedidos": anos,
+        "exercicios_com_fechamento_entregue": len(comparaveis),
+        "leitura_do_sinal": (
+            "Erro positivo: realizado acima do orçado (receita "
+            "subestimada na LOA; despesa liquidada acima da dotação). "
+            "Erro negativo: realizado abaixo do orçado (receita "
+            "superestimada/otimista; dotação não executada). Erro de "
+            "previsão não é má gestão por si — choques de receita, "
+            "emendas e créditos ao longo do ano alteram o quadro."
+        ),
+        "receita_erro_medio_vs_inicial_percentual": _media(
+            erros_de(("receita", "erro_vs_inicial"))
+        ),
+        "receita_erro_medio_vs_atualizada_percentual": _media(
+            erros_de(("receita", "erro_vs_atualizada"))
+        ),
+        "despesa_erro_medio_liquidada_vs_inicial_percentual": _media(
+            erros_de(("despesa", "erro_liquidada_vs_inicial"))
+        ),
+        "despesa_erro_medio_liquidada_vs_atualizada_percentual": _media(
+            erros_de(("despesa", "erro_liquidada_vs_atualizada"))
+        ),
+        "creditos_adicionais_liquidos_percentual_medio_sobre_inicial": _media(
+            erros_de(("despesa", "creditos_adicionais_liquidos"))
+        ),
+        "receita_cronica": _classificar_cronico(
+            erros_de(("receita", "erro_vs_inicial"))
+        ),
+    }
+
+    # Funções cronicamente sub/superestimadas (base inicial, declarada).
+    por_funcao: dict[str, list[float]] = {}
+    for item in comparaveis:
+        for funcao in item["funcoes"]:
+            erro_item = funcao["erro_liquidada_vs_inicial"]
+            if not erro_item.get("recusado"):
+                por_funcao.setdefault(funcao["funcao"], []).append(
+                    erro_item["percentual"]
+                )
+    funcoes_cronicas = []
+    for nome_funcao in sorted(por_funcao):
+        classificacao = _classificar_cronico(por_funcao[nome_funcao])
+        if classificacao["classificacao"] != "sem_padrao_cronico":
+            funcoes_cronicas.append(
+                {
+                    "funcao": nome_funcao,
+                    "base": "dotação inicial da função (LOA)",
+                    **classificacao,
+                    "leitura": (
+                        "Subestimada: liquidou acima da dotação inicial "
+                        "de forma repetida (a LOA nasce curta para a "
+                        "função e os créditos completam). Superestimada: "
+                        "liquidou abaixo de forma repetida (dotação que "
+                        "não vira entrega). Padrão a perguntar na votação "
+                        "da LOA seguinte, não acusação."
+                    ),
+                }
+            )
+    funcoes_cronicas.sort(
+        key=lambda f: abs(f["erro_medio_percentual"] or 0), reverse=True
+    )
+
+    alertas: list[str] = [
+        "Erro de previsão não é má gestão por si: choques de receita, "
+        "emendas e decisões ao longo do ano alteram o quadro. O que a "
+        "ferramenta mede é a qualidade do planejamento, para a pergunta "
+        "antes da votação da LOA seguinte.",
+        "Base inicial (LOA) e base atualizada nunca se misturam: erro "
+        "contra a inicial mede o orçamento aprovado; erro contra a "
+        "atualizada mede a execução contra o orçamento vigente.",
+    ]
+    sem_fechamento = [
+        str(item["exercicio"])
+        for item in serie
+        if not (item.get("entregue") and "receita" in item)
+    ]
+    if sem_fechamento:
+        alertas.append(
+            "Sem fechamento comparável para: "
+            + ", ".join(sem_fechamento)
+            + " (motivo por ano na série). Ano sem 6º bimestre entregue "
+            "fica sem valor, nunca zero."
+        )
+
+    # ---- comparação com cidades do mesmo porte (mesma UF)
+    comparacao: dict[str, Any]
+    motivos_pares: list[str] = []
+    if limite_pares == 0:
+        motivos_pares.append(
+            "comparação com pares desligada por limite_pares=0"
+        )
+    if ente["esfera"] != "M":
+        motivos_pares.append(
+            "pares do mesmo porte são municípios; para estado ou DF a "
+            "comparação é recusada e a série do ente fica sozinha"
+        )
+    anos_cidade = [
+        item["exercicio"]
+        for item in comparaveis
+        if not item["receita"]["erro_vs_inicial"].get("recusado")
+        and not item["despesa"]["erro_liquidada_vs_inicial"].get("recusado")
+    ]
+    if limite_pares and ente["esfera"] == "M" and not anos_cidade:
+        motivos_pares.append(
+            "a cidade não tem exercício fechado comparável na série: "
+            "sem o erro da cidade, nenhuma mediana de pares é calculada"
+        )
+    populacao_cidade = ente.get("populacao")
+    if (
+        limite_pares
+        and ente["esfera"] == "M"
+        and (
+            not isinstance(populacao_cidade, (int, float))
+            or populacao_cidade <= 0
+        )
+    ):
+        motivos_pares.append(
+            "lista oficial de entes sem população válida para a cidade: "
+            "nenhum par é selecionado, população nunca é estimada"
+        )
+    if motivos_pares:
+        comparacao = {
+            "comparavel": False,
+            "motivos_recusa": motivos_pares,
+        }
+    else:
+        ano_pares = max(anos_cidade)
+        item_cidade = next(
+            item for item in comparaveis if item["exercicio"] == ano_pares
+        )
+        populacao_cidade = int(populacao_cidade)
+        universo: list[dict[str, Any]] = []
+        vistos: set[str] = set()
+        for linha in cliente.entes():
+            if str(linha.get("esfera") or "").strip() != "M":
+                continue
+            candidato = _ente_publico(linha)
+            if candidato["codigo_ibge"] == ente["codigo_ibge"]:
+                continue
+            if candidato["uf"] != ente["uf"]:
+                continue
+            if candidato["codigo_ibge"] in vistos:
+                continue
+            vistos.add(candidato["codigo_ibge"])
+            universo.append(candidato)
+        candidatos = [
+            c
+            for c in universo
+            if isinstance(c.get("populacao"), (int, float))
+            and c["populacao"] > 0
+            and 0.5 * populacao_cidade <= c["populacao"] <= 2.0 * populacao_cidade
+        ]
+        candidatos.sort(
+            key=lambda c: (
+                abs(math.log(c["populacao"] / populacao_cidade)),
+                abs(c["populacao"] - populacao_cidade),
+                _normalizar(c["nome"]),
+                c["codigo_ibge"],
+            )
+        )
+        teto_tentativas = min(len(candidatos), limite_pares + 5)
+        incluidos: list[dict[str, Any]] = []
+        excluidos: list[dict[str, Any]] = []
+        tentados = 0
+        for candidato in candidatos:
+            if len(incluidos) >= limite_pares or tentados >= teto_tentativas:
+                break
+            tentados += 1
+            try:
+                entregas_par = _entregas_executivo(
+                    cliente, candidato, ano_pares
+                )
+            except ErroFonte as exc:
+                falhas.append(
+                    f"{candidato['nome']}: extrato indisponível ({exc})"
+                )
+                excluidos.append(
+                    {
+                        "codigo_ibge": candidato["codigo_ibge"],
+                        "cidade": candidato["nome"],
+                        "uf": candidato["uf"],
+                        "motivo_exclusao": "falha_na_fonte",
+                        "detalhe": f"Extrato indisponível ({exc}).",
+                    }
+                )
+                continue
+            tipo_par, _p, periodos_par = _tipo_e_periodos(
+                entregas_par, "RREO"
+            )
+            if 6 not in periodos_par:
+                excluidos.append(
+                    {
+                        "codigo_ibge": candidato["codigo_ibge"],
+                        "cidade": candidato["nome"],
+                        "uf": candidato["uf"],
+                        "motivo_exclusao": "nao_entregue",
+                        "detalhe": (
+                            f"6º bimestre de {ano_pares} não consta no "
+                            "extrato de entregas: ausência não é zero"
+                        ),
+                    }
+                )
+                continue
+            try:
+                balanco_par = cliente.rreo(
+                    int(candidato["codigo_ibge"]), ano_pares, 6, tipo_par,
+                    anexos.ANEXO_RREO_BALANCO,
+                )
+            except ErroFonte as exc:
+                balanco_par = []
+                falhas.append(
+                    f"{candidato['nome']}: Anexo 01 indisponível ({exc})"
+                )
+            erro_receita_par = _erro_vs_base(
+                _valor(
+                    balanco_par, anexos.CONTA_RECEITA_TOTAL,
+                    anexos.COL_RECEITA_ATE_BIMESTRE,
+                ),
+                _valor(
+                    balanco_par, anexos.CONTA_RECEITA_TOTAL,
+                    anexos.COL_RECEITA_PREVISAO_INICIAL,
+                ),
+                "previsão inicial (LOA)",
+            )
+            erro_despesa_par = _erro_vs_base(
+                _valor(
+                    balanco_par, anexos.CONTA_DESPESA_TOTAL,
+                    anexos.COL_LIQUIDADA_ATE_BIMESTRE,
+                ),
+                _valor(
+                    balanco_par, anexos.CONTA_DESPESA_TOTAL,
+                    anexos.COL_DOTACAO_INICIAL,
+                ),
+                "dotação inicial (LOA)",
+            )
+            creditos_par = _erro_vs_base(
+                _valor(
+                    balanco_par, anexos.CONTA_DESPESA_TOTAL,
+                    anexos.COL_DOTACAO_ATUALIZADA,
+                ),
+                _valor(
+                    balanco_par, anexos.CONTA_DESPESA_TOTAL,
+                    anexos.COL_DOTACAO_INICIAL,
+                ),
+                "dotação inicial (LOA)",
+            )
+            if erro_receita_par.get("recusado") or erro_despesa_par.get(
+                "recusado"
+            ):
+                excluidos.append(
+                    {
+                        "codigo_ibge": candidato["codigo_ibge"],
+                        "cidade": candidato["nome"],
+                        "uf": candidato["uf"],
+                        "motivo_exclusao": "base_incomparavel",
+                        "detalhe": (
+                            "Anexo 01 vazio ou base inicial ausente/não "
+                            "positiva no fechamento: erro recusado, sem "
+                            "campo de diferença"
+                        ),
+                    }
+                )
+                continue
+            incluidos.append(
+                {
+                    "codigo_ibge": candidato["codigo_ibge"],
+                    "cidade": candidato["nome"],
+                    "uf": candidato["uf"],
+                    "populacao_pareamento": candidato["populacao"],
+                    "razao_populacao_vs_cidade": round(
+                        candidato["populacao"] / populacao_cidade, 3
+                    ),
+                    "tipo_demonstrativo": tipo_par,
+                    "receita_erro_vs_inicial_percentual": erro_receita_par[
+                        "percentual"
+                    ],
+                    "despesa_erro_liquidada_vs_inicial_percentual": (
+                        erro_despesa_par["percentual"]
+                    ),
+                    "creditos_adicionais_liquidos_percentual": (
+                        None
+                        if creditos_par.get("recusado")
+                        else creditos_par["percentual"]
+                    ),
+                }
+            )
+        indicadores_pares: list[dict[str, Any]] = []
+        for chave, rotulo, valor_cidade in (
+            (
+                "receita_erro_vs_inicial_percentual",
+                "Erro da receita contra a previsão inicial (LOA), %",
+                item_cidade["receita"]["erro_vs_inicial"]["percentual"],
+            ),
+            (
+                "despesa_erro_liquidada_vs_inicial_percentual",
+                "Erro da despesa liquidada contra a dotação inicial "
+                "(LOA), %",
+                item_cidade["despesa"]["erro_liquidada_vs_inicial"][
+                    "percentual"
+                ],
+            ),
+            (
+                "creditos_adicionais_liquidos_percentual",
+                "Créditos adicionais líquidos sobre a dotação inicial, %",
+                (
+                    None
+                    if item_cidade["despesa"][
+                        "creditos_adicionais_liquidos"
+                    ].get("recusado")
+                    else item_cidade["despesa"][
+                        "creditos_adicionais_liquidos"
+                    ]["percentual"]
+                ),
+            ),
+        ):
+            valores_pares = sorted(
+                par[chave] for par in incluidos if par[chave] is not None
+            )
+            if len(valores_pares) < _MINIMO_PARES_POSICAO or valor_cidade is None:
+                indicadores_pares.append(
+                    {
+                        "indicador": chave,
+                        "indicador_nome": rotulo,
+                        "comparavel": False,
+                        "pares_comparaveis": len(valores_pares),
+                        "motivo_recusa": (
+                            "menos de três pares comparáveis no indicador "
+                            "ou valor da cidade recusado: mediana e "
+                            "diferença recusadas, sem campo de diferença"
+                        ),
+                    }
+                )
+                continue
+            mediana = _quantil(valores_pares, 0.5)
+            indicadores_pares.append(
+                {
+                    "indicador": chave,
+                    "indicador_nome": rotulo,
+                    "comparavel": True,
+                    "pares_comparaveis": len(valores_pares),
+                    "valor_cidade_percentual": valor_cidade,
+                    "mediana_pares_percentual": mediana,
+                    "primeiro_quartil_pares_percentual": _quantil(
+                        valores_pares, 0.25
+                    ),
+                    "terceiro_quartil_pares_percentual": _quantil(
+                        valores_pares, 0.75
+                    ),
+                    "diferenca_cidade_menos_mediana_pp": round(
+                        valor_cidade - mediana, 2
+                    ),
+                }
+            )
+        comparacao = {
+            "comparavel": any(
+                item["comparavel"] for item in indicadores_pares
+            ),
+            "exercicio": ano_pares,
+            "recorte": (
+                f"6º bimestre de {ano_pares}, base inicial (LOA), mesma "
+                f"UF ({ente['uf']}), população entre 0,5× e 2× a da "
+                "cidade, ordenados por proximidade populacional; sem "
+                "ranking, só mediana e quartis dos pares"
+            ),
+            "populacao_pareamento_cidade": populacao_cidade,
+            "populacao_exercicio_declarado": ente.get("populacao_exercicio"),
+            "denominador": {
+                "universo_municipios_uf": len(universo),
+                "candidatos_na_faixa": len(candidatos),
+                "pares_tentados": tentados,
+                "pares_incluidos": len(incluidos),
+                "pares_excluidos": len(excluidos),
+                "teto_tentativas": teto_tentativas,
+                "leitura": (
+                    f"Pares de {len(candidatos)} candidatos na faixa de "
+                    f"população, de {len(universo)} municípios da UF "
+                    "(sem contar a cidade); incluídos entregaram o "
+                    f"fechamento de {ano_pares} com base inicial "
+                    "comparável. Excluído é nomeado com motivo e não é "
+                    "zero nem último lugar."
+                ),
+            },
+            "pares": incluidos,
+            "excluidos": excluidos,
+            "indicadores": indicadores_pares,
+        }
+        if excluidos:
+            alertas.append(
+                f"{len(excluidos)} par(es) do mesmo porte excluído(s) com "
+                "motivo declarado na comparação; denominador completo "
+                "na resposta."
+            )
+
+    resposta: dict[str, Any] = {
+        "ente": ente,
+        "exercicio_final": ano_final,
+        "anos_pedidos": anos,
+        "serie": serie,
+        "resumo": resumo,
+        "funcoes_cronicas": funcoes_cronicas,
+        "criterio_cronico": (
+            "Pelo menos 3 exercícios comparáveis, erro médio de pelo "
+            "menos 10% em módulo contra a base inicial (LOA) e mesmo "
+            "sinal em pelo menos dois terços dos anos."
+        ),
+        "comparacao_pares_mesmo_porte": comparacao,
+        "alertas": alertas,
+        "fonte": montar_fonte(
+            exercicio=ano_final,
+            periodo=f"6º bimestre de cada exercício, {ano_final - anos + 1} a {ano_final}",
+            metodo=metodo,
+            consultas=_consultas_resumidas(cliente),
+            falhas=falhas or None,
+        ),
+    }
+    if falhas:
+        resposta["falhas_parciais"] = falhas
+        resposta["parcial"] = True
+    if sem_fechamento or not comparacao.get("comparavel"):
+        resposta["parcial"] = True
+    if len(ente["codigo_ibge"]) == 7:
+        resposta["cruzamento_sugerido"] = cruzamento_sugerido(
+            ente["codigo_ibge"]
+        )
+    return resposta
+
+
 # ------------------------------------------------------- cobertura/método
 
 
@@ -4698,7 +6152,10 @@ def cobertura_e_metodologia() -> dict[str, Any]:
     return {
         "estado_do_projeto": (
             "Versão 0.8.0 (28/12/2026), publicada no PyPI e no registro "
-            "MCP: treze ferramentas, com comparar_cidades "
+            "MCP com treze ferramentas; na main, ainda sem release, "
+            "projecao_fechamento_exercicio (issue #9) e "
+            "credibilidade_do_orcamento (issue #10) somam quinze "
+            "ferramentas no código. As publicadas: comparar_cidades "
             "(0.2.0), dependencia_transferencias (0.3.0), "
             "ranking_municipios_uf (0.4.0), "
             "dinheiro_federal_na_cidade (0.5.0) e "
@@ -4738,6 +6195,8 @@ def cobertura_e_metodologia() -> dict[str, Any]:
             "ranking_municipios_uf",
             "dinheiro_federal_na_cidade",
             "cidades_do_mesmo_porte",
+            "projecao_fechamento_exercicio",
+            "credibilidade_do_orcamento",
             "cobertura_e_metodologia",
         ],
         "fonte": montar_fonte(
@@ -4799,6 +6258,8 @@ def cobertura_e_metodologia() -> dict[str, Any]:
             "Ranking de municípios da UF usa o mesmo exercício e bimestre para todos, com denominador declarado (incluídos de quantos municípios da UF) e excluídos com motivo; per capita usa a população do próprio relatório e município sem recorte comparável é excluído, nunca estimado. A varredura consulta extrato e anexo por município com concorrência limitada e cache longo.",
             "Dinheiro federal na cidade é o que o ente declara ter recebido da União como transferência corrente (Anexo 01, acumulado até o bimestre); transferência de capital entra só como total, com origem não detalhada declarada, e FUNDEB (12 meses, Anexo 03) é origem mista, nunca contado como federal. O confronto com um valor do Portal da Transparência informado por quem consulta só calcula diferença com recortes comparáveis (mesma natureza, destino, etapa e período acumulado, fonte declarada); fora disso, comparavel false, motivos declarados e nenhum campo de diferença. Nenhum servidor chama o outro.",
             "Cidades do mesmo porte seleciona pares pela população da lista oficial de entes (exercício declarado; conferido em 27/12/2026: 5.570 municípios, todos com população válida do mesmo exercício), na abrangência declarada (mesma UF por padrão, região ou Brasil) e faixa declarada (padrão 0,5× a 2×), ordenados pela proximidade populacional, com teto de pares e de tentativas. Cidade e pares no mesmo exercício e bimestre confirmados no extrato; posição contra mediana e quartis dos pares por indicador, só com pelo menos três pares comparáveis no indicador, denominador declarado e excluídos nomeados com motivo. A população de pareamento pode ser de exercício diferente do fiscal; o per capita usa a população do próprio relatório. População é o único critério: função regional, capitalidade e base econômica não são controladas, e posição é por valor, sem ranking de mérito.",
+            "Projeção do fechamento do exercício é estatística e não oficial: três estimadores declarados (sazonalidade do ano anterior, ritmo médio e ritmo do último bimestre) viram cenários conservador/central/otimista lado a lado, nenhum como certeza; pessoal/RCL projeta a janela de 12 meses mês a mês e mínimos projetam o percentual do Anexo 14. Sem bimestre anterior ou sem ano anterior comparável, o cenário é recusado com motivo e os valores já entregues ficam; distância a limite só com recorte comparável, sem campo de diferença fora disso.",
+            "Credibilidade do orçamento mede o erro da LOA com sinal nos exercícios fechados (6º bimestre confirmado no extrato): base inicial e base atualizada declaradas e nunca misturadas, créditos adicionais como variação líquida da dotação, funções cronicamente sub/superestimadas por critério declarado e pares do mesmo porte com mediana, quartis e denominador, sem ranking. Erro de previsão não é má gestão por si.",
             "Cache longo por endpoint (dado bimestral), erro e vazio nunca cacheados; SICONFI_CACHE_SEGUNDOS=0 desliga.",
         ],
         "limitacoes": [
@@ -4809,6 +6270,8 @@ def cobertura_e_metodologia() -> dict[str, Any]:
             "Anexos 08 e 12 não existem na API: mínimos de educação (MDE/FUNDEB) e saúde (ASPS) só pelo Anexo 14 do RREO.",
             "População muda de patamar entre exercícios (efeito censo); série per capita longa avisa da quebra.",
             "Prazo de entrega usado para medir atraso é referência declarada (RREO/RGF 30 dias após o período; DCA 30 de abril); exceções por poder/porte não foram provadas.",
+            "Projeção não é previsão oficial: receita, decretos, emendas e decisões de gestão mudam o fechamento; cenário recusado por base insuficiente não é zero nem sinal de problema.",
+            "No demonstrativo simplificado o Anexo 14 pode voltar vazio (conferido em município pequeno): mínimos e saldo de restos anteriores ficam indisponíveis declarados, nunca estimados.",
         ],
         "alertas": [],
     }

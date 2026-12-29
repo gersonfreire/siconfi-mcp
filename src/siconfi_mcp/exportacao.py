@@ -32,6 +32,8 @@ TITULOS = {
     "ranking_municipios_uf": "SICONFI — ranking de municípios da UF",
     "dinheiro_federal_na_cidade": "SICONFI — dinheiro federal na cidade",
     "cidades_do_mesmo_porte": "SICONFI — cidades do mesmo porte",
+    "projecao_fechamento_exercicio": "SICONFI — projeção do fechamento do exercício",
+    "credibilidade_do_orcamento": "SICONFI — credibilidade do orçamento (LOA)",
 }
 
 # Chaves que nunca viram seção própria: a fonte vai no cabeçalho do conteúdo
