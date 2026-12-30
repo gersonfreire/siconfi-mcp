@@ -12,11 +12,10 @@ por último, com o modo local gratuito e completo.
 | Prioridade | Item | Tipo | Valor | Complexidade |
 |---|---|---|---|---|
 
-Fila vazia: os itens 11 (OAuth), 13 (projeção do fechamento) e 14
-(credibilidade do orçamento) foram implementados e publicados — ver
-"Já feito" (13 e 14 na 0.9.0, 29/12/2026); o item 15 (cartão do
-cidadão, issue #11) está implementado na `main`, aguardando a
-próxima release. Recurso pago, se um dia
+Fila vazia: os itens 11 (OAuth), 13 (projeção do fechamento), 14
+(credibilidade do orçamento) e 15 (cartão do cidadão, issue #11)
+foram implementados e publicados — ver "Já feito" (13 e 14 na
+0.9.0 e 15 na 0.10.0, 29/12/2026). Recurso pago, se um dia
 existir, é decisão nova e entra aqui como item próprio; o modo
 local/stdio segue gratuito e completo.
 
@@ -187,8 +186,8 @@ local/stdio segue gratuito e completo.
   Vitória/ES e Serra da Saudade/MG (2021–2025).
 - **15. Cartão do cidadão: orçamento em linguagem simples**
   ([#11](https://github.com/gersonfreire/siconfi-mcp/issues/11)) —
-  implementado na `main` em 29/12/2026, aguardando a próxima
-  release: `cartao_do_cidadao` entrega numa resposta só arrecadação
+  publicado na 0.10.0 (29/12/2026) no GitHub, no PyPI e no registro
+  MCP: `cartao_do_cidadao` entrega numa resposta só arrecadação
   (Anexo 01), saúde e educação liquidadas por habitante (Anexo 02),
   mínimos de educação/FUNDEB/saúde (Anexo 14) e mediana de cidades
   do mesmo porte no mesmo exercício e bimestre, com denominadores

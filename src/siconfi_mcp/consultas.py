@@ -6918,9 +6918,9 @@ def cobertura_e_metodologia() -> dict[str, Any]:
     """O que a fonte cobre, o frescor de cada relatório e os limites honestos."""
     return {
         "estado_do_projeto": (
-            "Versão 0.9.0 (29/12/2026), publicada no PyPI e no registro "
-            "MCP com quinze ferramentas; cartao_do_cidadao (issue #11) "
-            "implementado depois, aguardando a próxima release. "
+            "Versão 0.10.0 (29/12/2026), publicada no PyPI e no registro "
+            "MCP com dezesseis ferramentas: cartao_do_cidadao "
+            "(issue #11), conferido contra a API real, somado a "
             "projecao_fechamento_exercicio "
             "(issue #9) e credibilidade_do_orcamento (issue #10), "
             "conferidas contra a API real, somadas a comparar_cidades "

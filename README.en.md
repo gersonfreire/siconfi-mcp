@@ -40,18 +40,17 @@ and the star above remains the immediate way to help.
 
 ## Project status and validation
 
-**Version 0.9.0 (2026-12-29)**, published on PyPI and the MCP registry
-with fifteen tools: the eight initial MVP tools (0.1.0) plus
+**Version 0.10.0 (2026-12-29)**, published on PyPI and the MCP registry
+with sixteen tools: the eight initial MVP tools (0.1.0) plus
 `comparar_cidades` (0.2.0), `dependencia_transferencias` (0.3.0),
 `ranking_municipios_uf` (0.4.0), `dinheiro_federal_na_cidade` (0.5.0),
 `cidades_do_mesmo_porte` (0.7.0), `projecao_fechamento_exercicio`
-(issue #9) and `credibilidade_do_orcamento` (issue #10);
-`cartao_do_cidadao` (issue #11) is implemented on `main`, awaiting the
-next release, with protected
+(issue #9) and `credibilidade_do_orcamento` (issue #10), from 0.9.0, and
+`cartao_do_cidadao` (issue #11), with protected
 HTTP and the client tests from 0.6.0, Patreon support from 0.6.1 and
-OAuth 2.1 authentication for hosted HTTP from 0.8.0. The two new tools
-were checked against the real API on 2026-12-29 (Vitória/ES and Serra
-da Saudade/MG).
+OAuth 2.1 authentication for hosted HTTP from 0.8.0. The citizen card
+was checked against the real API on 2026-12-29 (Vitória/ES, 2025/6th
+bimester, and Serra da Saudade/MG).
 The source-validation spike was completed on 2026-12-25 with real keyless queries: endpoints,
 annex-to-question mapping, population for per capita figures, rectification
 and missing-delivery behaviour are documented in
@@ -63,7 +62,7 @@ package shared with the sibling projects is wired: Markdown/CSV `formato`
 with the source inside the content and partiality flagged, a star request
 in the response (once per session, on the fifth successful response;
 `SICONFI_PEDIDO_ESTRELA=0` disables it), structured `cruzamento_sugerido`
-by IBGE code and five prompts (roteiros; the fifth, for the citizen card, awaiting the next release). Patreon support is linked to the
+by IBGE code and five prompts (roteiros; the fifth, for the citizen card, from 0.10.0). Patreon support is linked to the
 repository through `.github/FUNDING.yml` (`patreon: gersonamorim`),
 released in 0.6.1, with GitHub Sponsorships already enabled. OAuth
 authentication for hosted HTTP (resource server, issue #8),
@@ -131,13 +130,12 @@ provider or in an MCP client running the full flow yet.
 
 ## Tools
 
-Sixteen tools on `main` (the eight MVP tools plus `comparar_cidades`, from
+Sixteen tools (the eight MVP tools plus `comparar_cidades`, from
 0.2.0, `dependencia_transferencias`, from 0.3.0,
 `ranking_municipios_uf`, from 0.4.0, `dinheiro_federal_na_cidade`,
 from 0.5.0, `cidades_do_mesmo_porte`, from 0.7.0,
 `projecao_fechamento_exercicio` and `credibilidade_do_orcamento`, from
-0.9.0, and `cartao_do_cidadao`, issue #11, awaiting the next
-release), following the
+0.9.0, and `cartao_do_cidadao`, issue #11, from 0.10.0), following the
 sibling projects' conventions: a `fonte` (source) block in every response including errors, Markdown/CSV `formato`, declared
 partial failure, declared period and population, rich descriptions with a
 tested cap.

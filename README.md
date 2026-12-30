@@ -41,18 +41,17 @@ não apoiar, e a estrela acima segue sendo a forma imediata de ajudar.
 
 ## Estado do projeto e validação
 
-**Versão 0.9.0 (29/12/2026)**, publicada no PyPI e no registro MCP com quinze
+**Versão 0.10.0 (29/12/2026)**, publicada no PyPI e no registro MCP com dezesseis
 ferramentas: as oito iniciais do MVP (0.1.0),
 `comparar_cidades` (0.2.0), `dependencia_transferencias` (0.3.0),
 `ranking_municipios_uf` (0.4.0), `dinheiro_federal_na_cidade` (0.5.0),
 `cidades_do_mesmo_porte` (0.7.0), `projecao_fechamento_exercicio`
-(issue #9) e `credibilidade_do_orcamento` (issue #10);
-`cartao_do_cidadao` (issue #11) está implementado na `main`,
-aguardando a próxima release, com o HTTP protegido
+(issue #9) e `credibilidade_do_orcamento` (issue #10), da 0.9.0, e
+`cartao_do_cidadao` (issue #11), com o HTTP protegido
 e os testes de clientes da 0.6.0, o apoio pelo Patreon da 0.6.1 e a
-autenticação OAuth 2.1 no HTTP hospedado da 0.8.0. As duas novas foram
-conferidas contra a API real em 29/12/2026 (Vitória/ES e Serra da
-Saudade/MG). O spike de validação da fonte foi concluído em 25/12/2026 com consultas reais sem chave: endpoints,
+autenticação OAuth 2.1 no HTTP hospedado da 0.8.0. O cartão foi
+conferido contra a API real em 29/12/2026 (Vitória/ES, 2025/6º
+bimestre, e Serra da Saudade/MG). O spike de validação da fonte foi concluído em 25/12/2026 com consultas reais sem chave: endpoints,
 mapa anexo × pergunta, população para o per capita, retificação e ausência
 provados em [docs/validacao-fonte-siconfi.md](docs/validacao-fonte-siconfi.md).
 As ferramentas estão implementadas e as oito iniciais conferidas contra a API
@@ -62,7 +61,7 @@ projetos irmãos está ligado: `formato` Markdown/CSV com a fonte dentro do
 conteúdo e parcialidade sinalizada, pedido de estrela na resposta (uma vez
 por sessão, na quinta resposta com sucesso; `SICONFI_PEDIDO_ESTRELA=0`
 desliga), `cruzamento_sugerido` estruturado pelo código IBGE e cinco
-roteiros (o quinto, do cartão do cidadão, aguardando a próxima release). O apoio pelo Patreon está ligado ao repositório pelo
+roteiros (o quinto, do cartão do cidadão, da 0.10.0). O apoio pelo Patreon está ligado ao repositório pelo
 `.github/FUNDING.yml` (`patreon: gersonamorim`), publicado na 0.6.1,
 com o GitHub Sponsorships já ativado.
 Autenticação OAuth no HTTP hospedado (resource server, issue #8),
@@ -130,13 +129,12 @@ real nem num cliente MCP fazendo o fluxo completo.
 
 ## Ferramentas
 
-Dezesseis ferramentas na `main` (as oito do MVP, `comparar_cidades`, da
+Dezesseis ferramentas (as oito do MVP, `comparar_cidades`, da
 0.2.0, `dependencia_transferencias`, da 0.3.0,
 `ranking_municipios_uf`, da 0.4.0, `dinheiro_federal_na_cidade`, da
 0.5.0, `cidades_do_mesmo_porte`, da 0.7.0,
 `projecao_fechamento_exercicio` e `credibilidade_do_orcamento`, da
-0.9.0, e `cartao_do_cidadao`, issue #11, aguardando a próxima
-release), no padrão dos projetos
+0.9.0, e `cartao_do_cidadao`, issue #11, da 0.10.0), no padrão dos projetos
 irmãos:
 bloco `fonte` em toda resposta (inclusive erro), `formato` Markdown/CSV, falha parcial declarada,
 período e população declarados, descrições ricas com teto testado.
