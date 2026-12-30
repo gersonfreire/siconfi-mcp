@@ -25,12 +25,14 @@ def test_cobertura_tem_fonte_e_limites() -> None:
     # credibilidade (#10) saíram na 0.9.0:
     assert "cidades_do_mesmo_porte" in resposta["estado_do_projeto"]
     assert "quinze" in resposta["estado_do_projeto"]
+    assert "cartao_do_cidadao" in resposta["estado_do_projeto"]
     assert "projecao_fechamento_exercicio" in resposta["estado_do_projeto"]
     assert "credibilidade_do_orcamento" in resposta["estado_do_projeto"]
     assert "cidades_do_mesmo_porte" in resposta["ferramentas"]
     assert "projecao_fechamento_exercicio" in resposta["ferramentas"]
     assert "credibilidade_do_orcamento" in resposta["ferramentas"]
-    assert len(resposta["ferramentas"]) == 15
+    assert "cartao_do_cidadao" in resposta["ferramentas"]
+    assert len(resposta["ferramentas"]) == 16
     assert "Codex" in resposta["estado_do_projeto"]
     assert "Cursor" in resposta["estado_do_projeto"]
 
@@ -62,6 +64,7 @@ def test_ferramentas_registradas() -> None:
         "cidades_do_mesmo_porte",
         "projecao_fechamento_exercicio",
         "credibilidade_do_orcamento",
+        "cartao_do_cidadao",
         "cobertura_e_metodologia",
     }
 

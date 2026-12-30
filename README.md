@@ -46,7 +46,9 @@ ferramentas: as oito iniciais do MVP (0.1.0),
 `comparar_cidades` (0.2.0), `dependencia_transferencias` (0.3.0),
 `ranking_municipios_uf` (0.4.0), `dinheiro_federal_na_cidade` (0.5.0),
 `cidades_do_mesmo_porte` (0.7.0), `projecao_fechamento_exercicio`
-(issue #9) e `credibilidade_do_orcamento` (issue #10), com o HTTP protegido
+(issue #9) e `credibilidade_do_orcamento` (issue #10);
+`cartao_do_cidadao` (issue #11) está implementado na `main`,
+aguardando a próxima release, com o HTTP protegido
 e os testes de clientes da 0.6.0, o apoio pelo Patreon da 0.6.1 e a
 autenticação OAuth 2.1 no HTTP hospedado da 0.8.0. As duas novas foram
 conferidas contra a API real em 29/12/2026 (Vitória/ES e Serra da
@@ -59,8 +61,8 @@ demonstrativo simplificado), com testes offline. O pacote genérico dos
 projetos irmãos está ligado: `formato` Markdown/CSV com a fonte dentro do
 conteúdo e parcialidade sinalizada, pedido de estrela na resposta (uma vez
 por sessão, na quinta resposta com sucesso; `SICONFI_PEDIDO_ESTRELA=0`
-desliga), `cruzamento_sugerido` estruturado pelo código IBGE e quatro
-roteiros. O apoio pelo Patreon está ligado ao repositório pelo
+desliga), `cruzamento_sugerido` estruturado pelo código IBGE e cinco
+roteiros (o quinto, do cartão do cidadão, aguardando a próxima release). O apoio pelo Patreon está ligado ao repositório pelo
 `.github/FUNDING.yml` (`patreon: gersonamorim`), publicado na 0.6.1,
 com o GitHub Sponsorships já ativado.
 Autenticação OAuth no HTTP hospedado (resource server, issue #8),
@@ -123,15 +125,18 @@ real nem num cliente MCP fazendo o fluxo completo.
    pagar?”
 9. “Quanto dinheiro federal minha cidade declarou ter recebido — e isso
    confere com o que o Portal da Transparência mostra?”
+10. “Me dá o orçamento da minha cidade em linguagem simples, num cartão
+    pronto para compartilhar?”
 
 ## Ferramentas
 
-Quinze ferramentas (as oito do MVP, `comparar_cidades`, da
+Dezesseis ferramentas na `main` (as oito do MVP, `comparar_cidades`, da
 0.2.0, `dependencia_transferencias`, da 0.3.0,
 `ranking_municipios_uf`, da 0.4.0, `dinheiro_federal_na_cidade`, da
-0.5.0, `cidades_do_mesmo_porte`, da 0.7.0, e
+0.5.0, `cidades_do_mesmo_porte`, da 0.7.0,
 `projecao_fechamento_exercicio` e `credibilidade_do_orcamento`, da
-0.9.0), no padrão dos projetos
+0.9.0, e `cartao_do_cidadao`, issue #11, aguardando a próxima
+release), no padrão dos projetos
 irmãos:
 bloco `fonte` em toda resposta (inclusive erro), `formato` Markdown/CSV, falha parcial declarada,
 período e população declarados, descrições ricas com teto testado.
@@ -152,6 +157,7 @@ período e população declarados, descrições ricas com teto testado.
 | `cidades_do_mesmo_porte` | Pares automáticos de população próxima (mesma UF por padrão, região ou Brasil; faixa e teto declarados) no mesmo exercício e bimestre, e a posição da cidade contra mediana e quartis dos pares em per capita, dependência de transferências e limites da LRF comparáveis; denominador declarado, excluídos com motivo, sem ranking de mérito | disponível |
 | `projecao_fechamento_exercicio` | Alerta preventivo: três cenários estatísticos (conservador, central, otimista) de fechamento do exercício a partir do bimestre entregue — receita, despesa por etapa, resultado, restos a pagar, pessoal/RCL contra o limite da LRF e mínimos de educação/saúde, com premissas e fórmula declaradas; projeção não oficial, base insuficiente recusa o cenário com motivo | disponível |
 | `credibilidade_do_orcamento` | A LOA acerta a realidade? Erro com sinal da receita prevista e da despesa fixada contra o realizado, por exercício fechado e por função, base inicial e atualizada sempre separadas, créditos adicionais líquidos, funções cronicamente sub/superestimadas e pares do mesmo porte sem ranking | disponível |
+| `cartao_do_cidadao` | Cartão do cidadão: orçamento em linguagem simples numa resposta só — arrecadação, saúde e educação por habitante, mínimos de educação/FUNDEB/saúde do Anexo 14 e mediana de cidades do mesmo porte no mesmo bimestre, com fonte, denominadores e cartão curto compartilhável (WhatsApp/redes), além de Markdown/CSV; sem ranking de gestão, ausência nunca vira zero | implementada, aguardando release |
 | `cobertura_e_metodologia` | O que a fonte cobre, frescor, limites honestos e link oficial | **disponível** |
 
 ## Limites honestos
@@ -184,6 +190,11 @@ período e população declarados, descrições ricas com teto testado.
   natureza, destino, etapa e período acumulado); fora disso devolve
   `comparavel: false` com motivos e nenhum campo de diferença. Nenhum
   servidor chama o outro.
+- **Cartão descritivo, não julgamento.** O cartão do cidadão resume o
+  período entregue em linguagem comum e compara só pela mediana de cidades
+  de porte parecido, com denominador declarado: não ordena cidades, não
+  mede qualidade de serviço e mínimo em bimestre intermediário é
+  acompanhamento — o mínimo constitucional é do exercício inteiro.
 - **Valores nominais.** Série histórica em reais correntes superestima
   crescimento; corrigir exige índice e ano-base declarados.
 

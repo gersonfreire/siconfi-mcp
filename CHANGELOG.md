@@ -5,6 +5,33 @@ segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o
 versionamento é o [SemVer](https://semver.org/lang/pt-BR/): recurso visível
 novo sobe a minor, correção e documentação sobem a patch.
 
+## [Não publicado]
+
+### Adicionado
+
+- `cartao_do_cidadao` (issue #11): cartão do cidadão com o orçamento
+  em linguagem simples numa resposta só — quanto o ente arrecadou no
+  exercício/bimestre (Anexo 01), saúde e educação liquidadas por
+  habitante (Anexo 02, população do próprio relatório declarada),
+  mínimos de educação, FUNDEB e saúde com o percentual aplicado e o
+  mínimo do exercício (Anexo 14, fonte declarada) e mediana de
+  cidades do mesmo porte no mesmo exercício e bimestre, com
+  denominador declarado (candidatos na faixa, tentados, incluídos e
+  excluídos) e sem posição nem ranking de gestão. Traz resumo em
+  português comum, cartão curto pronto para compartilhar
+  (WhatsApp/redes) e versão Markdown, com fonte, período, ressalvas
+  e link do projeto, além da exportação Markdown/CSV do pacote.
+  Período não entregue, anexo vazio/indisponível, função ausente e
+  comparação sem pares comparáveis são recusas declaradas com
+  motivo — ausência nunca vira zero — e mínimo em bimestre
+  intermediário é apresentado como acompanhamento, não como
+  fechamento do exercício. Roteiro
+  `orcamento_em_linguagem_simples` acompanha a ferramenta.
+  Conferido contra a API real em 29/12/2026 (Vitória/ES, 2025/6º
+  bimestre, com mediana de pares; Serra da Saudade/MG,
+  demonstrativo simplificado com Anexo 14 vazio e mínimos
+  indisponíveis declarados).
+
 ## [0.9.0] - 2026-12-29
 
 ### Adicionado

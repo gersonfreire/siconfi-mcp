@@ -14,7 +14,9 @@ por último, com o modo local gratuito e completo.
 
 Fila vazia: os itens 11 (OAuth), 13 (projeção do fechamento) e 14
 (credibilidade do orçamento) foram implementados e publicados — ver
-"Já feito" (13 e 14 na 0.9.0, 29/12/2026). Recurso pago, se um dia
+"Já feito" (13 e 14 na 0.9.0, 29/12/2026); o item 15 (cartão do
+cidadão, issue #11) está implementado na `main`, aguardando a
+próxima release. Recurso pago, se um dia
 existir, é decisão nova e entra aqui como item próprio; o modo
 local/stdio segue gratuito e completo.
 
@@ -183,6 +185,19 @@ local/stdio segue gratuito e completo.
   funções cronicamente sub/superestimadas e pares do mesmo porte com
   denominador declarado e sem ranking. Conferido contra a API real em
   Vitória/ES e Serra da Saudade/MG (2021–2025).
+- **15. Cartão do cidadão: orçamento em linguagem simples**
+  ([#11](https://github.com/gersonfreire/siconfi-mcp/issues/11)) —
+  implementado na `main` em 29/12/2026, aguardando a próxima
+  release: `cartao_do_cidadao` entrega numa resposta só arrecadação
+  (Anexo 01), saúde e educação liquidadas por habitante (Anexo 02),
+  mínimos de educação/FUNDEB/saúde (Anexo 14) e mediana de cidades
+  do mesmo porte no mesmo exercício e bimestre, com denominadores
+  declarados, resumo em português comum e cartão curto
+  compartilhável com fonte, ressalvas e link do projeto, além de
+  Markdown/CSV e do roteiro `orcamento_em_linguagem_simples`. Sem
+  posição nem ranking de gestão; não entregue e número ausente são
+  recusas com motivo, nunca zero. Conferido contra a API real em
+  29/12/2026 (Vitória/ES e Serra da Saudade/MG, 2025/6º bimestre).
 - **Estrutura inicial do repositório** — READMEs PT/EN com pedido de estrela e
   seção “Projetos irmãos” citando os quatro projetos, este roadmap, changelog,
   segurança, suporte, licença MIT, `pyproject.toml`, `server.json`, servidor

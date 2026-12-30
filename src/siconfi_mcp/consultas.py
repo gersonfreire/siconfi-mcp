@@ -4,13 +4,15 @@ Oito ferramentas do MVP sobre o mapa anexo × pergunta provado no spike
 (docs/validacao-fonte-siconfi.md), mais `comparar_cidades`,
 `dependencia_transferencias`, `ranking_municipios_uf`,
 `dinheiro_federal_na_cidade`, `cidades_do_mesmo_porte`,
-`projecao_fechamento_exercicio` e `credibilidade_do_orcamento`:
+`projecao_fechamento_exercicio`, `credibilidade_do_orcamento` e
+`cartao_do_cidadao`:
 comparação lado a lado, quanto da receita vem de transferências, o
 ranking dos municípios de uma UF com denominador declarado, o dinheiro
 federal declarado pelo ente, os pares automáticos de população próxima
 com a posição da cidade entre eles, a projeção estatística (não
-oficial) do fechamento do exercício em três cenários e o erro da LOA
-contra a realidade, sempre com percentual, diferença, distância a
+oficial) do fechamento do exercício em três cenários, o erro da LOA
+contra a realidade e o cartão do cidadão em linguagem simples numa
+resposta só, sempre com percentual, diferença, distância a
 limite ou posição só quando os recortes são comparáveis — e, na
 projeção e na credibilidade, sem misturar bases (previsão/dotação
 inicial da LOA nunca se mistura com a atualizada).
@@ -6147,12 +6149,779 @@ def credibilidade_do_orcamento(
 # ------------------------------------------------------- cobertura/método
 
 
+# ------------------------------------------------------- cartão do cidadão
+#
+# Retrato único em português comum (issue #11): arrecadação, saúde e
+# educação por habitante, mínimos do Anexo 14 e mediana de cidades do
+# mesmo porte no mesmo exercício e bimestre, com cartão curto pronto
+# para compartilhar. Composição, não conta nova: Anexo 01 (receita),
+# Anexo 02 (funções) e Anexo 14 (mínimos) do período confirmado no
+# extrato, e a mediana reaproveita cidades_do_mesmo_porte sem a
+# posição — o cartão não ordena cidades nem julga gestão. Número
+# ausente é indisponível declarado com motivo, nunca zero; mínimo é
+# do exercício inteiro, então bimestre intermediário abaixo do mínimo
+# não é descumprimento fechado.
+
+LINK_PROJETO = "https://github.com/gersonfreire/siconfi-mcp"
+_MESES_FIM_BIMESTRE = {
+    1: "fevereiro", 2: "abril", 3: "junho",
+    4: "agosto", 5: "outubro", 6: "dezembro",
+}
+# Nome em linguagem comum de cada mínimo do Anexo 14, na ordem de
+# anexos.MINIMOS: (chave, nome curto, o que é).
+_MINIMOS_CARTAO = [
+    (
+        "educacao",
+        "Educação",
+        "parte mínima das receitas de impostos que deve ir para a "
+        "manutenção e o desenvolvimento do ensino",
+    ),
+    (
+        "fundeb",
+        "FUNDEB (fundo da educação básica)",
+        "parte mínima do FUNDEB que deve ir para a remuneração dos "
+        "profissionais da educação básica",
+    ),
+    (
+        "saude",
+        "Saúde",
+        "parte mínima das receitas de impostos que deve ir para ações "
+        "e serviços públicos de saúde",
+    ),
+]
+_INDICADORES_CARTAO = (
+    "receita_por_habitante",
+    "saude_por_habitante",
+    "educacao_por_habitante",
+)
+
+
+def _reais(valor: float | None) -> str:
+    if valor is None:
+        return "indisponível"
+    sinal = "-" if valor < 0 else ""
+    texto = f"{abs(valor):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    return f"{sinal}R$ {texto}"
+
+
+def _percentual_texto(valor: float | None) -> str:
+    if valor is None:
+        return "indisponível"
+    return f"{valor:.2f}".replace(".", ",") + "%"
+
+
+def _inteiro_texto(valor: int | None) -> str:
+    if valor is None:
+        return "indisponível"
+    return f"{valor:,}".replace(",", ".")
+
+
+def _periodo_comum(ano: int, bimestre: int) -> str:
+    if bimestre == 6:
+        return f"ano de {ano} inteiro (6º bimestre)"
+    return (
+        f"{bimestre}º bimestre de {ano} "
+        f"(acumulado de janeiro a {_MESES_FIM_BIMESTRE[bimestre]})"
+    )
+
+
+def _area_cartao(
+    nome: str,
+    funcao: dict[str, Any] | None,
+    total_liquidada: float | None,
+    populacao: int | None,
+    motivo_anexo: str | None,
+) -> dict[str, Any]:
+    """Saúde/educação do cartão: liquidada, por habitante e participação."""
+    base: dict[str, Any] = {
+        "area": nome,
+        "etapa": (
+            "despesa liquidada: gasto reconhecido depois da entrega do "
+            "bem ou serviço (ou da etapa cumprida); não é só promessa "
+            "de gasto nem significa que já foi pago"
+        ),
+        "fonte_anexo": "RREO Anexo 02 (despesa por função)",
+    }
+    if motivo_anexo:
+        return {
+            **base,
+            "disponivel": False,
+            "liquidada": None,
+            "por_habitante": None,
+            "motivo_indisponivel": motivo_anexo,
+            "motivo_curto": "anexo de funções indisponível",
+        }
+    if funcao is None or funcao.get("liquidada") is None:
+        return {
+            **base,
+            "disponivel": False,
+            "liquidada": None,
+            "por_habitante": None,
+            "motivo_indisponivel": (
+                f"função {nome} sem valor liquidado no Anexo 02 "
+                "entregue: ausência nunca vira zero"
+            ),
+            "motivo_curto": "sem valor no relatório entregue",
+        }
+    liquidada = funcao["liquidada"]
+    por_habitante = _per_capita(liquidada, populacao)
+    area = {
+        **base,
+        "disponivel": True,
+        "liquidada": liquidada,
+        "por_habitante": por_habitante,
+        "percentual_do_total_liquidada_exceto_intra": _percentual(
+            liquidada, total_liquidada
+        ),
+        "denominador_percentual": (
+            "despesa liquidada total exceto intra-orçamentárias do "
+            "mesmo Anexo 02 e bimestre"
+        ),
+    }
+    if por_habitante is None:
+        area["motivo_por_habitante_indisponivel"] = (
+            "sem população confiável do exercício na fonte: valor por "
+            "habitante recusado, nunca estimado"
+        )
+    return area
+
+
+def _minimos_cartao(
+    resumo: list[dict[str, Any]], bimestre: int, motivo_anexo: str | None
+) -> list[dict[str, Any]]:
+    """Mínimos de educação/FUNDEB/saúde do Anexo 14, em linguagem comum."""
+    minimos = []
+    for (conta, nome_fonte), (chave, nome_curto, o_que_e) in zip(
+        anexos.MINIMOS, _MINIMOS_CARTAO
+    ):
+        item: dict[str, Any] = {
+            "chave": chave,
+            "minimo": nome_curto,
+            "o_que_e": o_que_e,
+            "nome_na_fonte": nome_fonte,
+            "fonte_anexo": "RREO Anexo 14 (resumo e mínimos)",
+            "denominador": (
+                "percentual calculado e declarado pela própria fonte "
+                "no Anexo 14 sobre a base de cada mínimo (receitas de "
+                "impostos ou FUNDEB); não recalculado aqui"
+            ),
+        }
+        if motivo_anexo:
+            item.update(
+                disponivel=False,
+                valor_apurado=None,
+                percentual_minimo_exercicio=None,
+                percentual_aplicado_ate_bimestre=None,
+                situacao="indisponivel",
+                leitura=f"{nome_curto}: mínimo indisponível neste recorte.",
+                motivo_indisponivel=motivo_anexo,
+                motivo_curto="anexo de mínimos indisponível",
+            )
+            minimos.append(item)
+            continue
+        valor = _valor(resumo, conta, anexos.COL_MINIMO_VALOR)
+        minimo = _valor(resumo, conta, anexos.COL_MINIMO_PERCENTUAL)
+        aplicado = _valor(resumo, conta, anexos.COL_MINIMO_APLICADO)
+        if valor is None and minimo is None and aplicado is None:
+            item.update(
+                disponivel=False,
+                valor_apurado=None,
+                percentual_minimo_exercicio=None,
+                percentual_aplicado_ate_bimestre=None,
+                situacao="indisponivel",
+                leitura=f"{nome_curto}: mínimo indisponível neste recorte.",
+                motivo_indisponivel=(
+                    "conta do mínimo ausente ou vazia no Anexo 14 "
+                    "entregue (no demonstrativo simplificado o anexo "
+                    "pode voltar vazio): ausência nunca vira zero"
+                ),
+                motivo_curto="sem valor no Anexo 14 entregue",
+            )
+            minimos.append(item)
+            continue
+        item.update(
+            disponivel=True,
+            valor_apurado=valor,
+            percentual_minimo_exercicio=minimo,
+            percentual_aplicado_ate_bimestre=aplicado,
+        )
+        if aplicado is None or minimo is None:
+            item["situacao"] = "indisponivel"
+            item["leitura"] = (
+                f"{nome_curto}: valor apurado declarado, mas sem "
+                "percentual aplicado ou mínimo no Anexo 14 para "
+                "comparar — nenhuma conclusão é tirada."
+            )
+        elif bimestre == 6:
+            cumpriu = aplicado >= minimo
+            item["situacao"] = (
+                "cumpriu_o_minimo_no_exercicio"
+                if cumpriu
+                else "abaixo_do_minimo_no_exercicio"
+            )
+            item["leitura"] = (
+                f"{nome_curto}: aplicou {_percentual_texto(aplicado)} "
+                f"no exercício, {'acima' if cumpriu else 'abaixo'} do "
+                f"mínimo de {_percentual_texto(minimo)} do ano, "
+                "segundo o Anexo 14."
+            )
+        else:
+            acima = aplicado >= minimo
+            item["situacao"] = (
+                "acima_do_minimo_ate_o_bimestre"
+                if acima
+                else "abaixo_do_minimo_ate_o_bimestre"
+            )
+            item["leitura"] = (
+                f"{nome_curto}: aplicou {_percentual_texto(aplicado)} "
+                f"até este bimestre; o mínimo de "
+                f"{_percentual_texto(minimo)} é do exercício inteiro, "
+                "então o número do bimestre é acompanhamento, não o "
+                "fechamento do ano."
+            )
+        minimos.append(item)
+    return minimos
+
+
+def _comparacao_cartao(
+    cliente: ClienteSiconfi,
+    ente: dict[str, Any],
+    ano: int,
+    bimestre: int,
+    abrangencia: str,
+    limite_pares: int,
+    hoje: dt.date,
+    falhas: list[str],
+) -> dict[str, Any]:
+    """Mediana dos pares do mesmo porte, sem posição nem ranking."""
+    leitura_base = (
+        "Mediana das cidades de porte parecido que entregaram o mesmo "
+        "exercício e bimestre: metade dos pares ficou abaixo dela e "
+        "metade acima. É retrato de comparação, não ranking de melhor "
+        "ou pior gestão; população é o único critério de pareamento."
+    )
+    if ente["esfera"] != "M":
+        return {
+            "comparavel": False,
+            "motivos_recusa": [
+                "comparação com cidades do mesmo porte é de município; "
+                f"o ente é {ente['esfera_nome']}, então o cartão sai "
+                "sem pares"
+            ],
+            "leitura": leitura_base,
+        }
+    trilha_antes = list(cliente.trilha)
+    try:
+        pares = cidades_do_mesmo_porte(
+            codigo_ibge=ente["codigo_ibge"],
+            ano=ano,
+            bimestre=bimestre,
+            abrangencia=abrangencia,
+            limite_pares=limite_pares,
+            cliente=cliente,
+            hoje=hoje,
+        )
+    except ErroFonte as exc:
+        cliente.trilha = trilha_antes
+        falhas.append(f"Comparação com cidades do mesmo porte indisponível: {exc}")
+        return {
+            "comparavel": False,
+            "motivos_recusa": [
+                f"falha na fonte ao coletar os pares ({exc}): cartão "
+                "entregue sem a comparação, nenhum número estimado"
+            ],
+            "leitura": leitura_base,
+        }
+    cliente.trilha = trilha_antes + cliente.trilha
+    if "erro" in pares:
+        falhas.append(
+            "Comparação com cidades do mesmo porte indisponível: "
+            + str(pares["erro"])
+        )
+        return {
+            "comparavel": False,
+            "motivos_recusa": [str(pares["erro"])],
+            "leitura": leitura_base,
+        }
+    denominador = pares.get("denominador") or {}
+    selecao = pares.get("selecao") or {}
+    indicadores = []
+    for linha in pares.get("posicao_por_indicador") or []:
+        if linha["indicador"] not in _INDICADORES_CARTAO:
+            continue
+        item: dict[str, Any] = {
+            "indicador": linha["indicador"],
+            "indicador_nome": linha["indicador_nome"],
+            "unidade": linha["unidade"],
+            "valor_cidade": linha.get("valor_cidade"),
+            "pares_incluidos_no_indicador": linha.get(
+                "pares_incluidos_no_indicador"
+            ),
+            "pares_excluidos_no_indicador": linha.get(
+                "pares_excluidos_no_indicador"
+            ),
+        }
+        if linha.get("posicao_recusada"):
+            item["mediana_recusada"] = True
+            item["motivos_recusa"] = linha.get("motivos_recusa") or []
+        else:
+            item["mediana_recusada"] = False
+            item["mediana_pares"] = linha.get("mediana_pares")
+            item["diferenca_percentual_vs_mediana"] = linha.get(
+                "diferenca_percentual_vs_mediana"
+            )
+        indicadores.append(item)
+    comparavel = bool(pares.get("entregue")) and any(
+        not item["mediana_recusada"] for item in indicadores
+    )
+    motivos: list[str] = []
+    if not pares.get("entregue"):
+        motivos.append(
+            "a cidade não consta entregue no recorte dos pares: "
+            "nenhuma mediana é calculada"
+        )
+    elif not comparavel:
+        motivos.append(
+            "menos de três pares comparáveis nos indicadores do "
+            "cartão: mediana recusada, com o denominador declarado"
+        )
+    return {
+        "comparavel": comparavel,
+        "motivos_recusa": motivos,
+        "abrangencia": selecao.get("abrangencia"),
+        "abrangencia_descricao": selecao.get("abrangencia_descricao"),
+        "faixa_populacao": selecao.get("faixa_populacao"),
+        "criterio_pareamento": selecao.get("criterio"),
+        "denominador": {
+            "candidatos_na_faixa": denominador.get("candidatos_na_faixa"),
+            "pares_tentados": denominador.get("pares_tentados"),
+            "pares_incluidos": denominador.get("pares_incluidos"),
+            "pares_excluidos_na_coleta": denominador.get(
+                "pares_excluidos_na_coleta"
+            ),
+            "leitura": denominador.get("leitura"),
+        },
+        "indicadores": indicadores,
+        "leitura": leitura_base,
+    }
+
+
+def _textos_cartao(resposta: dict[str, Any]) -> tuple[list[str], str, str]:
+    """Resumo em frases, cartão curto compartilhável e versão Markdown."""
+    ente = resposta["ente"]
+    onde = f"{ente['nome']}/{ente['uf']}" if ente.get("uf") else str(ente["nome"])
+    periodo = _periodo_comum(resposta["exercicio"], resposta["bimestre"])
+    titulo = f"O orçamento de {onde} em linguagem simples"
+    frases: list[str] = []
+    linhas: list[str] = [titulo, f"Período: {periodo}."]
+
+    if not resposta.get("entregue"):
+        situacao = resposta.get("situacao")
+        texto_situacao = {
+            "ainda_nao_venceu": "o período ainda não terminou",
+            "dentro_do_prazo": "o período terminou, mas ainda está dentro do prazo de entrega",
+            "nao_entregue": "o prazo de referência já passou e não há entrega registrada",
+        }.get(situacao, str(situacao))
+        frase = (
+            f"{onde} ainda não tem os números deste período no "
+            f"SICONFI: {texto_situacao}. Sem entrega, nenhum número é "
+            "apresentado — ausência não é zero."
+        )
+        frases.append(frase)
+        linhas.append(frase)
+        entregues = resposta.get("periodos_entregues") or []
+        if entregues:
+            linhas.append(
+                "Bimestres entregues neste exercício: "
+                + ", ".join(f"{p}º" for p in entregues)
+                + "."
+            )
+    else:
+        arrecadacao = resposta["arrecadacao"]
+        if arrecadacao["disponivel"]:
+            frase = (
+                f"{onde} arrecadou {_reais(arrecadacao['valor'])} no "
+                f"período"
+            )
+            if arrecadacao.get("por_habitante") is not None:
+                frase += (
+                    f" ({_reais(arrecadacao['por_habitante'])} por "
+                    f"habitante, para uma população de "
+                    f"{_inteiro_texto(resposta.get('populacao'))} "
+                    "declarada no relatório)"
+                )
+            frase += "."
+            frases.append(frase)
+            linhas.append(f"Arrecadou: {_reais(arrecadacao['valor'])}"
+                          + (f" ({_reais(arrecadacao['por_habitante'])} por habitante)"
+                             if arrecadacao.get("por_habitante") is not None else "")
+                          + ".")
+        else:
+            frase = (
+                "Arrecadação indisponível neste recorte "
+                f"({arrecadacao['motivo_curto']}); ausência não é zero."
+            )
+            frases.append(frase)
+            linhas.append(frase)
+
+        for chave in ("saude", "educacao"):
+            area = resposta["saude_e_educacao"][chave]
+            nome = area["area"]
+            if area["disponivel"] and area.get("por_habitante") is not None:
+                frase = (
+                    f"Com {nome.lower()}, o gasto reconhecido "
+                    f"(liquidado) foi de {_reais(area['liquidada'])}, "
+                    f"ou {_reais(area['por_habitante'])} por habitante."
+                )
+                frases.append(frase)
+                linhas.append(
+                    f"{nome}: {_reais(area['por_habitante'])} por "
+                    f"habitante ({_reais(area['liquidada'])} no total, "
+                    "gasto reconhecido/liquidado)."
+                )
+            elif area["disponivel"]:
+                frase = (
+                    f"Com {nome.lower()}, o gasto reconhecido "
+                    f"(liquidado) foi de {_reais(area['liquidada'])}; "
+                    "sem população confiável, o valor por habitante "
+                    "não é calculado."
+                )
+                frases.append(frase)
+                linhas.append(frase)
+            else:
+                frase = (
+                    f"{nome}: número indisponível neste recorte "
+                    f"({area['motivo_curto']}); ausência não é zero."
+                )
+                frases.append(frase)
+                linhas.append(frase)
+
+        for minimo in resposta["minimos_educacao_saude"]:
+            frases.append(minimo["leitura"])
+            if minimo["disponivel"] and minimo.get(
+                "percentual_aplicado_ate_bimestre"
+            ) is not None:
+                linhas.append(
+                    f"Mínimo de {minimo['minimo']}: "
+                    f"{_percentual_texto(minimo['percentual_aplicado_ate_bimestre'])} "
+                    f"aplicado (mínimo do ano: "
+                    f"{_percentual_texto(minimo['percentual_minimo_exercicio'])}; "
+                    "número do Anexo 14)."
+                )
+            else:
+                linhas.append(
+                    f"Mínimo de {minimo['minimo']}: indisponível "
+                    f"neste recorte ({minimo.get('motivo_curto', 'sem percentual no Anexo 14')}); "
+                    "ausência não é zero."
+                )
+
+        comparacao = resposta["comparacao_cidades_mesmo_porte"]
+        if comparacao.get("comparavel"):
+            denominador = comparacao["denominador"]
+            medianas = {
+                item["indicador"]: item
+                for item in comparacao["indicadores"]
+                if not item["mediana_recusada"]
+            }
+            rotulos = {
+                "receita_por_habitante": "arrecadação por habitante",
+                "saude_por_habitante": "saúde por habitante",
+                "educacao_por_habitante": "educação por habitante",
+            }
+            partes = [
+                f"{rotulos[chave]} {_reais(item['mediana_pares'])}"
+                for chave, item in medianas.items()
+            ]
+            frase = (
+                "Entre cidades de porte parecido "
+                f"({comparacao.get('abrangencia_descricao')}; "
+                f"{denominador.get('pares_incluidos')} pares incluídos "
+                f"de {denominador.get('pares_tentados')} tentados e "
+                f"{denominador.get('candidatos_na_faixa')} candidatos "
+                "na faixa de população, no mesmo período), a mediana "
+                "foi: " + "; ".join(partes) + ". Mediana não é "
+                "ranking de gestão."
+            )
+            frases.append(frase)
+            linhas.append(f"Cidades parecidas (mediana): {'; '.join(partes)} "
+                          f"— {denominador.get('pares_incluidos')} pares "
+                          "incluídos no mesmo período; não é ranking.")
+        elif comparacao.get("motivos_recusa"):
+            frase = (
+                "Comparação com cidades parecidas indisponível: "
+                + comparacao["motivos_recusa"][0]
+                + "."
+            )
+            frases.append(frase)
+            linhas.append(frase)
+
+    ressalva = (
+        "Fonte: SICONFI (Secretaria do Tesouro Nacional), dados "
+        "declarados pelo próprio ente no relatório de execução "
+        f"orçamentária do {resposta['bimestre']}º bimestre de "
+        f"{resposta['exercicio']}; não é auditoria nem tempo real."
+    )
+    linhas.append(ressalva)
+    linhas.append(f"Cartão gerado com o projeto aberto: {LINK_PROJETO}")
+    compartilhável = "\n".join(linhas)
+    markdown_linhas = [f"## {titulo}", "", f"**Período:** {periodo}.", ""]
+    markdown_linhas += [f"- {linha}" for linha in linhas[2:-2]]
+    markdown_linhas += ["", f"> {ressalva}", "", f"Projeto: <{LINK_PROJETO}>"]
+    return frases, compartilhável, "\n".join(markdown_linhas) + "\n"
+
+
+def cartao_do_cidadao(
+    codigo_ibge: str = "",
+    nome: str = "",
+    uf: str = "",
+    ano: int = 0,
+    bimestre: int = 0,
+    incluir_pares: bool = True,
+    abrangencia: str = "uf",
+    limite_pares: int = 10,
+    *,
+    cliente: ClienteSiconfi | None = None,
+    hoje: dt.date | None = None,
+) -> dict[str, Any]:
+    """Cartão do cidadão: orçamento em linguagem simples numa resposta só.
+
+    Arrecadação, saúde e educação por habitante, mínimos do Anexo 14
+    e mediana de cidades do mesmo porte no mesmo exercício e
+    bimestre (só município; ``incluir_pares=False`` pula a coleta dos
+    pares), com resumo em português comum e cartão curto pronto para
+    compartilhar. Sem ranking de gestão nem linguagem acusatória;
+    período não entregue e número ausente nunca viram zero.
+    """
+    cliente = cliente or cliente_padrao()
+    hoje = hoje or _hoje()
+    cliente.limpar_trilha()
+    if bimestre and not 1 <= bimestre <= 6:
+        return {
+            "erro": "Bimestre fora do intervalo: use de 1 a 6 (ou 0 para o último entregue).",
+            "fonte": montar_fonte(),
+        }
+    if ano and ano > hoje.year:
+        return {
+            "erro": f"Exercício {ano} ainda não começou; o ano corrente é {hoje.year}.",
+            "fonte": montar_fonte(),
+        }
+    if incluir_pares and not 1 <= int(limite_pares) <= 20:
+        return {
+            "erro": "Limite de pares fora do intervalo: use de 1 a 20 (padrão 10).",
+            "fonte": montar_fonte(),
+        }
+    ente, erro = _resolver_ente(cliente, codigo_ibge, nome, uf)
+    if erro:
+        return erro
+    prep = _preparar_rreo(cliente, ente, ano, bimestre, hoje)
+    metodo = (
+        "Cartão em linguagem simples composto do RREO do período "
+        "confirmado no extrato de entregas: arrecadação do Anexo 01, "
+        "saúde e educação liquidadas por habitante do Anexo 02 "
+        "(população do próprio relatório) e mínimos de educação, "
+        "FUNDEB e saúde do Anexo 14, com a mediana de cidades do "
+        "mesmo porte no mesmo exercício e bimestre quando o ente é "
+        "município e os pares são pedidos. Sem posição nem ranking: "
+        "mediana com denominador declarado. Ausência nunca vira zero."
+    )
+    if not prep["situacao"]["entregue"]:
+        resposta = _resposta_nao_entregue(ente, prep, "RREO", cliente, metodo)
+        resposta["titulo"] = (
+            f"O orçamento de {ente['nome']} em linguagem simples"
+        )
+        resposta["periodo"] = _periodo_comum(prep["ano"], prep["bimestre"])
+        resposta["comparacao_cidades_mesmo_porte"] = {
+            "comparavel": False,
+            "motivos_recusa": [
+                "período não entregue pelo ente: sem número da "
+                "cidade, nenhuma comparação é calculada"
+            ],
+        }
+        frases, compartilhável, markdown = _textos_cartao(resposta)
+        resposta["resumo_em_portugues_comum"] = frases
+        resposta["cartao_compartilhavel"] = compartilhável
+        resposta["cartao_markdown"] = markdown
+        resposta["ressalvas"] = [
+            "Sem entrega registrada no extrato, nenhum número fiscal "
+            "é apresentado; ausência não é zero.",
+            "Dado autodeclarado pelo ente ao SICONFI; não é auditoria.",
+        ]
+        return resposta
+
+    codigo = int(ente["codigo_ibge"])
+    falhas: list[str] = []
+    anexos_lidos: dict[str, list[dict[str, Any]]] = {}
+    motivos_anexo: dict[str, str | None] = {}
+    for chave, anexo, rotulo in (
+        ("balanco", anexos.ANEXO_RREO_BALANCO, "Anexo 01 (arrecadação)"),
+        ("funcoes", anexos.ANEXO_RREO_FUNCAO, "Anexo 02 (saúde e educação)"),
+        ("resumo", anexos.ANEXO_RREO_RESUMO, "Anexo 14 (mínimos)"),
+    ):
+        try:
+            anexos_lidos[chave] = cliente.rreo(
+                codigo, prep["ano"], prep["bimestre"],
+                prep["tipo_demonstrativo"], anexo,
+            )
+            motivos_anexo[chave] = None
+            if not anexos_lidos[chave]:
+                motivos_anexo[chave] = (
+                    f"o extrato registra a entrega, mas o {rotulo} "
+                    "voltou vazio na API: número indisponível, nunca zero"
+                )
+                falhas.append(f"{rotulo} vazio na API para o período entregue.")
+        except ErroFonte as exc:
+            anexos_lidos[chave] = []
+            motivos_anexo[chave] = f"{rotulo} indisponível na fonte ({exc})"
+            falhas.append(f"{rotulo} indisponível: {exc}")
+    balanco = anexos_lidos["balanco"]
+    funcao_linhas = anexos_lidos["funcoes"]
+    resumo = anexos_lidos["resumo"]
+
+    comparacao: dict[str, Any]
+    if incluir_pares:
+        comparacao = _comparacao_cartao(
+            cliente, ente, prep["ano"], prep["bimestre"], abrangencia,
+            int(limite_pares), hoje, falhas,
+        )
+    else:
+        comparacao = {
+            "comparavel": False,
+            "motivos_recusa": [
+                "comparação com cidades parecidas não pedida "
+                "(incluir_pares=False)"
+            ],
+        }
+
+    periodo_nome = f"{prep['bimestre']}º bimestre de {prep['ano']}"
+    resposta = _base_resposta(ente, prep, cliente, metodo, periodo_nome, falhas)
+    alertas: list[str] = resposta["alertas"]
+    resposta["bimestre"] = prep["bimestre"]
+    resposta["periodo"] = _periodo_comum(prep["ano"], prep["bimestre"])
+    resposta["tipo_demonstrativo"] = prep["tipo_demonstrativo"]
+    resposta["titulo"] = f"O orçamento de {ente['nome']} em linguagem simples"
+
+    populacao, populacao_origem = _populacao_das_linhas(
+        balanco + funcao_linhas + resumo, ente, prep["ano"], alertas
+    )
+    resposta["populacao"] = populacao
+    resposta["populacao_origem"] = populacao_origem
+    resposta["denominadores"] = {
+        "populacao": {
+            "valor": populacao,
+            "origem": populacao_origem,
+            "exercicio": prep["ano"],
+            "uso": "denominador de todos os valores por habitante do cartão",
+        },
+        "pares": (comparacao.get("denominador") or None),
+    }
+
+    receita = _valor(
+        balanco, anexos.CONTA_RECEITA_TOTAL, anexos.COL_RECEITA_ATE_BIMESTRE
+    )
+    if motivos_anexo["balanco"] or receita is None:
+        arrecadacao: dict[str, Any] = {
+            "disponivel": False,
+            "valor": None,
+            "por_habitante": None,
+            "fonte_anexo": "RREO Anexo 01 (balanço orçamentário)",
+            "motivo_indisponivel": motivos_anexo["balanco"] or (
+                "conta de receita total ausente no Anexo 01 "
+                "entregue: ausência nunca vira zero"
+            ),
+            "motivo_curto": "sem valor no relatório entregue",
+        }
+    else:
+        arrecadacao = {
+            "disponivel": True,
+            "valor": receita,
+            "por_habitante": _per_capita(receita, populacao),
+            "leitura": (
+                "Tudo que entrou no caixa do ente no acumulado do "
+                "período (impostos, transferências e demais receitas "
+                "realizadas), antes de qualquer gasto."
+            ),
+            "fonte_anexo": "RREO Anexo 01 (balanço orçamentário)",
+        }
+        if arrecadacao["por_habitante"] is None:
+            arrecadacao["motivo_por_habitante_indisponivel"] = (
+                "sem população confiável do exercício na fonte: "
+                "valor por habitante recusado, nunca estimado"
+            )
+    resposta["arrecadacao"] = arrecadacao
+
+    funcoes, total_funcao, _sem = _funcoes_do_anexo02(funcao_linhas)
+    resposta["saude_e_educacao"] = {
+        "saude": _area_cartao(
+            "Saúde", funcoes.get("Saúde"), total_funcao, populacao,
+            motivos_anexo["funcoes"],
+        ),
+        "educacao": _area_cartao(
+            "Educação", funcoes.get("Educação"), total_funcao,
+            populacao, motivos_anexo["funcoes"],
+        ),
+    }
+    resposta["minimos_educacao_saude"] = _minimos_cartao(
+        resumo, prep["bimestre"], motivos_anexo["resumo"]
+    )
+    resposta["comparacao_cidades_mesmo_porte"] = comparacao
+    resposta["ressalvas"] = [
+        "Dado autodeclarado pelo ente ao SICONFI; não é auditoria e "
+        "divergência não é prova de irregularidade.",
+        "Valores acumulados até o bimestre, não tempo real; "
+        "exercício em andamento não é o fechamento do ano.",
+        "Gasto por habitante maior ou menor não mede qualidade do "
+        "serviço; porte parecido não significa realidade parecida.",
+        "Mínimo constitucional é do exercício inteiro: o percentual "
+        "do bimestre é acompanhamento até o fechamento.",
+    ]
+    if prep["ano"] == hoje.year and prep["bimestre"] < 6:
+        alertas.append(
+            "Exercício em andamento: os valores são acumulados até o "
+            "bimestre, não o resultado final do ano."
+        )
+
+    motivos_parcial: list[str] = list(falhas)
+    if not arrecadacao["disponivel"]:
+        motivos_parcial.append("arrecadação indisponível no recorte")
+    for area in resposta["saude_e_educacao"].values():
+        if not area["disponivel"]:
+            motivos_parcial.append(f"{area['area'].lower()} indisponível no recorte")
+        elif area.get("por_habitante") is None:
+            motivos_parcial.append(
+                f"{area['area'].lower()} por habitante recusado sem população confiável"
+            )
+    for minimo in resposta["minimos_educacao_saude"]:
+        if not minimo["disponivel"]:
+            motivos_parcial.append(
+                f"mínimo de {minimo['minimo']} indisponível no recorte"
+            )
+    if incluir_pares and ente["esfera"] == "M" and not comparacao["comparavel"]:
+        motivos_parcial.append(
+            "comparação com cidades do mesmo porte recusada ou indisponível"
+        )
+    # Sem duplicar a mesma falha de anexo em vários motivos.
+    motivos_parcial = list(dict.fromkeys(motivos_parcial))
+    if motivos_parcial:
+        resposta["parcial"] = True
+        resposta["parcial_motivos"] = motivos_parcial
+    if falhas:
+        resposta["falhas_parciais"] = falhas
+
+    frases, compartilhável, markdown = _textos_cartao(resposta)
+    resposta["resumo_em_portugues_comum"] = frases
+    resposta["cartao_compartilhavel"] = compartilhável
+    resposta["cartao_markdown"] = markdown
+    return resposta
+
+
 def cobertura_e_metodologia() -> dict[str, Any]:
     """O que a fonte cobre, o frescor de cada relatório e os limites honestos."""
     return {
         "estado_do_projeto": (
             "Versão 0.9.0 (29/12/2026), publicada no PyPI e no registro "
-            "MCP com quinze ferramentas: projecao_fechamento_exercicio "
+            "MCP com quinze ferramentas; cartao_do_cidadao (issue #11) "
+            "implementado depois, aguardando a próxima release. "
+            "projecao_fechamento_exercicio "
             "(issue #9) e credibilidade_do_orcamento (issue #10), "
             "conferidas contra a API real, somadas a comparar_cidades "
             "(0.2.0), dependencia_transferencias (0.3.0), "
@@ -6196,6 +6965,7 @@ def cobertura_e_metodologia() -> dict[str, Any]:
             "cidades_do_mesmo_porte",
             "projecao_fechamento_exercicio",
             "credibilidade_do_orcamento",
+            "cartao_do_cidadao",
             "cobertura_e_metodologia",
         ],
         "fonte": montar_fonte(
@@ -6259,6 +7029,7 @@ def cobertura_e_metodologia() -> dict[str, Any]:
             "Cidades do mesmo porte seleciona pares pela população da lista oficial de entes (exercício declarado; conferido em 27/12/2026: 5.570 municípios, todos com população válida do mesmo exercício), na abrangência declarada (mesma UF por padrão, região ou Brasil) e faixa declarada (padrão 0,5× a 2×), ordenados pela proximidade populacional, com teto de pares e de tentativas. Cidade e pares no mesmo exercício e bimestre confirmados no extrato; posição contra mediana e quartis dos pares por indicador, só com pelo menos três pares comparáveis no indicador, denominador declarado e excluídos nomeados com motivo. A população de pareamento pode ser de exercício diferente do fiscal; o per capita usa a população do próprio relatório. População é o único critério: função regional, capitalidade e base econômica não são controladas, e posição é por valor, sem ranking de mérito.",
             "Projeção do fechamento do exercício é estatística e não oficial: três estimadores declarados (sazonalidade do ano anterior, ritmo médio e ritmo do último bimestre) viram cenários conservador/central/otimista lado a lado, nenhum como certeza; pessoal/RCL projeta a janela de 12 meses mês a mês e mínimos projetam o percentual do Anexo 14. Sem bimestre anterior ou sem ano anterior comparável, o cenário é recusado com motivo e os valores já entregues ficam; distância a limite só com recorte comparável, sem campo de diferença fora disso.",
             "Credibilidade do orçamento mede o erro da LOA com sinal nos exercícios fechados (6º bimestre confirmado no extrato): base inicial e base atualizada declaradas e nunca misturadas, créditos adicionais como variação líquida da dotação, funções cronicamente sub/superestimadas por critério declarado e pares do mesmo porte com mediana, quartis e denominador, sem ranking. Erro de previsão não é má gestão por si.",
+            "Cartão do cidadão compõe, numa resposta só e em português comum, arrecadação (Anexo 01), saúde e educação liquidadas por habitante (Anexo 02, população do próprio relatório), mínimos de educação/FUNDEB/saúde (Anexo 14) e mediana de cidades do mesmo porte no mesmo exercício e bimestre, com denominadores declarados e cartão curto compartilhável com link do projeto. Sem posição nem ranking de gestão; período não entregue e número ausente nunca viram zero, e mínimo em bimestre intermediário é acompanhamento, não fechamento do exercício.",
             "Cache longo por endpoint (dado bimestral), erro e vazio nunca cacheados; SICONFI_CACHE_SEGUNDOS=0 desliga.",
         ],
         "limitacoes": [

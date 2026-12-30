@@ -4,7 +4,8 @@ Oito ferramentas do MVP sobre o mapa anexo × pergunta provado no spike de
 validação da fonte, mais `comparar_cidades`,
 `dependencia_transferencias`, `ranking_municipios_uf`,
 `dinheiro_federal_na_cidade`, `cidades_do_mesmo_porte`,
-`projecao_fechamento_exercicio` e `credibilidade_do_orcamento`. A lógica vive em
+`projecao_fechamento_exercicio`, `credibilidade_do_orcamento` e
+`cartao_do_cidadao`. A lógica vive em
 `consultas.py`; aqui ficam só as descrições, o envelope de
 exportação/pedido de estrela e os transportes: stdio (padrão, clientes
 locais) e HTTP protegido opcional (`servidor_http.py`, com token por
@@ -94,6 +95,15 @@ Como usar:
   créditos adicionais líquidos, funções cronicamente sub/superestimadas
   e pares do mesmo porte sem ranking. Nunca misture as bases nem
   apresente erro de previsão como má gestão por si.
+- Para o retrato único compartilhável em linguagem simples, use
+  cartao_do_cidadao: arrecadação, saúde e educação por habitante,
+  mínimos do Anexo 14 e mediana de cidades do mesmo porte no mesmo
+  exercício e bimestre, com resumo em português comum e cartão curto
+  pronto para compartilhar (cartao_compartilhavel). Apresente o cartão
+  como veio, com fonte, período e denominadores; mediana não é ranking
+  de gestão, mínimo em bimestre intermediário não é fechamento do ano
+  e número indisponível vem com motivo — nunca vire zero nem calcule
+  por fora.
 - O dado é autodeclarado pelo ente ao SICONFI, não auditoria. Empenhado,
   liquidado e pago são etapas distintas; empenhado nunca é chamado de pago.
   Superávit de execução não é lucro e divergência entre anexos não é prova
@@ -573,6 +583,31 @@ def credibilidade_do_orcamento(
 @mcp.tool(
     annotations=LEITURA,
     description=(
+        "Cartão do cidadão: o orçamento em linguagem simples numa "
+        "resposta só — quanto arrecadou, saúde e educação por "
+        "habitante, mínimos de educação/FUNDEB/saúde do Anexo 14 e "
+        "mediana de cidades do mesmo porte no mesmo bimestre, com "
+        "fonte, denominadores e cartão curto compartilhável. Sem "
+        "ranking de gestão; ausência nunca vira zero. Aceita "
+        "formato='markdown' ou 'csv'."
+    ),
+)
+@_com_formato("cartao_do_cidadao")
+def cartao_do_cidadao(
+    codigo_ibge: str = "", nome: str = "", uf: str = "",
+    ano: int = 0, bimestre: int = 0, incluir_pares: bool = True,
+    abrangencia: str = "uf", limite_pares: int = 10,
+) -> dict[str, Any]:
+    return consultas.cartao_do_cidadao(
+        codigo_ibge=codigo_ibge, nome=nome, uf=uf, ano=ano,
+        bimestre=bimestre, incluir_pares=incluir_pares,
+        abrangencia=abrangencia, limite_pares=limite_pares,
+    )
+
+
+@mcp.tool(
+    annotations=LEITURA,
+    description=(
         "O que a fonte cobre e como este servidor trabalha: entes e relatórios "
         "do SICONFI (RREO, RGF, DCA, extrato de entregas), frescor, método do "
         "per capita e dos limites da LRF, e limites honestos (dado "
@@ -679,6 +714,29 @@ def roteiro_dinheiro_federal(cidade: str, uf: str = "") -> str:
         "território são recortes diferentes e vêm ao lado, sem "
         "diferença calculada por fora. Repasse a recusa e os motivos "
         "como vieram, sem linguagem acusatória."
+    )
+
+
+@mcp.prompt(
+    name="orcamento_em_linguagem_simples",
+    title="Orçamento da minha cidade em linguagem simples",
+    description="Cartão do cidadão compartilhável: arrecadação, saúde, educação, mínimos e cidades parecidas.",
+)
+def roteiro_cartao_cidadao(cidade: str, uf: str = "") -> str:
+    onde = f"{cidade}, {uf}" if uf else cidade
+    return (
+        f"Para o orçamento de {onde} em linguagem simples: resolva o "
+        "ente com buscar_ente (ambíguo devolve candidatos, nunca "
+        "escolha sozinho) e chame cartao_do_cidadao pelo código IBGE, "
+        "sem ano/bimestre para valer o último período entregue. "
+        "Apresente o resumo_em_portugues_comum e, se a pessoa quiser "
+        "compartilhar, o cartao_compartilhavel como veio, com fonte, "
+        "período, população e denominador dos pares. Mediana de "
+        "cidades parecidas não é ranking de melhor ou pior gestão; "
+        "mínimo em bimestre intermediário é acompanhamento, não o "
+        "fechamento do exercício; número indisponível vem com motivo "
+        "e nunca vira zero. Sem linguagem acusatória: retrato "
+        "descritivo, com as ressalvas da fonte."
     )
 
 
