@@ -5,7 +5,8 @@ validação da fonte, mais `comparar_cidades`,
 `dependencia_transferencias`, `ranking_municipios_uf`,
 `dinheiro_federal_na_cidade`, `cidades_do_mesmo_porte`,
 `projecao_fechamento_exercicio`, `credibilidade_do_orcamento`,
-`cartao_do_cidadao` e `para_onde_foi_meu_iptu`. A lógica vive em
+`cartao_do_cidadao`, `para_onde_foi_meu_iptu` e
+`pauta_audiencia_publica`. A lógica vive em
 `consultas.py`; aqui ficam só as descrições, o envelope de
 exportação/pedido de estrela e os transportes: stdio (padrão, clientes
 locais) e HTTP protegido opcional (`servidor_http.py`, com token por
@@ -111,6 +112,15 @@ Como usar:
   (por área e por tipo) separadas, sem somá-las — pessoal já está
   dentro de saúde e educação —, com exercício, bimestre e fonte.
   Categoria indisponível vem com motivo, nunca zero.
+- Para preparar audiência pública, sessão da Câmara ou reunião de
+  conselho, use pauta_audiencia_publica: até cinco perguntas para ler
+  em público, cada uma com evidência, comparação justa quando
+  comparável, fonte, período, limite do dado e documento a pedir,
+  mais pauta_markdown, cartao_compartilhavel e evidencias_csv.
+  Apresente as perguntas como pontos a esclarecer, sem acusação e sem
+  concluir irregularidade; comparação recusada vem sem diferença
+  percentual — não calcule por fora. Pauta vazia é declarada (nenhum
+  sinal relevante nos limiares), não prova de que está tudo certo.
 - O dado é autodeclarado pelo ente ao SICONFI, não auditoria. Empenhado,
   liquidado e pago são etapas distintas; empenhado nunca é chamado de pago.
   Superávit de execução não é lucro e divergência entre anexos não é prova
@@ -638,6 +648,32 @@ def para_onde_foi_meu_iptu(
 @mcp.tool(
     annotations=LEITURA,
     description=(
+        "Pauta de audiência pública: até cinco perguntas para ler em "
+        "audiência, Câmara ou conselho, de entregas, mínimos do "
+        "Anexo 14, limites da LRF, dependência, pares do mesmo "
+        "porte, projeção e credibilidade da LOA — com evidência, "
+        "comparação justa quando comparável, fonte, período, limite "
+        "e documento a pedir. Sem acusação; ausência nunca vira "
+        "zero. Aceita formato='markdown' ou 'csv'."
+    ),
+)
+@_com_formato("pauta_audiencia_publica")
+def pauta_audiencia_publica(
+    codigo_ibge: str = "", nome: str = "", uf: str = "",
+    ano: int = 0, bimestre: int = 0, incluir_pares: bool = True,
+    abrangencia: str = "uf", limite_pares: int = 10,
+    incluir_projecao_e_credibilidade: bool = True,
+) -> dict[str, Any]:
+    return consultas.pauta_audiencia_publica(
+        codigo_ibge=codigo_ibge, nome=nome, uf=uf, ano=ano,
+        bimestre=bimestre, incluir_pares=incluir_pares,
+        abrangencia=abrangencia, limite_pares=limite_pares,
+        incluir_projecao_e_credibilidade=incluir_projecao_e_credibilidade,
+    )
+
+@mcp.tool(
+    annotations=LEITURA,
+    description=(
         "O que a fonte cobre e como este servidor trabalha: entes e relatórios "
         "do SICONFI (RREO, RGF, DCA, extrato de entregas), frescor, método do "
         "per capita e dos limites da LRF, e limites honestos (dado "
@@ -797,6 +833,32 @@ def roteiro_iptu(cidade: str, uf: str = "", valor_iptu: str = "") -> str:
         "por habitante, que não é média por imóvel) e o bloco "
         "fonte; categoria indisponível vem com motivo e nunca vira "
         "zero."
+    )
+
+
+@mcp.prompt(
+    name="pauta_de_audiencia_publica",
+    title="Pauta de audiência pública da minha cidade",
+    description="Até cinco perguntas com evidência, fonte e documento a pedir, sem acusação.",
+)
+def roteiro_pauta(cidade: str, uf: str = "") -> str:
+    onde = f"{cidade}, {uf}" if uf else cidade
+    return (
+        f"Para a pauta de audiência pública de {onde}: resolva o ente "
+        "com buscar_ente (ambíguo devolve candidatos, nunca escolha "
+        "sozinho) e chame pauta_audiencia_publica pelo código IBGE, "
+        "sem ano/bimestre para valer o último período entregue. "
+        "Apresente a pauta_markdown como veio, ou o "
+        "cartao_compartilhavel para divulgar, mantendo fonte e "
+        "período. Cada pergunta é ponto a esclarecer, sem acusação e "
+        "sem concluir irregularidade; comparação recusada vem sem "
+        "diferença percentual e não deve ser calculada por fora. "
+        "Ausência de entrega ou de dado nunca vira zero e pode ser a "
+        "própria pergunta. Se a pauta vier vazia, diga que nenhum "
+        "sinal relevante cruzou os limiares declarados — isso não "
+        "prova que está tudo certo. Use o cruzamento_sugerido "
+        "(código IBGE) para Portal, Escola e Preço na Bomba, se "
+        "instalados; nenhum servidor chama o outro."
     )
 
 # ---------------------------------------------------------------- HTTP e execução

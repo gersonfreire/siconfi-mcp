@@ -7,6 +7,35 @@ novo sobe a minor, correção e documentação sobem a patch.
 
 ## [Não lançado]
 
+### Adicionado
+
+- `pauta_audiencia_publica` (issue #13): pauta pronta para audiência
+  pública, sessão da Câmara ou reunião de conselho — até cinco
+  perguntas em linguagem comum para ler em público, selecionadas por
+  limiares declarados dos sinais já calculáveis (entregas e prazos do
+  extrato; mínimos de educação/FUNDEB/saúde só do RREO Anexo 14;
+  limites da LRF do RGF Anexo 06, com simplificado/semestral
+  declarado; dependência de transferências do Anexo 01;
+  saúde/educação por habitante contra a mediana de cidades do mesmo
+  porte no mesmo exercício e bimestre; projeção estatística de
+  fechamento; credibilidade da LOA), cada uma com evidência numérica,
+  comparação justa só quando comparável (porte, período e
+  denominador declarados; sem comparabilidade, nenhum campo de
+  diferença percentual), fonte, exercício/período, limite do dado
+  autodeclarado e documento a pedir à gestão. Traz pauta completa em
+  Markdown, cartão textual compartilhável com fonte e período e CSV
+  das evidências, além da exportação Markdown/CSV do pacote e do
+  roteiro `pauta_de_audiencia_publica`. Nenhuma pergunta afirma
+  irregularidade: sinal é ponto a esclarecer; ausência de entrega ou
+  de dado nunca vira zero e pode virar pergunta de
+  transparência/prazo; sem sinal relevante nos limiares, a pauta vem
+  vazia e declarada. Cruzamento com Portal, Escola e Preço na Bomba
+  sugerido pelo código IBGE, sem um servidor chamar o outro.
+  Conferido contra a API real em 30/12/2026 (Vitória/ES, 2025/6º
+  bimestre: quatro perguntas — retificação do RREO, saúde e educação
+  por habitante acima da mediana de pares e função com erro crônico
+  contra a LOA).
+
 ## [0.11.0] - 2026-12-29
 
 ### Adicionado

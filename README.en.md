@@ -47,7 +47,9 @@ with seventeen tools: the eight initial MVP tools (0.1.0) plus
 `cidades_do_mesmo_porte` (0.7.0), `projecao_fechamento_exercicio`
 (issue #9) and `credibilidade_do_orcamento` (issue #10), from 0.9.0, and
 `cartao_do_cidadao` (issue #11), from 0.10.0, and
-`para_onde_foi_meu_iptu` (issue #12), from 0.11.0, with protected
+`para_onde_foi_meu_iptu` (issue #12), from 0.11.0 — plus
+`pauta_audiencia_publica` (issue #13), implemented on `main` and not
+yet released —, with protected
 HTTP and the client tests from 0.6.0, Patreon support from 0.6.1 and
 OAuth 2.1 authentication for hosted HTTP from 0.8.0. The citizen card
 was checked against the real API on 2026-12-29 (Vitória/ES, 2025/6th
@@ -65,7 +67,7 @@ package shared with the sibling projects is wired: Markdown/CSV `formato`
 with the source inside the content and partiality flagged, a star request
 in the response (once per session, on the fifth successful response;
 `SICONFI_PEDIDO_ESTRELA=0` disables it), structured `cruzamento_sugerido`
-by IBGE code and six prompts (roteiros; the fifth, for the citizen card, from 0.10.0, and the sixth, for the IPTU calculator, from 0.11.0). Patreon support is linked to the
+by IBGE code and seven prompts (roteiros; the fifth, for the citizen card, from 0.10.0, the sixth, for the IPTU calculator, from 0.11.0, and the seventh, for the public-hearing agenda, not yet released). Patreon support is linked to the
 repository through `.github/FUNDING.yml` (`patreon: gersonamorim`),
 released in 0.6.1, with GitHub Sponsorships already enabled. OAuth
 authentication for hosted HTTP (resource server, issue #8),
@@ -133,16 +135,22 @@ provider or in an MCP client running the full flow yet.
 11. “Where did my IPTU (property tax) go?” (estimated calculator: the
     bill amount split in the same proportion as the city's spending,
     by area and by type)
+12. “What questions do I take to my city's public hearing?” (agenda
+    with up to five questions carrying evidence, a fair comparison,
+    source and the document to request, with no accusation)
 
 ## Tools
 
-Seventeen tools (the eight MVP tools plus `comparar_cidades`, from
+Seventeen published tools, plus the not-yet-released agenda
+(the eight MVP tools plus `comparar_cidades`, from
 0.2.0, `dependencia_transferencias`, from 0.3.0,
 `ranking_municipios_uf`, from 0.4.0, `dinheiro_federal_na_cidade`,
 from 0.5.0, `cidades_do_mesmo_porte`, from 0.7.0,
 `projecao_fechamento_exercicio` and `credibilidade_do_orcamento`, from
 0.9.0, `cartao_do_cidadao`, issue #11, from 0.10.0, and
-`para_onde_foi_meu_iptu`, issue #12, from 0.11.0), following the
+`para_onde_foi_meu_iptu`, issue #12, from 0.11.0, and
+`pauta_audiencia_publica`, issue #13, on `main` awaiting release),
+following the
 sibling projects' conventions: a `fonte` (source) block in every response including errors, Markdown/CSV `formato`, declared
 partial failure, declared period and population, rich descriptions with a
 tested cap.
@@ -165,6 +173,7 @@ tested cap.
 | `credibilidade_do_orcamento` | Does the approved budget (LOA) match reality? Signed error of forecast revenue and fixed spending against actuals, by closed fiscal year and by function, initial and updated bases always separate, net additional credits, chronically under/overestimated functions and same-size peers with no ranking | available |
 | `cartao_do_cidadao` | Citizen card: the budget in plain language in a single answer — revenue collected, health and education per inhabitant, education/FUNDEB/health minimums from Annex 14 and the median of similar-sized cities in the same bimester, with source, denominators and a short shareable card, plus Markdown/CSV; no management ranking, missing data never becomes zero | available |
 | `para_onde_foi_meu_iptu` | Where did my IPTU go: estimated calculator that splits the informed bill amount — or, with no amount, the declared per-inhabitant average of the 12-month net IPTU (Annex 03; per inhabitant, not per property) — in the same proportion as the fiscal year/bimester's liquidated spending, in two readings that are never added together: by area (health, education, special charges including debt, other areas; Annex 02) and by type (personnel, debt as interest plus amortization, other spending; Annex 01), with method, explicit fiscal year/source and a shareable text, plus Markdown/CSV; declared estimate, not tracking, missing data never becomes zero | available |
+| `pauta_audiencia_publica` | Public-hearing agenda: up to five questions to read at a hearing, council session or board meeting, selected by declared thresholds from filings/deadlines, education/FUNDEB/health minimums from Annex 14, LRF limits, transfer dependence, health/education per inhabitant against the median of similar-sized cities, closing projection and budget credibility — each with numeric evidence, a fair comparison only when comparable (size, period and denominator; without comparability, no difference field), source, fiscal year/period, the self-declared data limit and the document to request, plus a full Markdown agenda, a shareable card and an evidence CSV; no question asserts wrongdoing, missing data becomes a transparency/deadline question and never zero, and with no relevant signal the agenda comes back empty and declared | on `main`, awaiting release |
 | `cobertura_e_metodologia` | What the source covers, freshness, honest limits and official link | **available** |
 
 ## Honest limits

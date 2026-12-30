@@ -5,7 +5,8 @@ Oito ferramentas do MVP sobre o mapa anexo × pergunta provado no spike
 `dependencia_transferencias`, `ranking_municipios_uf`,
 `dinheiro_federal_na_cidade`, `cidades_do_mesmo_porte`,
 `projecao_fechamento_exercicio`, `credibilidade_do_orcamento`,
-`cartao_do_cidadao` e `para_onde_foi_meu_iptu`:
+`cartao_do_cidadao`, `para_onde_foi_meu_iptu` e
+`pauta_audiencia_publica`:
 comparação lado a lado, quanto da receita vem de transferências, o
 ranking dos municípios de uma UF com denominador declarado, o dinheiro
 federal declarado pelo ente, os pares automáticos de população próxima
@@ -35,7 +36,9 @@ Regras que atravessam todas:
 
 from __future__ import annotations
 
+import csv
 import datetime as dt
+import io
 import math
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
@@ -7548,12 +7551,1258 @@ def _textos_iptu(resposta: dict[str, Any]) -> tuple[list[str], str]:
     return frases, "\n".join(linhas)
 
 
+
+# --------------------------------------- pauta de audiência pública
+#
+# Instrumento de controle social (issue #13): até cinco perguntas para
+# ler em audiência pública, sessão da Câmara ou reunião de conselho,
+# cada uma com evidência numérica, comparação justa quando comparável,
+# fonte, exercício/período, limite do dado autodeclarado e documento a
+# pedir. Composição dos sinais já calculáveis (entregas, mínimos do
+# Anexo 14, limites da LRF, dependência de transferências, saúde e
+# educação por habitante contra a mediana de pares, projeção de
+# fechamento e credibilidade da LOA), sem conta fiscal nova e sem
+# acusação: sinal é ponto a esclarecer, ausência nunca vira zero e
+# diferença percentual só sai com recorte comparável declarado.
+
+
+def _comparacao_pauta(
+    pares: dict[str, Any] | None,
+    indicador: str,
+    ano: int,
+    bimestre: int,
+    motivo_sem_mediana: str,
+) -> dict[str, Any]:
+    """Mediana de pares do mesmo porte, ou recusa sem campo de diferença."""
+    if not pares or "erro" in pares:
+        return {
+            "comparavel": False,
+            "motivos_recusa": [
+                (pares or {}).get("erro")
+                or "comparação com cidades do mesmo porte não coletada "
+                "nesta pauta"
+            ],
+            "leitura": (
+                "Sem comparabilidade declarada, nenhuma diferença "
+                "percentual é apresentada."
+            ),
+        }
+    linha = next(
+        (
+            item
+            for item in pares.get("posicao_por_indicador") or []
+            if item.get("indicador") == indicador
+        ),
+        None,
+    )
+    if linha is None or linha.get("posicao_recusada"):
+        return {
+            "comparavel": False,
+            "motivos_recusa": (linha or {}).get("motivos_recusa")
+            or [motivo_sem_mediana],
+            "leitura": (
+                "Sem comparabilidade declarada, nenhuma diferença "
+                "percentual é apresentada."
+            ),
+        }
+    selecao = pares.get("selecao") or {}
+    denominador = pares.get("denominador") or {}
+    comparacao: dict[str, Any] = {
+        "comparavel": True,
+        "criterio_pareamento": selecao.get("criterio"),
+        "abrangencia": selecao.get("abrangencia"),
+        "abrangencia_descricao": selecao.get("abrangencia_descricao"),
+        "faixa_populacao": selecao.get("faixa_populacao"),
+        "exercicio": ano,
+        "bimestre": bimestre,
+        "periodo": _periodo_comum(ano, bimestre),
+        "denominador": {
+            "candidatos_na_faixa": denominador.get("candidatos_na_faixa"),
+            "pares_tentados": denominador.get("pares_tentados"),
+            "pares_incluidos": denominador.get("pares_incluidos"),
+            "pares_incluidos_no_indicador": linha.get(
+                "pares_incluidos_no_indicador"
+            ),
+            "pares_excluidos_no_indicador": linha.get(
+                "pares_excluidos_no_indicador"
+            ),
+        },
+        "valor_cidade": linha.get("valor_cidade"),
+        "mediana_pares": linha.get("mediana_pares"),
+        "unidade": linha.get("unidade"),
+        "leitura": (
+            "Mediana de municípios de população próxima que entregaram "
+            "o mesmo exercício e bimestre; população é o único critério "
+            "de pareamento. Mediana não é ranking de gestão."
+        ),
+    }
+    # Percentual só quando a coleta o calculou sobre recorte comparável;
+    # indicador em percentual usa pontos percentuais, nunca os dois.
+    if linha.get("diferenca_percentual_vs_mediana") is not None:
+        comparacao["diferenca_percentual_vs_mediana"] = linha[
+            "diferenca_percentual_vs_mediana"
+        ]
+    if linha.get("diferenca_pontos_percentuais_vs_mediana") is not None:
+        comparacao["diferenca_pontos_percentuais_vs_mediana"] = linha[
+            "diferenca_pontos_percentuais_vs_mediana"
+        ]
+    return comparacao
+
+
+def _textos_pauta(resposta: dict[str, Any]) -> tuple[str, str, str]:
+    """Pauta completa em Markdown, cartão compartilhável e CSV de evidências."""
+    ente = resposta["ente"]
+    onde = f"{ente['nome']}/{ente['uf']}" if ente.get("uf") else str(ente["nome"])
+    periodo = resposta["periodo"]
+    titulo = f"Pauta de audiência pública — {onde}"
+    perguntas = resposta["perguntas"]
+    linhas = [
+        f"## {titulo}",
+        "",
+        f"**Período dos dados:** {periodo}.",
+        "",
+        "Perguntas para esclarecer, sem acusação: cada sinal abaixo é um "
+        "ponto a perguntar à gestão, com a evidência, a fonte e o "
+        "documento que ajuda a responder. Dado declarado pelo próprio "
+        "ente ao SICONFI; não é auditoria.",
+        "",
+    ]
+    if not perguntas:
+        linhas += [
+            "Nenhum sinal relevante foi selecionado neste recorte pelos "
+            "critérios declarados da pauta. Isso não prova que está tudo "
+            "certo: significa só que mínimos, limites, dependência, "
+            "entregas, comparação com pares, projeção e credibilidade "
+            "não cruzaram os limiares de pergunta neste período.",
+            "",
+        ]
+    for pergunta in perguntas:
+        linhas += [
+            f"### {pergunta['ordem']}. {pergunta['pergunta_para_ler']}",
+            "",
+            f"- **Por que perguntar:** {pergunta['por_que_perguntar']}",
+            f"- **Evidência:** {pergunta['evidencia']['resumo']}",
+        ]
+        comparacao = pergunta["comparacao_justa"]
+        if comparacao.get("comparavel"):
+            denominador = comparacao["denominador"]
+            linhas.append(
+                "- **Comparação justa:** mediana de "
+                f"{denominador.get('pares_incluidos_no_indicador')} pares "
+                "do mesmo porte incluídos no indicador "
+                f"({comparacao.get('abrangencia_descricao')}; faixa "
+                f"{comparacao.get('faixa_populacao')}), mesmo exercício "
+                f"e bimestre: mediana {comparacao.get('mediana_pares')} "
+                f"{comparacao.get('unidade') or ''}. Mediana não é "
+                "ranking de gestão."
+            )
+        else:
+            linhas.append(
+                "- **Comparação justa:** sem mediana comparável neste "
+                "recorte ("
+                + "; ".join(comparacao.get("motivos_recusa") or [])
+                + "); nenhuma diferença percentual é apresentada."
+            )
+        linhas += [
+            f"- **Fonte e período:** {pergunta['fonte']} — "
+            f"{pergunta['periodo']}.",
+            f"- **Limite do dado:** {pergunta['limite_do_dado']}",
+            f"- **Documento a pedir:** {pergunta['documento_a_pedir']}",
+            "",
+        ]
+    if resposta.get("sinais_indisponiveis"):
+        linhas += ["**Sinais indisponíveis neste recorte** (ausência nunca vira zero):", ""]
+        linhas += [f"- {sinal}" for sinal in resposta["sinais_indisponiveis"]]
+        linhas.append("")
+    linhas += [
+        "> Fonte: SICONFI (Secretaria do Tesouro Nacional), dados "
+        "declarados pelo próprio ente; não é auditoria nem tempo real. "
+        "Ausência de entrega ou de dado nunca é zero.",
+        "",
+        f"Projeto: <{LINK_PROJETO}>",
+    ]
+    markdown = "\n".join(linhas) + "\n"
+
+    cartao_linhas = [titulo, f"Período: {periodo}."]
+    if perguntas:
+        cartao_linhas += [
+            f"{p['ordem']}. {p['pergunta_para_ler']}" for p in perguntas
+        ]
+    else:
+        cartao_linhas.append(
+            "Nenhum sinal relevante selecionado neste recorte pelos "
+            "critérios da pauta; isso não prova que está tudo certo."
+        )
+    cartao_linhas += [
+        "Fonte: SICONFI (Tesouro Nacional), dado declarado pelo ente; "
+        "não é auditoria. Perguntas para esclarecer, sem acusação.",
+        f"Pauta gerada com o projeto aberto: {LINK_PROJETO}",
+    ]
+    cartao = "\n".join(cartao_linhas)
+
+    saida = io.StringIO()
+    escritor = csv.writer(saida, lineterminator="\n")
+    escritor.writerow(
+        [
+            "ordem", "tema", "pergunta_para_ler", "indicador", "valor",
+            "unidade", "mediana_pares", "diferenca_percentual_vs_mediana",
+            "diferenca_pontos_percentuais_vs_mediana", "fonte",
+            "exercicio", "periodo", "documento_a_pedir",
+        ]
+    )
+    for pergunta in perguntas:
+        evidencia = pergunta["evidencia"]
+        comparacao = pergunta["comparacao_justa"]
+        escritor.writerow(
+            [
+                pergunta["ordem"],
+                pergunta["tema"],
+                pergunta["pergunta_para_ler"],
+                evidencia.get("indicador") or "",
+                "" if evidencia.get("valor") is None else evidencia["valor"],
+                evidencia.get("unidade") or "",
+                comparacao.get("mediana_pares", "")
+                if comparacao.get("comparavel")
+                else "",
+                comparacao.get("diferenca_percentual_vs_mediana", "")
+                if comparacao.get("comparavel")
+                else "",
+                comparacao.get(
+                    "diferenca_pontos_percentuais_vs_mediana", ""
+                )
+                if comparacao.get("comparavel")
+                else "",
+                pergunta["fonte"],
+                pergunta["exercicio"],
+                pergunta["periodo"],
+                pergunta["documento_a_pedir"],
+            ]
+        )
+    return markdown, cartao, saida.getvalue()
+
+
+def pauta_audiencia_publica(
+    codigo_ibge: str = "",
+    nome: str = "",
+    uf: str = "",
+    ano: int = 0,
+    bimestre: int = 0,
+    incluir_pares: bool = True,
+    abrangencia: str = "uf",
+    limite_pares: int = 10,
+    incluir_projecao_e_credibilidade: bool = True,
+    *,
+    cliente: ClienteSiconfi | None = None,
+    hoje: dt.date | None = None,
+) -> dict[str, Any]:
+    """Até cinco perguntas com evidência para audiência pública.
+
+    Sinais selecionados por limiares declarados na resposta; pergunta
+    nenhuma afirma irregularidade. Período não entregue vira pergunta
+    de transparência/prazo, sem número fiscal. Sem sinal relevante, a
+    pauta vem vazia e declarada — nunca preenchida com chute.
+    """
+    cliente = cliente or cliente_padrao()
+    hoje = hoje or _hoje()
+    cartao = cartao_do_cidadao(
+        codigo_ibge=codigo_ibge, nome=nome, uf=uf, ano=ano,
+        bimestre=bimestre, incluir_pares=False, cliente=cliente, hoje=hoje,
+    )
+    if "erro" in cartao:
+        return cartao
+    ente = cartao["ente"]
+    ano_resolvido = int(cartao["exercicio"])
+    bimestre_resolvido = int(cartao["bimestre"])
+    periodo = _periodo_comum(ano_resolvido, bimestre_resolvido)
+    orgao = "a prefeitura" if ente["esfera"] == "M" else "o governo"
+    falhas: list[str] = list(cartao.get("falhas_parciais") or [])
+    sinais_indisponiveis: list[str] = []
+    notas: list[str] = []
+    consultas_fonte: list[Any] = list(
+        (cartao.get("fonte") or {}).get("consultas") or []
+    )
+
+    def coletar(rotulo: str, funcao: Any) -> dict[str, Any] | None:
+        try:
+            resultado = funcao()
+        except ErroFonte as exc:
+            falhas.append(f"{rotulo} indisponível: {exc}")
+            sinais_indisponiveis.append(
+                f"{rotulo}: falha na fonte ({exc}); nenhum número "
+                "estimado no lugar"
+            )
+            return None
+        consultas_fonte.extend(
+            (resultado.get("fonte") or {}).get("consultas") or []
+        )
+        if "erro" in resultado:
+            sinais_indisponiveis.append(f"{rotulo}: {resultado['erro']}")
+            return None
+        return resultado
+
+    entregas = coletar(
+        "Entregas e prazos",
+        lambda: entregas_e_prazos(
+            codigo_ibge=ente["codigo_ibge"], ano=ano_resolvido,
+            cliente=cliente, hoje=hoje,
+        ),
+    )
+    entregue = bool(cartao.get("entregue"))
+    dependencia = limites = pares = projecao = credibilidade = None
+    if entregue:
+        dependencia = coletar(
+            "Dependência de transferências",
+            lambda: dependencia_transferencias(
+                codigo_ibge=ente["codigo_ibge"], ano=ano_resolvido,
+                bimestre=bimestre_resolvido, cliente=cliente, hoje=hoje,
+            ),
+        )
+        limites = coletar(
+            "Limites da LRF",
+            lambda: limites_lrf(
+                codigo_ibge=ente["codigo_ibge"], ano=ano_resolvido,
+                cliente=cliente, hoje=hoje,
+            ),
+        )
+        if incluir_pares and ente["esfera"] == "M":
+            pares = coletar(
+                "Cidades do mesmo porte",
+                lambda: cidades_do_mesmo_porte(
+                    codigo_ibge=ente["codigo_ibge"], ano=ano_resolvido,
+                    bimestre=bimestre_resolvido, abrangencia=abrangencia,
+                    limite_pares=limite_pares, cliente=cliente, hoje=hoje,
+                ),
+            )
+        elif incluir_pares:
+            notas.append(
+                "Cidades do mesmo porte: comparação de pares é de "
+                f"município; o ente é {ente['esfera_nome']}, então a "
+                "pauta sai sem mediana de pares"
+            )
+        else:
+            notas.append(
+                "Cidades do mesmo porte: comparação não pedida "
+                "(incluir_pares=false); nenhuma mediana é apresentada"
+            )
+        if incluir_projecao_e_credibilidade:
+            if bimestre_resolvido < 6:
+                projecao = coletar(
+                    "Projeção de fechamento",
+                    lambda: projecao_fechamento_exercicio(
+                        codigo_ibge=ente["codigo_ibge"], ano=ano_resolvido,
+                        bimestre=bimestre_resolvido, cliente=cliente,
+                        hoje=hoje,
+                    ),
+                )
+            else:
+                notas.append(
+                    "Projeção de fechamento: o exercício já fechou no "
+                    "6º bimestre entregue; projeção não se aplica"
+                )
+            ano_credibilidade = (
+                ano_resolvido if bimestre_resolvido == 6
+                else ano_resolvido - 1
+            )
+            credibilidade = coletar(
+                "Credibilidade do orçamento",
+                lambda: credibilidade_do_orcamento(
+                    codigo_ibge=ente["codigo_ibge"], anos=3,
+                    ano_final=ano_credibilidade, limite_pares=0,
+                    cliente=cliente, hoje=hoje,
+                ),
+            )
+        else:
+            notas.append(
+                "Projeção de fechamento e credibilidade do orçamento: "
+                "não pedidos (incluir_projecao_e_credibilidade=false)"
+            )
+
+    candidatas: list[dict[str, Any]] = []
+
+    def pergunta(
+        pontos: int,
+        tema: str,
+        texto: str,
+        por_que: str,
+        evidencia: dict[str, Any],
+        comparacao: dict[str, Any],
+        fonte: str,
+        periodo_pergunta: str,
+        limite: str,
+        documento: str,
+    ) -> None:
+        candidatas.append(
+            {
+                "_pontos": pontos,
+                "tema": tema,
+                "prioridade_sugerida": (
+                    "alta" if pontos >= 80 else "media" if pontos >= 50
+                    else "acompanhamento"
+                ),
+                "pergunta_para_ler": texto,
+                "por_que_perguntar": por_que,
+                "evidencia": evidencia,
+                "comparacao_justa": comparacao,
+                "fonte": fonte,
+                "exercicio": ano_resolvido,
+                "periodo": periodo_pergunta,
+                "limite_do_dado": limite,
+                "documento_a_pedir": documento,
+                "ponto_a_esclarecer": True,
+            }
+        )
+
+    sem_mediana = {
+        "comparavel": False,
+        "motivos_recusa": [
+            "mediana de pares não calculada para este sinal nesta "
+            "pauta; a referência da pergunta é a declarada na evidência"
+        ],
+        "leitura": (
+            "Sem comparabilidade declarada, nenhuma diferença "
+            "percentual é apresentada."
+        ),
+    }
+    limite_autodeclarado = (
+        "Dado declarado pelo próprio ente ao SICONFI, não auditoria; "
+        "retificação posterior pode mudar o número."
+    )
+
+    # ---- entregas: ausência, atraso e retificação do período mais recente
+    if entregas:
+        for relatorio in entregas.get("relatorios") or []:
+            periodos = relatorio.get("periodos") or []
+            faltantes = [
+                p for p in periodos if p.get("situacao") == "nao_entregue"
+            ]
+            if faltantes:
+                nomes = ", ".join(
+                    f"período {p['periodo']}" for p in faltantes
+                )
+                pergunta(
+                    100,
+                    "entregas_e_transparencia",
+                    f"Quando {orgao} vai entregar e publicar o "
+                    f"{relatorio['relatorio']} de {nomes} de "
+                    f"{ano_resolvido}, e qual é o cronograma até lá?",
+                    "Sem a entrega, a população não tem o número oficial "
+                    "do período para acompanhar; ausência não é zero.",
+                    {
+                        "indicador": f"{relatorio['relatorio']}_nao_entregue",
+                        "valor": None,
+                        "unidade": "períodos sem entrega registrada",
+                        "periodos_sem_entrega": [
+                            p["periodo"] for p in faltantes
+                        ],
+                        "prazos_referencia": [
+                            p.get("prazo_referencia") for p in faltantes
+                        ],
+                        "resumo": (
+                            f"{relatorio['relatorio']} ({nomes} de "
+                            f"{ano_resolvido}) não consta no extrato de "
+                            "entregas após o prazo de referência "
+                            "declarado; nenhum número fiscal é "
+                            "apresentado no lugar."
+                        ),
+                    },
+                    dict(sem_mediana),
+                    "SICONFI, extrato de entregas do Executivo",
+                    f"exercício de {ano_resolvido}",
+                    "O prazo é referência declarada (RREO/RGF até 30 "
+                    "dias após o período; DCA até 30 de abril do ano "
+                    "seguinte); exceções por poder/porte podem existir "
+                    "e são justamente o esclarecimento a pedir. "
+                    + limite_autodeclarado,
+                    "Extrato de entregas atualizado, cronograma de "
+                    "entrega/publicação e justificativa do atraso, se "
+                    "houver.",
+                )
+                continue
+            recentes = [
+                p for p in periodos if p.get("entregue")
+            ]
+            if recentes:
+                recente = max(recentes, key=lambda p: p["periodo"])
+                atraso = recente.get("atraso_dias")
+                if recente.get("situacao") == "retificado":
+                    pergunta(
+                        60,
+                        "entregas_e_transparencia",
+                        f"O que mudou na retificação do "
+                        f"{relatorio['relatorio']} do período "
+                        f"{recente['periodo']} de {ano_resolvido}, e "
+                        "quais números a população deve usar agora?",
+                        "Retificação muda o número vigente; quem "
+                        "acompanhou a versão anterior precisa saber o "
+                        "que foi corrigido.",
+                        {
+                            "indicador": f"{relatorio['relatorio']}_retificado",
+                            "valor": None,
+                            "unidade": "retificação registrada",
+                            "data_retificacao": recente.get("data_entrega"),
+                            "resumo": (
+                                f"{relatorio['relatorio']} do período "
+                                f"{recente['periodo']} de "
+                                f"{ano_resolvido} consta retificado em "
+                                f"{recente.get('data_entrega')}; a data "
+                                "da entrega original não fica no extrato."
+                            ),
+                        },
+                        dict(sem_mediana),
+                        "SICONFI, extrato de entregas do Executivo",
+                        f"período {recente['periodo']} de {ano_resolvido}",
+                        limite_autodeclarado,
+                        "Nota explicativa da retificação com os itens "
+                        "alterados e os valores antes/depois.",
+                    )
+                elif isinstance(atraso, (int, float)) and atraso > 0:
+                    pergunta(
+                        55,
+                        "entregas_e_transparencia",
+                        f"O {relatorio['relatorio']} do período "
+                        f"{recente['periodo']} de {ano_resolvido} foi "
+                        f"entregue {int(atraso)} dias após o prazo de "
+                        "referência: o que causou o atraso e como ele "
+                        "não se repete no próximo período?",
+                        "Entrega atrasada atrasa o acompanhamento "
+                        "público do orçamento.",
+                        {
+                            "indicador": f"{relatorio['relatorio']}_atraso_dias",
+                            "valor": atraso,
+                            "unidade": "dias após o prazo de referência",
+                            "data_entrega": recente.get("data_entrega"),
+                            "prazo_referencia": recente.get(
+                                "prazo_referencia"
+                            ),
+                            "resumo": (
+                                f"{relatorio['relatorio']} do período "
+                                f"{recente['periodo']} de "
+                                f"{ano_resolvido} entregue em "
+                                f"{recente.get('data_entrega')}, "
+                                f"{int(atraso)} dias após o prazo de "
+                                "referência declarado."
+                            ),
+                        },
+                        dict(sem_mediana),
+                        "SICONFI, extrato de entregas do Executivo",
+                        f"período {recente['periodo']} de {ano_resolvido}",
+                        "Prazo de referência declarado, sem exceções "
+                        "por poder/porte provadas. "
+                        + limite_autodeclarado,
+                        "Cronograma de fechamento e entrega dos "
+                        "próximos relatórios, com responsável e data.",
+                    )
+
+    if not entregue:
+        # Sem RREO entregue, nenhum número fiscal entra: só transparência.
+        if not candidatas:
+            situacao = cartao.get("situacao")
+            texto_situacao = {
+                "ainda_nao_venceu": "o período ainda não terminou",
+                "dentro_do_prazo": "o período terminou, mas ainda está "
+                "dentro do prazo de entrega",
+            }.get(situacao, str(situacao))
+            pergunta(
+                90,
+                "entregas_e_transparencia",
+                f"Qual é a data prevista para {orgao} entregar e "
+                f"publicar os números do {periodo}?",
+                "A pauta deste período depende da entrega; sem ela, "
+                "nenhum número fiscal é apresentado.",
+                {
+                    "indicador": "rreo_situacao",
+                    "valor": None,
+                    "unidade": "situação no extrato de entregas",
+                    "situacao": situacao,
+                    "periodos_entregues": cartao.get("periodos_entregues"),
+                    "resumo": (
+                        f"RREO do {periodo} sem entrega registrada: "
+                        f"{texto_situacao}. Ausência não é zero."
+                    ),
+                },
+                dict(sem_mediana),
+                "SICONFI, extrato de entregas do Executivo",
+                periodo,
+                limite_autodeclarado,
+                "Cronograma de entrega e publicação do relatório.",
+            )
+    else:
+        # ---- mínimos de educação/FUNDEB/saúde (só Anexo 14)
+        for minimo in cartao.get("minimos_educacao_saude") or []:
+            aplicado = minimo.get("percentual_aplicado_ate_bimestre")
+            minimo_pct = minimo.get("percentual_minimo_exercicio")
+            if not minimo.get("disponivel") or aplicado is None:
+                sinais_indisponiveis.append(
+                    f"Mínimo de {minimo['minimo']}: "
+                    + str(
+                        minimo.get("motivo_indisponivel")
+                        or "percentual ausente no Anexo 14"
+                    )
+                )
+                pergunta(
+                    85,
+                    "minimos_educacao_saude",
+                    f"Onde a população confere o percentual aplicado "
+                    f"no mínimo de {minimo['minimo'].lower()} no "
+                    f"{periodo}, já que ele não consta no Anexo 14 "
+                    "entregue?",
+                    "Sem o percentual do Anexo 14, o mínimo não pode "
+                    "ser acompanhado pela fonte oficial; ausência não "
+                    "é zero nem descumprimento apurado.",
+                    {
+                        "indicador": f"minimo_{minimo['chave']}_percentual",
+                        "valor": None,
+                        "unidade": "% aplicado até o bimestre",
+                        "resumo": (
+                            f"Mínimo de {minimo['minimo']}: percentual "
+                            "indisponível no Anexo 14 entregue "
+                            f"({minimo.get('motivo_curto') or 'sem valor'}); "
+                            "nenhum percentual é estimado."
+                        ),
+                    },
+                    dict(sem_mediana),
+                    "SICONFI, RREO Anexo 14 (resumo e mínimos)",
+                    periodo,
+                    "Mínimos de educação e saúde só constam no Anexo "
+                    "14; no demonstrativo simplificado ele pode voltar "
+                    "vazio. " + limite_autodeclarado,
+                    "Demonstrativo do mínimo (educação/FUNDEB/saúde) "
+                    "do período, com base de cálculo e percentual "
+                    "aplicado.",
+                )
+                continue
+            if minimo_pct is None:
+                continue
+            margem = round(aplicado - minimo_pct, 2)
+            abaixo = aplicado < minimo_pct
+            if abaixo or margem < 2:
+                fechamento = bimestre_resolvido == 6
+                pergunta(
+                    95 if abaixo and fechamento else 80 if abaixo else 50,
+                    "minimos_educacao_saude",
+                    (
+                        f"No fechamento de {ano_resolvido}, o mínimo "
+                        f"de {minimo['minimo'].lower()} ficou em "
+                        f"{_percentual_texto(aplicado)}, abaixo dos "
+                        f"{_percentual_texto(minimo_pct)} do ano: qual "
+                        "é a explicação e o plano de recomposição?"
+                        if abaixo and fechamento
+                        else f"Até o {periodo}, o mínimo de "
+                        f"{minimo['minimo'].lower()} está em "
+                        f"{_percentual_texto(aplicado)} contra "
+                        f"{_percentual_texto(minimo_pct)} do ano "
+                        "inteiro: qual é o plano para fechar o "
+                        "exercício cumprindo o mínimo?"
+                        if abaixo
+                        else f"O mínimo de {minimo['minimo'].lower()} "
+                        f"está em {_percentual_texto(aplicado)}, só "
+                        f"{_percentual_texto(margem).replace('%', ' pontos percentuais')} "
+                        f"acima dos {_percentual_texto(minimo_pct)} do "
+                        "ano: que margem de segurança existe até o "
+                        "fechamento?"
+                    ),
+                    "Mínimo é do exercício inteiro; bimestre "
+                    "intermediário abaixo dele é acompanhamento, não "
+                    "fechamento, e a pergunta é sobre o plano.",
+                    {
+                        "indicador": f"minimo_{minimo['chave']}_percentual",
+                        "valor": aplicado,
+                        "unidade": "% aplicado até o bimestre",
+                        "percentual_minimo_exercicio": minimo_pct,
+                        "margem_pontos_percentuais": margem,
+                        "valor_apurado": minimo.get("valor_apurado"),
+                        "resumo": minimo["leitura"],
+                    },
+                    dict(sem_mediana),
+                    "SICONFI, RREO Anexo 14 (resumo e mínimos)",
+                    periodo,
+                    "Percentual calculado pela fonte sobre a base de "
+                    "cada mínimo; " + limite_autodeclarado,
+                    "Plano de aplicação até o fechamento e "
+                    "demonstrativo do mínimo com a base de cálculo.",
+                )
+
+        # ---- limites da LRF (RGF Anexo 06)
+        if limites is None:
+            pass
+        elif not limites.get("entregue"):
+            sinais_indisponiveis.append(
+                "Limites da LRF: RGF do exercício sem entrega no "
+                "recorte consultado; nenhum percentual é apresentado"
+            )
+        else:
+            periodo_rgf = (
+                f"{limites.get('periodo')}º "
+                + (
+                    "semestre"
+                    if limites.get("periodicidade") == "S"
+                    else "quadrimestre"
+                )
+                + f" de {ano_resolvido} "
+                f"({limites.get('tipo_demonstrativo')})"
+            )
+            pessoal = limites.get("despesa_com_pessoal") or {}
+            pct_pessoal = pessoal.get("percentual_sobre_rcl_ajustada")
+            alerta_pct = (pessoal.get("limite_de_alerta") or {}).get(
+                "percentual"
+            )
+            situacao_pessoal = pessoal.get("situacao")
+            perto_alerta = (
+                pct_pessoal is not None
+                and alerta_pct is not None
+                and situacao_pessoal == "abaixo_da_faixa_de_alerta"
+                and alerta_pct - pct_pessoal <= 3
+            )
+            if pct_pessoal is not None and (
+                situacao_pessoal
+                in (
+                    "acima_do_limite_maximo",
+                    "acima_do_limite_prudencial",
+                    "na_faixa_de_alerta",
+                )
+                or perto_alerta
+            ):
+                rotulo_situacao = {
+                    "acima_do_limite_maximo": "acima do limite máximo",
+                    "acima_do_limite_prudencial": "acima do limite "
+                    "prudencial",
+                    "na_faixa_de_alerta": "na faixa de alerta",
+                }.get(
+                    situacao_pessoal,
+                    "perto da faixa de alerta",
+                )
+                pergunta(
+                    95
+                    if situacao_pessoal == "acima_do_limite_maximo"
+                    else 85
+                    if situacao_pessoal == "acima_do_limite_prudencial"
+                    else 70,
+                    "limites_lrf",
+                    f"A despesa com pessoal está em "
+                    f"{_percentual_texto(pct_pessoal)} da receita "
+                    f"corrente líquida ajustada, {rotulo_situacao} da "
+                    f"LRF: quais medidas {orgao} vai adotar e em que "
+                    "prazo?",
+                    "Pessoal é a maior despesa rígida; a faixa em que "
+                    "o percentual está muda o que a LRF permite fazer.",
+                    {
+                        "indicador": "pessoal_percentual_rcl_ajustada",
+                        "valor": pct_pessoal,
+                        "unidade": "% sobre a RCL ajustada",
+                        "situacao": situacao_pessoal,
+                        "limite_maximo_percentual": (
+                            pessoal.get("limite_maximo") or {}
+                        ).get("percentual"),
+                        "limite_prudencial_percentual": (
+                            pessoal.get("limite_prudencial") or {}
+                        ).get("percentual"),
+                        "limite_de_alerta_percentual": alerta_pct,
+                        "resumo": (
+                            f"Pessoal em {_percentual_texto(pct_pessoal)} "
+                            "da RCL ajustada "
+                            f"({rotulo_situacao}); limite máximo de "
+                            f"{_percentual_texto((pessoal.get('limite_maximo') or {}).get('percentual'))} "
+                            "no mesmo RGF."
+                        ),
+                    },
+                    _comparacao_pauta(
+                        pares, "pessoal_percentual_rcl",
+                        ano_resolvido, bimestre_resolvido,
+                        "mediana de pessoal dos pares indisponível "
+                        "neste recorte",
+                    ),
+                    "SICONFI, RGF Anexo 06 (limites da LRF)",
+                    periodo_rgf,
+                    "Percentual da fonte sobre a RCL ajustada do "
+                    "mesmo período do RGF, que pode fechar em data "
+                    "diferente do bimestre do RREO. "
+                    + limite_autodeclarado,
+                    "Relatório de Gestão Fiscal do período e plano "
+                    "de adequação com medidas e prazos, se houver.",
+                )
+            divida = limites.get("divida_consolidada_liquida") or {}
+            if divida.get("situacao") == "acima_do_limite_maximo":
+                pergunta(
+                    90,
+                    "limites_lrf",
+                    "A dívida consolidada líquida está em "
+                    f"{_percentual_texto(divida.get('percentual_sobre_rcl_ajustada'))} "
+                    "da RCL ajustada, acima do limite do Senado "
+                    f"de {_percentual_texto((divida.get('limite_senado') or {}).get('percentual'))}: "
+                    "qual é o plano de redução?",
+                    "Dívida acima do limite restringe operações de "
+                    "crédito e compromete orçamentos futuros.",
+                    {
+                        "indicador": "divida_percentual_rcl_ajustada",
+                        "valor": divida.get(
+                            "percentual_sobre_rcl_ajustada"
+                        ),
+                        "unidade": "% sobre a RCL ajustada",
+                        "limite_senado_percentual": (
+                            divida.get("limite_senado") or {}
+                        ).get("percentual"),
+                        "resumo": (
+                            "Dívida consolidada líquida acima do "
+                            "limite do Senado no RGF entregue."
+                        ),
+                    },
+                    _comparacao_pauta(
+                        pares, "divida_percentual_rcl",
+                        ano_resolvido, bimestre_resolvido,
+                        "mediana de dívida dos pares indisponível "
+                        "neste recorte",
+                    ),
+                    "SICONFI, RGF Anexo 06 (limites da LRF)",
+                    periodo_rgf,
+                    limite_autodeclarado,
+                    "Demonstrativo da dívida consolidada e plano de "
+                    "redução com prazos.",
+                )
+
+        # ---- dependência de transferências
+        if dependencia is not None:
+            resumo_dep = dependencia.get("resumo") or {}
+            pct_dep = resumo_dep.get(
+                "percentual_dependencia_transferencias"
+            )
+            if pct_dep is None:
+                motivos = (
+                    dependencia.get("comparabilidade") or {}
+                ).get("motivos_recusa_percentual") or []
+                sinais_indisponiveis.append(
+                    "Dependência de transferências: percentual "
+                    "recusado (" + "; ".join(motivos) + ")"
+                )
+                pergunta(
+                    65,
+                    "dependencia_transferencias",
+                    "Quanto da receita vem de transferências e quanto "
+                    "é receita própria neste período, já que o "
+                    "percentual não pôde ser calculado do Anexo 01 "
+                    "entregue?",
+                    "Sem o percentual no recorte comparável, a "
+                    "dependência não pode ser acompanhada; ausência "
+                    "não é zero.",
+                    {
+                        "indicador": "dependencia_transferencias_percentual",
+                        "valor": None,
+                        "unidade": "% da receita exceto intra",
+                        "motivos_recusa": motivos,
+                        "resumo": (
+                            "Percentual de dependência recusado: "
+                            + "; ".join(motivos)
+                            + "."
+                        ),
+                    },
+                    _comparacao_pauta(
+                        pares, "dependencia_transferencias_percentual",
+                        ano_resolvido, bimestre_resolvido,
+                        "mediana de dependência dos pares "
+                        "indisponível neste recorte",
+                    ),
+                    "SICONFI, RREO Anexo 01 (receita por origem)",
+                    periodo,
+                    limite_autodeclarado,
+                    "Demonstrativo da receita por origem do período "
+                    "(própria contra transferências).",
+                )
+            elif pct_dep >= 50:
+                pergunta(
+                    75 if pct_dep >= 70 else 55,
+                    "dependencia_transferencias",
+                    f"De cada R$ 100 de receita, cerca de "
+                    f"R$ {pct_dep:.0f} vêm de transferências de outros "
+                    "entes: o que está sendo feito para fortalecer a "
+                    "receita própria e reduzir esse risco?",
+                    "Dependência alta é fato estrutural, não "
+                    "acusação: quando a transferência cai, o serviço "
+                    "local sente primeiro.",
+                    {
+                        "indicador": "dependencia_transferencias_percentual",
+                        "valor": pct_dep,
+                        "unidade": "% da receita exceto intra",
+                        "percentual_receita_propria": resumo_dep.get(
+                            "percentual_receita_propria"
+                        ),
+                        "resumo": (
+                            f"Transferências são "
+                            f"{_percentual_texto(pct_dep)} da receita "
+                            "exceto intra-orçamentárias acumulada até "
+                            "o bimestre; receita própria, "
+                            f"{_percentual_texto(resumo_dep.get('percentual_receita_propria'))}."
+                        ),
+                    },
+                    _comparacao_pauta(
+                        pares, "dependencia_transferencias_percentual",
+                        ano_resolvido, bimestre_resolvido,
+                        "mediana de dependência dos pares "
+                        "indisponível neste recorte",
+                    ),
+                    "SICONFI, RREO Anexo 01 (receita por origem)",
+                    periodo,
+                    "Percentual só com numerador e denominador do "
+                    "mesmo Anexo 01 e bimestre. "
+                    + limite_autodeclarado,
+                    "Plano de fortalecimento da receita própria "
+                    "(cadastro, cobrança, base tributária) com metas.",
+                )
+
+        # ---- saúde/educação por habitante contra a mediana de pares
+        if pares and "erro" not in pares:
+            for indicador, rotulo, tema_area in (
+                ("saude_por_habitante", "saúde", "saude_por_habitante"),
+                ("educacao_por_habitante", "educação",
+                 "educacao_por_habitante"),
+            ):
+                comparacao = _comparacao_pauta(
+                    pares, indicador, ano_resolvido, bimestre_resolvido,
+                    f"mediana de {rotulo} dos pares indisponível",
+                )
+                diferenca = comparacao.get(
+                    "diferenca_percentual_vs_mediana"
+                )
+                if not comparacao.get("comparavel") or diferenca is None:
+                    continue
+                if diferenca <= -20 or diferenca >= 30:
+                    abaixo_mediana = diferenca < 0
+                    pergunta(
+                        60,
+                        tema_area,
+                        (
+                            f"O gasto liquidado com {rotulo} por "
+                            f"habitante está "
+                            f"{_percentual_texto(abs(diferenca))} abaixo "
+                            "da mediana de cidades do mesmo porte: "
+                            "isso é eficiência, falta de oferta ou "
+                            "diferença de estrutura, e como a "
+                            "população confere?"
+                            if abaixo_mediana
+                            else f"O gasto liquidado com {rotulo} por "
+                            f"habitante está "
+                            f"{_percentual_texto(diferenca)} acima da "
+                            "mediana de cidades do mesmo porte: o que "
+                            "explica a diferença e o que ela entrega "
+                            "em serviço?"
+                        ),
+                        "Comparação com pares do mesmo porte no mesmo "
+                        "período ajuda a separar custo de estrutura de "
+                        "escolha de gestão; mediana não é ranking.",
+                        {
+                            "indicador": indicador,
+                            "valor": comparacao.get("valor_cidade"),
+                            "unidade": "R$ liquidados por habitante",
+                            "populacao": cartao.get("populacao"),
+                            "populacao_origem": cartao.get(
+                                "populacao_origem"
+                            ),
+                            "resumo": (
+                                f"{rotulo.capitalize()} liquidada de "
+                                f"{_reais(comparacao.get('valor_cidade'))} "
+                                "por habitante (população de "
+                                f"{_inteiro_texto(cartao.get('populacao'))} "
+                                "declarada no relatório), contra "
+                                "mediana de "
+                                f"{_reais(comparacao.get('mediana_pares'))} "
+                                "dos pares do mesmo porte."
+                            ),
+                        },
+                        comparacao,
+                        "SICONFI, RREO Anexo 02 (despesa por função) "
+                        "e pares do mesmo porte",
+                        periodo,
+                        "Per capita com a população do próprio "
+                        "relatório; pareamento só por população, sem "
+                        "controlar função regional ou base econômica. "
+                        + limite_autodeclarado,
+                        f"Demonstrativo da despesa com {rotulo} por "
+                        "subfunção e indicadores de oferta do serviço "
+                        "no período.",
+                    )
+
+        # ---- projeção de fechamento (trajetória, não descumprimento)
+        if projecao is not None:
+            cenarios = {
+                c.get("cenario"): c
+                for c in projecao.get("cenarios") or []
+            }
+            central = cenarios.get("central") or {}
+            resultado_central = central.get(
+                "resultado_orcamentario_projetado"
+            )
+            if resultado_central is not None and resultado_central < 0:
+                pergunta(
+                    80,
+                    "projecao_fechamento",
+                    "Na trajetória atual, a projeção estatística "
+                    "aponta fechamento do ano com resultado "
+                    f"orçamentário de {_reais(resultado_central)} "
+                    "(receita menos despesa empenhada): que ajustes "
+                    "estão previstos antes do fechamento?",
+                    "Projeção é alerta preventivo de trajetória, não "
+                    "descumprimento apurado; perguntar cedo permite "
+                    "corrigir o rumo.",
+                    {
+                        "indicador": "resultado_orcamentario_projetado_central",
+                        "valor": resultado_central,
+                        "unidade": "R$ projetados no cenário central",
+                        "cenarios": {
+                            nome: c.get(
+                                "resultado_orcamentario_projetado"
+                            )
+                            for nome, c in cenarios.items()
+                        },
+                        "resumo": (
+                            "Cenário central projeta resultado "
+                            f"orçamentário de {_reais(resultado_central)}; "
+                            "conservador e otimista acompanham na "
+                            "evidência. Projeção não oficial, com "
+                            "premissas declaradas na ferramenta de "
+                            "projeção."
+                        ),
+                    },
+                    dict(sem_mediana),
+                    "SICONFI, RREO do bimestre e projeção estatística "
+                    "de fechamento (não oficial)",
+                    periodo,
+                    "Projeção estatística em três cenários a partir "
+                    "do bimestre entregue; receita, decretos e "
+                    "decisões mudam o fechamento. "
+                    + limite_autodeclarado,
+                    "Relatório de acompanhamento da execução com "
+                    "previsão de fechamento da própria gestão e "
+                    "medidas de contingenciamento, se houver.",
+                )
+
+        # ---- credibilidade da LOA
+        if credibilidade is not None:
+            funcoes_cronicas = credibilidade.get("funcoes_cronicas") or []
+            receita_cronica = (
+                credibilidade.get("resumo") or {}
+            ).get("receita_cronica") or {}
+            if funcoes_cronicas:
+                funcao = funcoes_cronicas[0]
+                pergunta(
+                    55,
+                    "credibilidade_orcamento",
+                    f"A função {funcao.get('funcao')} liquidou, em "
+                    "média, "
+                    f"{_percentual_texto(funcao.get('erro_medio_percentual'))} "
+                    "em relação à dotação inicial da LOA nos "
+                    "exercícios fechados analisados: a próxima LOA "
+                    "vai corrigir essa estimativa?",
+                    "Erro repetido na mesma função indica orçamento "
+                    "que nasce desalinhado da entrega; erro de "
+                    "previsão, por si, não é má gestão.",
+                    {
+                        "indicador": "erro_medio_funcao_vs_loa_inicial",
+                        "valor": funcao.get("erro_medio_percentual"),
+                        "unidade": "% contra a dotação inicial (LOA)",
+                        "funcao": funcao.get("funcao"),
+                        "classificacao": funcao.get("classificacao"),
+                        "exercicios_comparaveis": funcao.get(
+                            "exercicios_comparaveis"
+                        ),
+                        "resumo": (
+                            f"{funcao.get('funcao')}: erro médio de "
+                            f"{_percentual_texto(funcao.get('erro_medio_percentual'))} "
+                            "contra a dotação inicial, padrão "
+                            f"{funcao.get('classificacao')} pelo "
+                            "critério declarado (base inicial, nunca "
+                            "misturada com a atualizada)."
+                        ),
+                    },
+                    dict(sem_mediana),
+                    "SICONFI, RREO Anexo 01/02 dos exercícios "
+                    "fechados (6º bimestre)",
+                    "exercícios fechados analisados na "
+                    "credibilidade do orçamento",
+                    "Base inicial e atualizada nunca se misturam; "
+                    "choques e créditos ao longo do ano alteram o "
+                    "quadro. " + limite_autodeclarado,
+                    "Memória de cálculo da dotação da função na "
+                    "próxima LOA e justificativa da estimativa.",
+                )
+            elif receita_cronica.get("classificacao") not in (
+                None,
+                "sem_padrao_cronico",
+            ):
+                pergunta(
+                    55,
+                    "credibilidade_orcamento",
+                    "A receita realizada ficou, em média, "
+                    f"{_percentual_texto(receita_cronica.get('erro_medio_percentual'))} "
+                    "em relação à previsão inicial da LOA nos "
+                    "exercícios fechados: o que muda na previsão do "
+                    "próximo orçamento?",
+                    "Previsão que erra sempre para o mesmo lado "
+                    "distorce o debate da LOA; o sinal do erro diz se "
+                    "ela nasce otimista ou conservadora.",
+                    {
+                        "indicador": "erro_medio_receita_vs_loa_inicial",
+                        "valor": receita_cronica.get(
+                            "erro_medio_percentual"
+                        ),
+                        "unidade": "% contra a previsão inicial (LOA)",
+                        "classificacao": receita_cronica.get(
+                            "classificacao"
+                        ),
+                        "resumo": (
+                            "Erro médio da receita contra a previsão "
+                            "inicial de "
+                            f"{_percentual_texto(receita_cronica.get('erro_medio_percentual'))}, "
+                            f"padrão {receita_cronica.get('classificacao')} "
+                            "pelo critério declarado."
+                        ),
+                    },
+                    dict(sem_mediana),
+                    "SICONFI, RREO Anexo 01 dos exercícios fechados "
+                    "(6º bimestre)",
+                    "exercícios fechados analisados na "
+                    "credibilidade do orçamento",
+                    limite_autodeclarado,
+                    "Memória de cálculo da previsão de receita da "
+                    "próxima LOA.",
+                )
+
+    candidatas.sort(key=lambda item: -item["_pontos"])
+    perguntas = candidatas[:5]
+    for ordem, item in enumerate(perguntas, start=1):
+        item.pop("_pontos")
+        item["ordem"] = ordem
+    # Reordena as chaves para leitura: ordem primeiro.
+    perguntas = [
+        {"ordem": item.pop("ordem"), **item} for item in perguntas
+    ]
+
+    demonstrativo = {
+        "rreo_tipo": cartao.get("tipo_demonstrativo"),
+        "rgf_tipo": (limites or {}).get("tipo_demonstrativo"),
+        "rgf_periodicidade": (limites or {}).get("periodicidade"),
+        "simplificado": bool(
+            str(cartao.get("tipo_demonstrativo") or "").endswith(
+                "Simplificado"
+            )
+            or str((limites or {}).get("tipo_demonstrativo") or "").endswith(
+                "Simplificado"
+            )
+        ),
+        "leitura": (
+            "Tipo e periodicidade vêm do extrato de entregas; "
+            "município pequeno entrega demonstrativo simplificado, "
+            "com RGF semestral e menos anexos — comparação com ente "
+            "de demonstrativo padrão precisa declarar a diferença."
+        ),
+    }
+    resposta: dict[str, Any] = {
+        "ente": ente,
+        "exercicio": ano_resolvido,
+        "bimestre": bimestre_resolvido,
+        "periodo": periodo,
+        "entregue": entregue,
+        "titulo": f"Pauta de audiência pública — {ente['nome']}",
+        "populacao": cartao.get("populacao"),
+        "populacao_origem": cartao.get("populacao_origem"),
+        "demonstrativo": demonstrativo,
+        "perguntas": perguntas,
+        "total_perguntas": len(perguntas),
+        "sinais_avaliados": [
+            "entregas e prazos (extrato)",
+            "mínimos de educação/FUNDEB/saúde (RREO Anexo 14)",
+            "limites da LRF (RGF Anexo 06)",
+            "dependência de transferências (RREO Anexo 01)",
+            "saúde e educação por habitante contra a mediana de "
+            "cidades do mesmo porte (RREO Anexo 02)",
+            "projeção estatística de fechamento do exercício",
+            "credibilidade do orçamento (erro da LOA)",
+        ],
+        "criterios_de_selecao": (
+            "Até cinco perguntas, ordenadas por prioridade sugerida: "
+            "entrega ausente após o prazo de referência; mínimo abaixo "
+            "do percentual do ano ou indisponível no Anexo 14 (margem "
+            "menor que 2 pontos percentuais também pergunta); pessoal "
+            "na faixa de alerta ou acima, ou a até 3 pontos dela; "
+            "dívida acima do limite do Senado; dependência de "
+            "transferências de 50% ou mais (70% ou mais sobe a "
+            "prioridade); saúde/educação por habitante 20% ou mais "
+            "abaixo ou 30% ou mais acima da mediana de pares "
+            "comparáveis; resultado projetado negativo no cenário "
+            "central; função ou receita com erro crônico contra a LOA "
+            "inicial. Sem sinal nesses limiares, a pauta vem vazia e "
+            "declarada."
+        ),
+        "sem_sinal_relevante": not perguntas,
+        "sinais_indisponiveis": list(dict.fromkeys(sinais_indisponiveis)),
+        "notas": notas,
+        "alertas": [
+            "Perguntas para esclarecer, sem acusação: nenhum sinal "
+            "desta pauta afirma irregularidade.",
+            "Ausência de entrega ou de dado nunca vira zero; "
+            "diferença percentual só sai com comparação comparável "
+            "declarada (porte, período e denominador).",
+        ],
+        "cruzamento_sugerido": cartao.get("cruzamento_sugerido"),
+        "fonte": montar_fonte(
+            exercicio=ano_resolvido,
+            periodo=periodo,
+            metodo=(
+                "Composição dos sinais já calculáveis do SICONFI "
+                "(extrato de entregas, RREO Anexos 01/02/14, RGF "
+                "Anexo 06, mediana de cidades do mesmo porte, "
+                "projeção de fechamento e credibilidade da LOA), "
+                "sem conta fiscal nova: até cinco perguntas com "
+                "evidência, comparação justa quando comparável, "
+                "limite do dado autodeclarado e documento a pedir. "
+                "Nenhum servidor irmão é chamado; o cruzamento com "
+                "Portal, Escola e Preço na Bomba é sugerido pelo "
+                "código IBGE."
+            ),
+            consultas=list(
+                {
+                    str(sorted(consulta.items()))
+                    if isinstance(consulta, dict)
+                    else str(consulta): consulta
+                    for consulta in consultas_fonte
+                }.values()
+            ),
+            falhas=falhas or None,
+        ),
+    }
+    if not entregue:
+        resposta["situacao"] = cartao.get("situacao")
+        resposta["periodos_entregues"] = cartao.get("periodos_entregues")
+    if falhas or resposta["sinais_indisponiveis"]:
+        resposta["parcial"] = True
+        resposta["parcial_motivos"] = (
+            falhas + resposta["sinais_indisponiveis"]
+        )
+    if falhas:
+        resposta["falhas_parciais"] = falhas
+    markdown, cartao_texto, csv_evidencias = _textos_pauta(resposta)
+    resposta["pauta_markdown"] = markdown
+    resposta["cartao_compartilhavel"] = cartao_texto
+    resposta["evidencias_csv"] = csv_evidencias
+    resposta["ressalvas"] = [
+        "Pauta de perguntas, não denúncia nem peça jurídica: sinal "
+        "é ponto a esclarecer em audiência, Câmara ou conselho.",
+        "Dado autodeclarado pelo ente ao SICONFI; não é auditoria "
+        "nem tempo real, e retificação pode mudar o número.",
+        "Mediana de pares pareia só por população, no mesmo "
+        "exercício e bimestre; não é ranking de gestão.",
+        "Mínimo em bimestre intermediário é acompanhamento; o "
+        "mínimo é do exercício inteiro e só consta no Anexo 14.",
+        "Prazo de entrega é referência declarada; a pauta não "
+        "promete prazo legal exato além do que a fonte sustenta.",
+    ]
+    return resposta
+
+
 def cobertura_e_metodologia() -> dict[str, Any]:
     """O que a fonte cobre, o frescor de cada relatório e os limites honestos."""
     return {
         "estado_do_projeto": (
             "Versão 0.11.0 (29/12/2026), publicada no PyPI e no registro "
-            "MCP com dezessete ferramentas: "
+            "MCP com dezessete ferramentas publicadas, mais "
+            "pauta_audiencia_publica (issue #13) ainda não lançada: "
             "para_onde_foi_meu_iptu (issue #12), conferida contra a "
             "API real, somada a cartao_do_cidadao "
             "(issue #11), conferido contra a API real, somado a "
@@ -7603,6 +8852,7 @@ def cobertura_e_metodologia() -> dict[str, Any]:
             "credibilidade_do_orcamento",
             "cartao_do_cidadao",
             "para_onde_foi_meu_iptu",
+            "pauta_audiencia_publica",
             "cobertura_e_metodologia",
         ],
         "fonte": montar_fonte(
@@ -7668,6 +8918,7 @@ def cobertura_e_metodologia() -> dict[str, Any]:
             "Credibilidade do orçamento mede o erro da LOA com sinal nos exercícios fechados (6º bimestre confirmado no extrato): base inicial e base atualizada declaradas e nunca misturadas, créditos adicionais como variação líquida da dotação, funções cronicamente sub/superestimadas por critério declarado e pares do mesmo porte com mediana, quartis e denominador, sem ranking. Erro de previsão não é má gestão por si.",
             "Cartão do cidadão compõe, numa resposta só e em português comum, arrecadação (Anexo 01), saúde e educação liquidadas por habitante (Anexo 02, população do próprio relatório), mínimos de educação/FUNDEB/saúde (Anexo 14) e mediana de cidades do mesmo porte no mesmo exercício e bimestre, com denominadores declarados e cartão curto compartilhável com link do projeto. Sem posição nem ranking de gestão; período não entregue e número ausente nunca viram zero, e mínimo em bimestre intermediário é acompanhamento, não fechamento do exercício.",
             "Para onde foi meu IPTU é estimativa proporcional declarada, nunca rastreio: valor informado ou média per capita declarada (IPTU líquido de 12 meses do Anexo 03 sobre a população do relatório, média por habitante e não por imóvel) repartido na proporção da despesa liquidada exceto intra-orçamentárias do exercício e bimestre, em duas leituras que somam 100% cada uma e não se somam entre si — por área (Anexo 02: saúde, educação, encargos especiais incluindo a dívida, outras áreas) e por tipo (Anexo 01: pessoal, dívida como juros mais amortização, outras despesas). Pessoal já está dentro de saúde/educação; categoria ausente nunca vira zero e resíduo só sai com total e componentes presentes.",
+            "Pauta de audiência pública compõe os sinais já calculáveis (extrato de entregas, mínimos do Anexo 14, limites da LRF, dependência de transferências, saúde/educação por habitante contra a mediana de pares do mesmo porte, projeção de fechamento e credibilidade da LOA) em até cinco perguntas para ler em público, cada uma com evidência, comparação justa só quando comparável (porte, período e denominador declarados; sem comparabilidade, nenhum campo de diferença), fonte, exercício/período, limite do dado autodeclarado e documento a pedir, mais pauta em Markdown, cartão compartilhável e CSV das evidências. Nenhuma pergunta afirma irregularidade; ausência vira pergunta de transparência/prazo, nunca zero; sem sinal nos limiares declarados, a pauta vem vazia e declarada.",
             "Cache longo por endpoint (dado bimestral), erro e vazio nunca cacheados; SICONFI_CACHE_SEGUNDOS=0 desliga.",
         ],
         "limitacoes": [

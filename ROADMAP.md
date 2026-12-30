@@ -212,6 +212,21 @@ local/stdio segue gratuito e completo.
   que nunca se somam. Estimativa declarada com método, exercício e
   fonte explícitos; ausência nunca vira zero. Valor 4/5,
   complexidade 3/5.
+- **17. Pauta de audiência pública: perguntas com evidência**
+  ([#13](https://github.com/gersonfreire/siconfi-mcp/issues/13)) —
+  implementado na `main` em 30/12/2026, aguardando release:
+  `pauta_audiencia_publica` entrega até cinco perguntas para ler em
+  audiência pública, Câmara ou conselho, selecionadas por limiares
+  declarados de entregas, mínimos do Anexo 14, limites da LRF,
+  dependência de transferências, saúde/educação por habitante contra
+  a mediana de pares do mesmo porte, projeção de fechamento e
+  credibilidade da LOA, cada uma com evidência, comparação justa só
+  quando comparável, fonte, período, limite do dado e documento a
+  pedir, mais pauta em Markdown, cartão compartilhável, CSV das
+  evidências e roteiro próprio. Sem acusação de irregularidade;
+  ausência nunca vira zero; sem sinal relevante, pauta vazia
+  declarada. Conferido contra a API real em Vitória/ES (2025/6º
+  bimestre). Valor 5/5, complexidade 3/5.
 - **Estrutura inicial do repositório** — READMEs PT/EN com pedido de estrela e
   seção “Projetos irmãos” citando os quatro projetos, este roadmap, changelog,
   segurança, suporte, licença MIT, `pyproject.toml`, `server.json`, servidor

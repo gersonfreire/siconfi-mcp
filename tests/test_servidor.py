@@ -35,7 +35,11 @@ def test_cobertura_tem_fonte_e_limites() -> None:
     assert "credibilidade_do_orcamento" in resposta["ferramentas"]
     assert "cartao_do_cidadao" in resposta["ferramentas"]
     assert "para_onde_foi_meu_iptu" in resposta["ferramentas"]
-    assert len(resposta["ferramentas"]) == 17
+    # Pauta (#13) implementada na main, ainda não lançada: 17 publicadas
+    # na 0.11.0 mais a pauta aguardando release.
+    assert "pauta_audiencia_publica" in resposta["estado_do_projeto"]
+    assert "pauta_audiencia_publica" in resposta["ferramentas"]
+    assert len(resposta["ferramentas"]) == 18
     assert "Codex" in resposta["estado_do_projeto"]
     assert "Cursor" in resposta["estado_do_projeto"]
 
@@ -69,6 +73,7 @@ def test_ferramentas_registradas() -> None:
         "credibilidade_do_orcamento",
         "cartao_do_cidadao",
         "para_onde_foi_meu_iptu",
+        "pauta_audiencia_publica",
         "cobertura_e_metodologia",
     }
 
