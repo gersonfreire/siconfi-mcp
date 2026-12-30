@@ -4,8 +4,8 @@ Oito ferramentas do MVP sobre o mapa anexo × pergunta provado no spike de
 validação da fonte, mais `comparar_cidades`,
 `dependencia_transferencias`, `ranking_municipios_uf`,
 `dinheiro_federal_na_cidade`, `cidades_do_mesmo_porte`,
-`projecao_fechamento_exercicio`, `credibilidade_do_orcamento` e
-`cartao_do_cidadao`. A lógica vive em
+`projecao_fechamento_exercicio`, `credibilidade_do_orcamento`,
+`cartao_do_cidadao` e `para_onde_foi_meu_iptu`. A lógica vive em
 `consultas.py`; aqui ficam só as descrições, o envelope de
 exportação/pedido de estrela e os transportes: stdio (padrão, clientes
 locais) e HTTP protegido opcional (`servidor_http.py`, com token por
@@ -104,6 +104,13 @@ Como usar:
   de gestão, mínimo em bimestre intermediário não é fechamento do ano
   e número indisponível vem com motivo — nunca vire zero nem calcule
   por fora.
+- Para "para onde foi meu IPTU", use para_onde_foi_meu_iptu com o valor
+  do carnê se a pessoa informar; sem valor, a calculadora usa a média
+  por habitante declarada (não é média por imóvel). É estimativa
+  proporcional declarada, nunca rastreio: apresente as duas leituras
+  (por área e por tipo) separadas, sem somá-las — pessoal já está
+  dentro de saúde e educação —, com exercício, bimestre e fonte.
+  Categoria indisponível vem com motivo, nunca zero.
 - O dado é autodeclarado pelo ente ao SICONFI, não auditoria. Empenhado,
   liquidado e pago são etapas distintas; empenhado nunca é chamado de pago.
   Superávit de execução não é lucro e divergência entre anexos não é prova
@@ -608,6 +615,29 @@ def cartao_do_cidadao(
 @mcp.tool(
     annotations=LEITURA,
     description=(
+        "Para onde foi meu IPTU: calculadora estimada que reparte o "
+        "valor informado do carnê — ou a média por habitante "
+        "declarada do IPTU de 12 meses — na proporção da despesa "
+        "liquidada do período, por área (saúde, educação, "
+        "encargos/dívida, outras) e por tipo (pessoal, dívida, "
+        "outras), sem somar as leituras. Estimativa declarada, não "
+        "rastreio; ausência nunca vira zero. Aceita "
+        "formato='markdown' ou 'csv'."
+    ),
+)
+@_com_formato("para_onde_foi_meu_iptu")
+def para_onde_foi_meu_iptu(
+    codigo_ibge: str = "", nome: str = "", uf: str = "",
+    ano: int = 0, bimestre: int = 0, valor_iptu: float | None = None,
+) -> dict[str, Any]:
+    return consultas.para_onde_foi_meu_iptu(
+        codigo_ibge=codigo_ibge, nome=nome, uf=uf, ano=ano,
+        bimestre=bimestre, valor_iptu=valor_iptu,
+    )
+
+@mcp.tool(
+    annotations=LEITURA,
+    description=(
         "O que a fonte cobre e como este servidor trabalha: entes e relatórios "
         "do SICONFI (RREO, RGF, DCA, extrato de entregas), frescor, método do "
         "per capita e dos limites da LRF, e limites honestos (dado "
@@ -739,6 +769,35 @@ def roteiro_cartao_cidadao(cidade: str, uf: str = "") -> str:
         "descritivo, com as ressalvas da fonte."
     )
 
+
+@mcp.prompt(
+    name="para_onde_foi_meu_iptu",
+    title="Para onde foi meu IPTU",
+    description="Calculadora estimada do IPTU por área e por tipo de despesa, sem dupla contagem.",
+)
+def roteiro_iptu(cidade: str, uf: str = "", valor_iptu: str = "") -> str:
+    onde = f"{cidade}, {uf}" if uf else cidade
+    valor = (
+        f"com valor_iptu={valor_iptu} (valor informado pela pessoa)"
+        if valor_iptu
+        else "sem valor_iptu, para valer a média por habitante declarada"
+    )
+    return (
+        f"Para saber para onde foi o IPTU em {onde}: resolva o ente "
+        "com buscar_ente (ambíguo devolve candidatos, nunca escolha "
+        f"sozinho) e chame para_onde_foi_meu_iptu pelo código IBGE, "
+        f"{valor}. Apresente como estimativa proporcional declarada, "
+        "nunca como rastreio do carnê: o IPTU entra no caixa geral "
+        "e não tem destinação carimbada. Mostre as duas leituras "
+        "separadas — por área (saúde, educação, encargos especiais "
+        "incluindo a dívida, outras áreas) e por tipo (pessoal, "
+        "dívida, outras despesas) — sem somá-las, porque o pessoal "
+        "da saúde e da educação já está dentro dessas áreas. Cite "
+        "exercício, bimestre, origem do valor (informado ou média "
+        "por habitante, que não é média por imóvel) e o bloco "
+        "fonte; categoria indisponível vem com motivo e nunca vira "
+        "zero."
+    )
 
 # ---------------------------------------------------------------- HTTP e execução
 

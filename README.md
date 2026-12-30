@@ -42,7 +42,8 @@ não apoiar, e a estrela acima segue sendo a forma imediata de ajudar.
 ## Estado do projeto e validação
 
 **Versão 0.10.0 (29/12/2026)**, publicada no PyPI e no registro MCP com dezesseis
-ferramentas: as oito iniciais do MVP (0.1.0),
+ferramentas, mais `para_onde_foi_meu_iptu` (issue #12) implementada na
+main aguardando release, somando dezessete: as oito iniciais do MVP (0.1.0),
 `comparar_cidades` (0.2.0), `dependencia_transferencias` (0.3.0),
 `ranking_municipios_uf` (0.4.0), `dinheiro_federal_na_cidade` (0.5.0),
 `cidades_do_mesmo_porte` (0.7.0), `projecao_fechamento_exercicio`
@@ -60,8 +61,8 @@ demonstrativo simplificado), com testes offline. O pacote genérico dos
 projetos irmãos está ligado: `formato` Markdown/CSV com a fonte dentro do
 conteúdo e parcialidade sinalizada, pedido de estrela na resposta (uma vez
 por sessão, na quinta resposta com sucesso; `SICONFI_PEDIDO_ESTRELA=0`
-desliga), `cruzamento_sugerido` estruturado pelo código IBGE e cinco
-roteiros (o quinto, do cartão do cidadão, da 0.10.0). O apoio pelo Patreon está ligado ao repositório pelo
+desliga), `cruzamento_sugerido` estruturado pelo código IBGE e seis
+roteiros (o quinto, do cartão do cidadão, da 0.10.0, e o sexto, do IPTU). O apoio pelo Patreon está ligado ao repositório pelo
 `.github/FUNDING.yml` (`patreon: gersonamorim`), publicado na 0.6.1,
 com o GitHub Sponsorships já ativado.
 Autenticação OAuth no HTTP hospedado (resource server, issue #8),
@@ -126,15 +127,18 @@ real nem num cliente MCP fazendo o fluxo completo.
    confere com o que o Portal da Transparência mostra?”
 10. “Me dá o orçamento da minha cidade em linguagem simples, num cartão
     pronto para compartilhar?”
+11. “Para onde foi meu IPTU?” (calculadora estimada: o valor do carnê
+    repartido na proporção do gasto da cidade, por área e por tipo)
 
 ## Ferramentas
 
-Dezesseis ferramentas (as oito do MVP, `comparar_cidades`, da
+Dezessete ferramentas (as oito do MVP, `comparar_cidades`, da
 0.2.0, `dependencia_transferencias`, da 0.3.0,
 `ranking_municipios_uf`, da 0.4.0, `dinheiro_federal_na_cidade`, da
 0.5.0, `cidades_do_mesmo_porte`, da 0.7.0,
 `projecao_fechamento_exercicio` e `credibilidade_do_orcamento`, da
-0.9.0, e `cartao_do_cidadao`, issue #11, da 0.10.0), no padrão dos projetos
+0.9.0, `cartao_do_cidadao`, issue #11, da 0.10.0, e
+`para_onde_foi_meu_iptu`, issue #12, na main aguardando release), no padrão dos projetos
 irmãos:
 bloco `fonte` em toda resposta (inclusive erro), `formato` Markdown/CSV, falha parcial declarada,
 período e população declarados, descrições ricas com teto testado.
@@ -156,6 +160,7 @@ período e população declarados, descrições ricas com teto testado.
 | `projecao_fechamento_exercicio` | Alerta preventivo: três cenários estatísticos (conservador, central, otimista) de fechamento do exercício a partir do bimestre entregue — receita, despesa por etapa, resultado, restos a pagar, pessoal/RCL contra o limite da LRF e mínimos de educação/saúde, com premissas e fórmula declaradas; projeção não oficial, base insuficiente recusa o cenário com motivo | disponível |
 | `credibilidade_do_orcamento` | A LOA acerta a realidade? Erro com sinal da receita prevista e da despesa fixada contra o realizado, por exercício fechado e por função, base inicial e atualizada sempre separadas, créditos adicionais líquidos, funções cronicamente sub/superestimadas e pares do mesmo porte sem ranking | disponível |
 | `cartao_do_cidadao` | Cartão do cidadão: orçamento em linguagem simples numa resposta só — arrecadação, saúde e educação por habitante, mínimos de educação/FUNDEB/saúde do Anexo 14 e mediana de cidades do mesmo porte no mesmo bimestre, com fonte, denominadores e cartão curto compartilhável (WhatsApp/redes), além de Markdown/CSV; sem ranking de gestão, ausência nunca vira zero | implementada, aguardando release |
+| `para_onde_foi_meu_iptu` | Para onde foi meu IPTU: calculadora estimada que reparte o valor informado do carnê — ou, sem valor, a média por habitante declarada do IPTU líquido de 12 meses (Anexo 03; média por habitante, não por imóvel) — na proporção da despesa liquidada do exercício/bimestre, em duas leituras que não se somam: por área (saúde, educação, encargos especiais incluindo a dívida, outras áreas; Anexo 02) e por tipo (pessoal, dívida como juros mais amortização, outras despesas; Anexo 01), com método, exercício/fonte explícitos e texto compartilhável, além de Markdown/CSV; estimativa declarada, não rastreio, ausência nunca vira zero | implementada, aguardando release |
 | `cobertura_e_metodologia` | O que a fonte cobre, frescor, limites honestos e link oficial | **disponível** |
 
 ## Limites honestos

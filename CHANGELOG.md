@@ -5,6 +5,36 @@ segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o
 versionamento é o [SemVer](https://semver.org/lang/pt-BR/): recurso visível
 novo sobe a minor, correção e documentação sobem a patch.
 
+## [Não lançado]
+
+### Adicionado
+
+- `para_onde_foi_meu_iptu` (issue #12): calculadora estimada de
+  para onde foi o IPTU — o valor informado do carnê ou, sem valor,
+  a média per capita declarada (IPTU líquido de 12 meses do Anexo
+  03 sobre a população do próprio relatório; média por habitante,
+  não por imóvel nem por contribuinte), repartido na mesma
+  proporção da despesa liquidada exceto intra-orçamentárias do
+  exercício e bimestre confirmados no extrato, em duas leituras
+  que somam 100% cada uma e nunca se somam entre si: por área
+  (Anexo 02: saúde, educação, encargos especiais incluindo a
+  dívida e outras áreas) e por tipo (Anexo 01: pessoal e encargos
+  sociais, dívida como juros mais amortização e outras despesas),
+  com a sobreposição declarada (pessoal já está dentro de saúde e
+  educação), método e fórmula na resposta, exercício/fonte
+  explícitos, resumo em português comum, texto compartilhável e
+  exportação Markdown/CSV. Estimativa declarada, não rastreio: o
+  IPTU entra no caixa geral e não tem destinação carimbada.
+  Estado não cobra IPTU, valor inválido, período não entregue,
+  anexo vazio/indisponível, função ou conta ausente e IPTU ausente
+  são recusas declaradas com motivo — ausência nunca vira zero e
+  resíduo só sai com total e componentes presentes. Roteiro
+  `para_onde_foi_meu_iptu` acompanha a ferramenta. Conferido
+  contra a API real em 29/12/2026 (Vitória/ES, valor informado de
+  R$ 1.000, e Serra da Saudade/MG, demonstrativo simplificado e
+  média per capita declarada, ambos 2025/6º bimestre, com os
+  totais dos Anexos 01 e 02 conferindo).
+
 ## [0.10.0] - 2026-12-29
 
 ### Adicionado

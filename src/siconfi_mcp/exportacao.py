@@ -35,6 +35,7 @@ TITULOS = {
     "projecao_fechamento_exercicio": "SICONFI — projeção do fechamento do exercício",
     "credibilidade_do_orcamento": "SICONFI — credibilidade do orçamento (LOA)",
     "cartao_do_cidadao": "SICONFI — cartão do cidadão (orçamento em linguagem simples)",
+    "para_onde_foi_meu_iptu": "SICONFI — para onde foi meu IPTU (estimativa proporcional declarada)",
 }
 
 # Chaves que nunca viram seção própria: a fonte vai no cabeçalho do conteúdo

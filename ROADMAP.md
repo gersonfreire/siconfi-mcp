@@ -15,7 +15,9 @@ por último, com o modo local gratuito e completo.
 Fila vazia: os itens 11 (OAuth), 13 (projeção do fechamento), 14
 (credibilidade do orçamento) e 15 (cartão do cidadão, issue #11)
 foram implementados e publicados — ver "Já feito" (13 e 14 na
-0.9.0 e 15 na 0.10.0, 29/12/2026). Recurso pago, se um dia
+0.9.0 e 15 na 0.10.0, 29/12/2026) — e o item 16 (para onde foi
+meu IPTU, issue #12) está implementado na main aguardando
+release. Recurso pago, se um dia
 existir, é decisão nova e entra aqui como item próprio; o modo
 local/stdio segue gratuito e completo.
 
@@ -197,6 +199,19 @@ local/stdio segue gratuito e completo.
   posição nem ranking de gestão; não entregue e número ausente são
   recusas com motivo, nunca zero. Conferido contra a API real em
   29/12/2026 (Vitória/ES e Serra da Saudade/MG, 2025/6º bimestre).
+- **16. Para onde foi meu IPTU: calculadora estimada**
+  ([#12](https://github.com/gersonfreire/siconfi-mcp/issues/12)) —
+  implementado na main, aguardando release:
+  `para_onde_foi_meu_iptu` reparte o valor informado do carnê ou a
+  média per capita declarada (IPTU líquido de 12 meses do Anexo 03
+  sobre a população do relatório; por habitante, não por imóvel)
+  na proporção da despesa liquidada do exercício/bimestre, por
+  área (Anexo 02: saúde, educação, encargos especiais incluindo a
+  dívida, outras áreas) e por tipo (Anexo 01: pessoal, dívida como
+  juros mais amortização, outras despesas), leituras sobrepostas
+  que nunca se somam. Estimativa declarada com método, exercício e
+  fonte explícitos; ausência nunca vira zero. Valor 4/5,
+  complexidade 3/5.
 - **Estrutura inicial do repositório** — READMEs PT/EN com pedido de estrela e
   seção “Projetos irmãos” citando os quatro projetos, este roadmap, changelog,
   segurança, suporte, licença MIT, `pyproject.toml`, `server.json`, servidor

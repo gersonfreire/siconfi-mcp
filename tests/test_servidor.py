@@ -22,9 +22,11 @@ def test_cobertura_tem_fonte_e_limites() -> None:
     assert resposta["limitacoes"]
     assert "0.10.0" in resposta["estado_do_projeto"]
     # A décima terceira ferramenta saiu na 0.7.0; projeção (#9) e
-    # credibilidade (#10) saíram na 0.9.0 e o cartão (#11), na 0.10.0:
+    # credibilidade (#10) saíram na 0.9.0, o cartão (#11) na 0.10.0 e
+    # a calculadora do IPTU (#12) está na main aguardando release:
     assert "cidades_do_mesmo_porte" in resposta["estado_do_projeto"]
-    assert "dezesseis" in resposta["estado_do_projeto"]
+    assert "dezessete" in resposta["estado_do_projeto"]
+    assert "para_onde_foi_meu_iptu" in resposta["estado_do_projeto"]
     assert "cartao_do_cidadao" in resposta["estado_do_projeto"]
     assert "projecao_fechamento_exercicio" in resposta["estado_do_projeto"]
     assert "credibilidade_do_orcamento" in resposta["estado_do_projeto"]
@@ -32,7 +34,8 @@ def test_cobertura_tem_fonte_e_limites() -> None:
     assert "projecao_fechamento_exercicio" in resposta["ferramentas"]
     assert "credibilidade_do_orcamento" in resposta["ferramentas"]
     assert "cartao_do_cidadao" in resposta["ferramentas"]
-    assert len(resposta["ferramentas"]) == 16
+    assert "para_onde_foi_meu_iptu" in resposta["ferramentas"]
+    assert len(resposta["ferramentas"]) == 17
     assert "Codex" in resposta["estado_do_projeto"]
     assert "Cursor" in resposta["estado_do_projeto"]
 
@@ -65,6 +68,7 @@ def test_ferramentas_registradas() -> None:
         "projecao_fechamento_exercicio",
         "credibilidade_do_orcamento",
         "cartao_do_cidadao",
+        "para_onde_foi_meu_iptu",
         "cobertura_e_metodologia",
     }
 

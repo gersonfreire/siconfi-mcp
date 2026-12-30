@@ -50,6 +50,15 @@ CONTA_RECEITA_EXCETO_INTRA = "ReceitasExcetoIntraOrcamentarias"
 CONTA_RECEITA_INTRA = "ReceitasIntraOrcamentariasTotal"
 CONTA_DESPESA_EXCETO_INTRA = "DespesasExcetoIntraOrcamentarias"
 CONTA_DESPESA_TOTAL = "TotalDespesas"
+# Despesa por natureza no Anexo 01 (coluna liquidada até o bimestre),
+# conferida na API real em 29/12/2026 (Vitória/ES, 2025/6º bimestre):
+# pessoal, juros e amortização são linhas próprias, exceto
+# intra-orçamentárias; as variantes *Intra ficam fora da repartição.
+CONTA_PESSOAL_NATUREZA = "PessoalEEncargosSociais"
+CONTA_JUROS_DIVIDA = "JurosEEncargosDaDivida"
+CONTA_AMORTIZACAO_DIVIDA = "AmortizacaoDaDivida"
+# IPTU líquido dos últimos 12 meses no Anexo 03 (mesma conferência).
+CONTA_IPTU_12_MESES = "IPTULiquidoExcetoTransferenciasEFUNDEB"
 
 # Grupos de receita do Anexo 01, na ordem de leitura do cidadão.
 # (cod_conta, nome, grupo) — participação calculada sobre a receita exceto

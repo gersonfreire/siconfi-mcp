@@ -41,7 +41,9 @@ and the star above remains the immediate way to help.
 ## Project status and validation
 
 **Version 0.10.0 (2026-12-29)**, published on PyPI and the MCP registry
-with sixteen tools: the eight initial MVP tools (0.1.0) plus
+with sixteen tools, plus `para_onde_foi_meu_iptu` (issue #12)
+implemented on main awaiting release, seventeen in all: the eight
+initial MVP tools (0.1.0) plus
 `comparar_cidades` (0.2.0), `dependencia_transferencias` (0.3.0),
 `ranking_municipios_uf` (0.4.0), `dinheiro_federal_na_cidade` (0.5.0),
 `cidades_do_mesmo_porte` (0.7.0), `projecao_fechamento_exercicio`
@@ -62,7 +64,7 @@ package shared with the sibling projects is wired: Markdown/CSV `formato`
 with the source inside the content and partiality flagged, a star request
 in the response (once per session, on the fifth successful response;
 `SICONFI_PEDIDO_ESTRELA=0` disables it), structured `cruzamento_sugerido`
-by IBGE code and five prompts (roteiros; the fifth, for the citizen card, from 0.10.0). Patreon support is linked to the
+by IBGE code and six prompts (roteiros; the fifth, for the citizen card, from 0.10.0, and the sixth, for the IPTU calculator). Patreon support is linked to the
 repository through `.github/FUNDING.yml` (`patreon: gersonamorim`),
 released in 0.6.1, with GitHub Sponsorships already enabled. OAuth
 authentication for hosted HTTP (resource server, issue #8),
@@ -127,15 +129,19 @@ provider or in an MCP client running the full flow yet.
 9. “How much federal money did my city declare receiving — and does it
    match what the Portal da Transparência shows?”
 10. “Give me my city's budget in plain language, as a card I can share?”
+11. “Where did my IPTU (property tax) go?” (estimated calculator: the
+    bill amount split in the same proportion as the city's spending,
+    by area and by type)
 
 ## Tools
 
-Sixteen tools (the eight MVP tools plus `comparar_cidades`, from
+Seventeen tools (the eight MVP tools plus `comparar_cidades`, from
 0.2.0, `dependencia_transferencias`, from 0.3.0,
 `ranking_municipios_uf`, from 0.4.0, `dinheiro_federal_na_cidade`,
 from 0.5.0, `cidades_do_mesmo_porte`, from 0.7.0,
 `projecao_fechamento_exercicio` and `credibilidade_do_orcamento`, from
-0.9.0, and `cartao_do_cidadao`, issue #11, from 0.10.0), following the
+0.9.0, `cartao_do_cidadao`, issue #11, from 0.10.0, and
+`para_onde_foi_meu_iptu`, issue #12, on main awaiting release), following the
 sibling projects' conventions: a `fonte` (source) block in every response including errors, Markdown/CSV `formato`, declared
 partial failure, declared period and population, rich descriptions with a
 tested cap.
@@ -157,6 +163,7 @@ tested cap.
 | `projecao_fechamento_exercicio` | Early warning: three statistical scenarios (conservative, central, optimistic) for closing the fiscal year from the filed bimester — revenue, spending by stage, result, carry-over payables, personnel/net revenue against the LRF limit and education/health minimums, with declared assumptions and formula; not an official forecast, insufficient base refuses the scenario with a reason | available |
 | `credibilidade_do_orcamento` | Does the approved budget (LOA) match reality? Signed error of forecast revenue and fixed spending against actuals, by closed fiscal year and by function, initial and updated bases always separate, net additional credits, chronically under/overestimated functions and same-size peers with no ranking | available |
 | `cartao_do_cidadao` | Citizen card: the budget in plain language in a single answer — revenue collected, health and education per inhabitant, education/FUNDEB/health minimums from Annex 14 and the median of similar-sized cities in the same bimester, with source, denominators and a short shareable card, plus Markdown/CSV; no management ranking, missing data never becomes zero | implemented, awaiting release |
+| `para_onde_foi_meu_iptu` | Where did my IPTU go: estimated calculator that splits the informed bill amount — or, with no amount, the declared per-inhabitant average of the 12-month net IPTU (Annex 03; per inhabitant, not per property) — in the same proportion as the fiscal year/bimester's liquidated spending, in two readings that are never added together: by area (health, education, special charges including debt, other areas; Annex 02) and by type (personnel, debt as interest plus amortization, other spending; Annex 01), with method, explicit fiscal year/source and a shareable text, plus Markdown/CSV; declared estimate, not tracking, missing data never becomes zero | implemented, awaiting release |
 | `cobertura_e_metodologia` | What the source covers, freshness, honest limits and official link | **available** |
 
 ## Honest limits

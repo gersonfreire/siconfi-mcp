@@ -4,15 +4,16 @@ Oito ferramentas do MVP sobre o mapa anexo × pergunta provado no spike
 (docs/validacao-fonte-siconfi.md), mais `comparar_cidades`,
 `dependencia_transferencias`, `ranking_municipios_uf`,
 `dinheiro_federal_na_cidade`, `cidades_do_mesmo_porte`,
-`projecao_fechamento_exercicio`, `credibilidade_do_orcamento` e
-`cartao_do_cidadao`:
+`projecao_fechamento_exercicio`, `credibilidade_do_orcamento`,
+`cartao_do_cidadao` e `para_onde_foi_meu_iptu`:
 comparação lado a lado, quanto da receita vem de transferências, o
 ranking dos municípios de uma UF com denominador declarado, o dinheiro
 federal declarado pelo ente, os pares automáticos de população próxima
 com a posição da cidade entre eles, a projeção estatística (não
 oficial) do fechamento do exercício em três cenários, o erro da LOA
-contra a realidade e o cartão do cidadão em linguagem simples numa
-resposta só, sempre com percentual, diferença, distância a
+contra a realidade, o cartão do cidadão em linguagem simples numa
+resposta só e a calculadora estimada do IPTU (repartição proporcional
+declarada, nunca rastreio do imposto), sempre com percentual, diferença, distância a
 limite ou posição só quando os recortes são comparáveis — e, na
 projeção e na credibilidade, sem misturar bases (previsão/dotação
 inicial da LOA nunca se mistura com a atualizada).
@@ -6914,12 +6915,647 @@ def cartao_do_cidadao(
     return resposta
 
 
+# ------------------------------------------------- para onde foi meu IPTU
+# Estimativa declarada, nunca rastreio: o IPTU entra no caixa geral do
+# município e não tem carimbo por área. A calculadora reparte um valor
+# (informado ou a média per capita declarada) na mesma proporção da
+# despesa liquidada do período, em duas leituras que somam 100% cada
+# uma e não se somam entre si: por área (função, Anexo 02) e por tipo
+# (natureza, Anexo 01). Pessoal já está dentro de saúde/educação na
+# leitura por área; somar as duas leituras contaria o mesmo real duas
+# vezes, e a resposta diz isso em português comum.
+
+
+def _fatia_iptu(
+    chave: str,
+    nome: str,
+    o_que_e: str,
+    valor_base: float | None,
+    total_base: float | None,
+    valor_iptu: float | None,
+    motivo_ausencia: str,
+) -> dict[str, Any]:
+    fatia: dict[str, Any] = {
+        "chave": chave,
+        "categoria": nome,
+        "o_que_e": o_que_e,
+        "despesa_liquidada_da_categoria": valor_base,
+    }
+    if valor_base is None:
+        fatia.update(
+            disponivel=False,
+            percentual_da_despesa_liquidada=None,
+            valor_estimado_do_iptu=None,
+            motivo_indisponivel=motivo_ausencia,
+        )
+        return fatia
+    percentual = _percentual(valor_base, total_base)
+    fatia["disponivel"] = percentual is not None
+    fatia["percentual_da_despesa_liquidada"] = percentual
+    if percentual is None:
+        fatia["valor_estimado_do_iptu"] = None
+        fatia["motivo_indisponivel"] = (
+            "total da despesa liquidada ausente ou não positivo no "
+            "anexo entregue: participação recusada, nunca zero"
+        )
+    elif valor_iptu is None:
+        fatia["valor_estimado_do_iptu"] = None
+        fatia["motivo_valor_estimado_indisponivel"] = (
+            "sem valor de IPTU informado e sem média per capita "
+            "calculável neste recorte: sai só o percentual"
+        )
+    else:
+        fatia["valor_estimado_do_iptu"] = round(
+            valor_iptu * valor_base / total_base, 2
+        )
+    return fatia
+
+
+def _reparticao_iptu(
+    titulo: str,
+    fonte_anexo: str,
+    denominador: str,
+    total_base: float | None,
+    fatias: list[dict[str, Any]],
+) -> dict[str, Any]:
+    disponiveis = [f for f in fatias if f["disponivel"]]
+    return {
+        "titulo": titulo,
+        "fonte_anexo": fonte_anexo,
+        "denominador": denominador,
+        "despesa_liquidada_total_da_base": total_base,
+        "categorias": fatias,
+        "soma_dos_percentuais_disponiveis": (
+            round(
+                sum(f["percentual_da_despesa_liquidada"] for f in disponiveis),
+                2,
+            )
+            if disponiveis
+            else None
+        ),
+        "completa": len(disponiveis) == len(fatias),
+        "leitura": (
+            "Cada categoria recebe do valor do IPTU a mesma fatia que "
+            "tem na despesa liquidada do período. É repartição "
+            "proporcional estimada, com arredondamento de centavos; "
+            "não é o caminho real de nenhum carnê."
+        ),
+    }
+
+
+def para_onde_foi_meu_iptu(
+    codigo_ibge: str = "",
+    nome: str = "",
+    uf: str = "",
+    ano: int = 0,
+    bimestre: int = 0,
+    valor_iptu: float | None = None,
+    *,
+    cliente: ClienteSiconfi | None = None,
+    hoje: dt.date | None = None,
+) -> dict[str, Any]:
+    """Calculadora estimada: para onde iria o IPTU, na proporção do gasto.
+
+    Valor informado por quem consulta ou, sem ele, a média per capita
+    declarada (IPTU líquido de 12 meses do Anexo 03 dividido pela
+    população do próprio relatório — média por habitante, não por
+    imóvel nem por contribuinte). A repartição é proporcional à
+    despesa liquidada exceto intra-orçamentárias do exercício e
+    bimestre confirmados no extrato, em duas leituras declaradas:
+    por área (Anexo 02: saúde, educação, encargos especiais — que
+    incluem o serviço da dívida — e outras áreas) e por tipo
+    (Anexo 01: pessoal e encargos sociais, dívida como juros mais
+    amortização, e outras despesas). As leituras se sobrepõem e
+    nunca se somam. Estimativa declarada: IPTU não tem destinação
+    carimbada por área. Ausência nunca vira zero.
+    """
+    cliente = cliente or cliente_padrao()
+    hoje = hoje or _hoje()
+    cliente.limpar_trilha()
+    if bimestre and not 1 <= bimestre <= 6:
+        return {
+            "erro": "Bimestre fora do intervalo: use de 1 a 6 (ou 0 para o último entregue).",
+            "fonte": montar_fonte(),
+        }
+    if ano and ano > hoje.year:
+        return {
+            "erro": f"Exercício {ano} ainda não começou; o ano corrente é {hoje.year}.",
+            "fonte": montar_fonte(),
+        }
+    if valor_iptu is not None and (
+        isinstance(valor_iptu, bool)
+        or not isinstance(valor_iptu, (int, float))
+        or not math.isfinite(valor_iptu)
+        or valor_iptu <= 0
+    ):
+        return {
+            "erro": (
+                "Valor do IPTU inválido: informe um valor maior que "
+                "zero, ou deixe sem valor para usar a média per "
+                "capita declarada da cidade."
+            ),
+            "fonte": montar_fonte(),
+        }
+    ente, erro = _resolver_ente(cliente, codigo_ibge, nome, uf)
+    if erro:
+        return erro
+    if ente["esfera"] not in ("M", "D"):
+        return {
+            "erro": (
+                "IPTU é imposto de município (e do Distrito Federal, "
+                f"que acumula a competência municipal); o ente é "
+                f"{ente['esfera_nome']}, que não cobra IPTU. Informe "
+                "a cidade pelo código IBGE."
+            ),
+            "ente": ente,
+            "fonte": montar_fonte(consultas=list(cliente.trilha)),
+        }
+    prep = _preparar_rreo(cliente, ente, ano, bimestre, hoje)
+    metodo = (
+        "Estimativa proporcional declarada, não rastreio do imposto: "
+        "o valor do IPTU (informado por quem consulta ou a média per "
+        "capita do IPTU líquido de 12 meses do RREO Anexo 03 sobre a "
+        "população do próprio relatório) é repartido na mesma "
+        "proporção da despesa liquidada exceto intra-orçamentárias "
+        "do exercício e bimestre confirmados no extrato de entregas, "
+        "em duas leituras que somam 100% cada uma e não se somam "
+        "entre si: por área (Anexo 02) e por tipo (Anexo 01)."
+    )
+    valor_informado = round(float(valor_iptu), 2) if valor_iptu is not None else None
+    if not prep["situacao"]["entregue"]:
+        resposta = _resposta_nao_entregue(ente, prep, "RREO", cliente, metodo)
+        resposta["estimativa_declarada"] = True
+        resposta["periodo"] = _periodo_comum(prep["ano"], prep["bimestre"])
+        resposta["valor_iptu"] = {
+            "valor": valor_informado,
+            "origem": (
+                "informado_por_quem_consulta"
+                if valor_informado is not None
+                else "indisponivel"
+            ),
+            "leitura": (
+                "Período não entregue: nenhuma repartição é calculada "
+                "e nenhum número fiscal é apresentado — ausência não "
+                "é zero. O valor informado, se houve, fica registrado "
+                "como informado, sem conferência."
+            ),
+        }
+        resposta["ressalvas"] = [
+            "Estimativa proporcional declarada; IPTU entra no caixa "
+            "geral e não tem destinação carimbada por área.",
+            "Sem entrega registrada no extrato, nenhum número fiscal "
+            "é apresentado; ausência não é zero.",
+        ]
+        return resposta
+
+    codigo = int(ente["codigo_ibge"])
+    falhas: list[str] = []
+    anexos_lidos: dict[str, list[dict[str, Any]]] = {}
+    motivos_anexo: dict[str, str | None] = {}
+    for chave, anexo, rotulo in (
+        ("balanco", anexos.ANEXO_RREO_BALANCO, "Anexo 01 (despesa por tipo)"),
+        ("funcoes", anexos.ANEXO_RREO_FUNCAO, "Anexo 02 (despesa por área)"),
+        ("rcl", anexos.ANEXO_RREO_RCL, "Anexo 03 (IPTU de 12 meses)"),
+    ):
+        try:
+            anexos_lidos[chave] = cliente.rreo(
+                codigo, prep["ano"], prep["bimestre"],
+                prep["tipo_demonstrativo"], anexo,
+            )
+            motivos_anexo[chave] = None
+            if not anexos_lidos[chave]:
+                motivos_anexo[chave] = (
+                    f"o extrato registra a entrega, mas o {rotulo} "
+                    "voltou vazio na API: número indisponível, nunca zero"
+                )
+                falhas.append(f"{rotulo} vazio na API para o período entregue.")
+        except ErroFonte as exc:
+            anexos_lidos[chave] = []
+            motivos_anexo[chave] = f"{rotulo} indisponível na fonte ({exc})"
+            falhas.append(f"{rotulo} indisponível: {exc}")
+    balanco = anexos_lidos["balanco"]
+    funcao_linhas = anexos_lidos["funcoes"]
+    rcl_linhas = anexos_lidos["rcl"]
+
+    periodo_nome = f"{prep['bimestre']}º bimestre de {prep['ano']}"
+    resposta = _base_resposta(ente, prep, cliente, metodo, periodo_nome, falhas)
+    alertas: list[str] = resposta["alertas"]
+    resposta["bimestre"] = prep["bimestre"]
+    resposta["periodo"] = _periodo_comum(prep["ano"], prep["bimestre"])
+    resposta["tipo_demonstrativo"] = prep["tipo_demonstrativo"]
+    resposta["titulo"] = f"Para onde foi meu IPTU em {ente['nome']}"
+    resposta["estimativa_declarada"] = True
+
+    populacao, populacao_origem = _populacao_das_linhas(
+        balanco + funcao_linhas + rcl_linhas, ente, prep["ano"], alertas
+    )
+    resposta["populacao"] = populacao
+    resposta["populacao_origem"] = populacao_origem
+
+    # Valor do IPTU: informado ou média per capita declarada.
+    iptu_12_meses = _valor(
+        rcl_linhas, anexos.CONTA_IPTU_12_MESES, anexos.COL_RCL_12_MESES
+    )
+    media_per_capita = _per_capita(iptu_12_meses, populacao)
+    contexto: dict[str, Any] = {
+        "iptu_liquido_12_meses": iptu_12_meses,
+        "media_por_habitante": media_per_capita,
+        "populacao": populacao,
+        "populacao_origem": populacao_origem,
+        "fonte_anexo": "RREO Anexo 03 (últimos 12 meses até o bimestre)",
+        "leitura": (
+            "Média por habitante: o IPTU líquido que a cidade "
+            "arrecadou em 12 meses dividido pela população declarada "
+            "no relatório. Não é média por imóvel nem por "
+            "contribuinte — quem não tem imóvel também entra no "
+            "denominador."
+        ),
+    }
+    if iptu_12_meses is None:
+        contexto["motivo_indisponivel"] = motivos_anexo["rcl"] or (
+            "conta do IPTU ausente no Anexo 03 entregue: ausência "
+            "nunca vira zero"
+        )
+    elif media_per_capita is None:
+        contexto["motivo_media_indisponivel"] = (
+            "sem população confiável do exercício na fonte: média "
+            "por habitante recusada, nunca estimada"
+        )
+    resposta["contexto_iptu_da_cidade"] = contexto
+
+    if valor_informado is not None:
+        valor_usado: float | None = valor_informado
+        resposta["valor_iptu"] = {
+            "valor": valor_usado,
+            "origem": "informado_por_quem_consulta",
+            "leitura": (
+                "Valor informado por quem consulta (por exemplo, o "
+                "carnê do ano), sem conferência com a fonte. A "
+                "repartição usa as proporções do gasto do período "
+                "declarado abaixo."
+            ),
+        }
+    elif media_per_capita is not None:
+        valor_usado = media_per_capita
+        resposta["valor_iptu"] = {
+            "valor": valor_usado,
+            "origem": "media_per_capita_declarada",
+            "leitura": (
+                "Sem valor informado, a calculadora usa a média por "
+                "habitante declarada no contexto acima. Informe o "
+                "valor do seu carnê para repartir o seu IPTU."
+            ),
+        }
+    else:
+        valor_usado = None
+        resposta["valor_iptu"] = {
+            "valor": None,
+            "origem": "indisponivel",
+            "motivo_indisponivel": contexto.get("motivo_indisponivel")
+            or contexto.get("motivo_media_indisponivel"),
+            "leitura": (
+                "Sem valor informado e sem média calculável, saem só "
+                "os percentuais de cada categoria; nenhum valor em "
+                "reais é estimado e ausência não vira zero."
+            ),
+        }
+
+    # Leitura por área (função, Anexo 02).
+    funcoes, total_funcao, _sem = _funcoes_do_anexo02(funcao_linhas)
+
+    def liquidada_funcao(nome_funcao: str) -> float | None:
+        funcao = funcoes.get(nome_funcao)
+        return funcao.get("liquidada") if funcao else None
+
+    saude = liquidada_funcao("Saúde")
+    educacao = liquidada_funcao("Educação")
+    encargos = liquidada_funcao("Encargos Especiais")
+    if (
+        total_funcao is not None
+        and saude is not None
+        and educacao is not None
+        and encargos is not None
+    ):
+        outras_areas: float | None = round(
+            total_funcao - saude - educacao - encargos, 2
+        )
+        motivo_outras_areas = ""
+    else:
+        outras_areas = None
+        motivo_outras_areas = (
+            "resíduo não calculável sem o total e as três áreas do "
+            "Anexo 02 entregue: ausência nunca vira zero"
+        )
+    motivo_area = motivos_anexo["funcoes"] or (
+        "função sem valor liquidado no Anexo 02 entregue: ausência "
+        "nunca vira zero"
+    )
+    reparticao_area = _reparticao_iptu(
+        "Repartição estimada por área (função de governo)",
+        "RREO Anexo 02 (despesa por função)",
+        (
+            "despesa liquidada total exceto intra-orçamentárias do "
+            f"Anexo 02, acumulado até o {prep['bimestre']}º bimestre "
+            f"de {prep['ano']}"
+        ),
+        total_funcao,
+        [
+            _fatia_iptu(
+                "saude", "Saúde",
+                "postos, hospitais, medicamentos e o pessoal da saúde",
+                saude, total_funcao, valor_usado, motivo_area,
+            ),
+            _fatia_iptu(
+                "educacao", "Educação",
+                "escolas, creches, merenda, transporte escolar e o "
+                "pessoal da educação",
+                educacao, total_funcao, valor_usado, motivo_area,
+            ),
+            _fatia_iptu(
+                "encargos_especiais", "Encargos especiais (inclui a dívida)",
+                "juros, amortização da dívida e demais encargos que "
+                "não são serviço direto à população; é a função 28, "
+                "não só dívida",
+                encargos, total_funcao, valor_usado, motivo_area,
+            ),
+            _fatia_iptu(
+                "outras_areas", "Outras áreas",
+                "tudo o mais: urbanismo, transporte, assistência "
+                "social, administração, legislativo e as demais "
+                "funções (resíduo do total)",
+                outras_areas, total_funcao, valor_usado,
+                motivos_anexo["funcoes"] or motivo_outras_areas,
+            ),
+        ],
+    )
+
+    # Leitura por tipo (natureza, Anexo 01).
+    total_natureza = _valor(
+        balanco, anexos.CONTA_DESPESA_EXCETO_INTRA,
+        anexos.COL_LIQUIDADA_ATE_BIMESTRE,
+    )
+    pessoal = _valor(
+        balanco, anexos.CONTA_PESSOAL_NATUREZA,
+        anexos.COL_LIQUIDADA_ATE_BIMESTRE,
+    )
+    juros = _valor(
+        balanco, anexos.CONTA_JUROS_DIVIDA, anexos.COL_LIQUIDADA_ATE_BIMESTRE
+    )
+    amortizacao = _valor(
+        balanco, anexos.CONTA_AMORTIZACAO_DIVIDA,
+        anexos.COL_LIQUIDADA_ATE_BIMESTRE,
+    )
+    divida = (
+        round(juros + amortizacao, 2)
+        if juros is not None and amortizacao is not None
+        else None
+    )
+    if total_natureza is not None and pessoal is not None and divida is not None:
+        outras_naturezas: float | None = round(
+            total_natureza - pessoal - divida, 2
+        )
+        motivo_outras_naturezas = ""
+    else:
+        outras_naturezas = None
+        motivo_outras_naturezas = (
+            "resíduo não calculável sem o total, pessoal e dívida do "
+            "Anexo 01 entregue: ausência nunca vira zero"
+        )
+    motivo_natureza = motivos_anexo["balanco"] or (
+        "conta de natureza ausente no Anexo 01 entregue: ausência "
+        "nunca vira zero"
+    )
+    motivo_divida = motivos_anexo["balanco"] or (
+        "juros ou amortização ausente no Anexo 01 entregue: a "
+        "dívida não é somada pela metade e ausência nunca vira zero"
+    )
+    reparticao_tipo = _reparticao_iptu(
+        "Repartição estimada por tipo de despesa (natureza)",
+        "RREO Anexo 01 (balanço orçamentário, despesa por natureza)",
+        (
+            "despesa liquidada total exceto intra-orçamentárias do "
+            f"Anexo 01, acumulado até o {prep['bimestre']}º bimestre "
+            f"de {prep['ano']}"
+        ),
+        total_natureza,
+        [
+            _fatia_iptu(
+                "pessoal", "Pessoal e encargos sociais",
+                "salários e encargos de servidores de todas as áreas, "
+                "incluindo saúde e educação",
+                pessoal, total_natureza, valor_usado, motivo_natureza,
+            ),
+            _fatia_iptu(
+                "divida", "Dívida (juros + amortização)",
+                "juros e encargos da dívida mais a amortização do "
+                "principal, no período",
+                divida, total_natureza, valor_usado, motivo_divida,
+            ),
+            _fatia_iptu(
+                "outras_despesas", "Outras despesas",
+                "custeio, obras e investimentos e demais naturezas "
+                "(resíduo do total)",
+                outras_naturezas, total_natureza, valor_usado,
+                motivos_anexo["balanco"] or motivo_outras_naturezas,
+            ),
+        ],
+    )
+    # Detalhe da dívida ao lado, sem virar fatia própria.
+    reparticao_tipo["detalhe_divida"] = {
+        "juros_e_encargos": juros,
+        "amortizacao": amortizacao,
+        "fonte_anexo": "RREO Anexo 01 (despesa por natureza)",
+    }
+
+    resposta["reparticao_estimada"] = {
+        "por_area": reparticao_area,
+        "por_tipo": reparticao_tipo,
+        "nao_somar_as_duas_leituras": (
+            "As duas leituras repartem o mesmo valor de dois jeitos "
+            "diferentes e se sobrepõem: o pessoal da saúde está em "
+            "Saúde na leitura por área e em Pessoal na leitura por "
+            "tipo, e a dívida aparece como encargos especiais numa "
+            "e como juros mais amortização na outra. Somar as duas "
+            "contaria o mesmo real duas vezes."
+        ),
+    }
+
+    conferencia = _conferencia(
+        "despesa liquidada total exceto intra-orçamentárias",
+        total_funcao, "anexo_02_por_area",
+        total_natureza, "anexo_01_por_tipo",
+    )
+    if conferencia:
+        resposta["conferencias"] = [conferencia]
+        _alertas_conferencias([conferencia], alertas)
+
+    resposta["metodo"] = {
+        "formula": (
+            "valor estimado da categoria = valor do IPTU × despesa "
+            "liquidada da categoria ÷ despesa liquidada total da "
+            "mesma leitura, no mesmo exercício e bimestre"
+        ),
+        "etapa": (
+            "despesa liquidada: gasto reconhecido depois da entrega "
+            "do bem ou serviço; não é só promessa (empenhado) nem "
+            "significa já pago"
+        ),
+        "exercicio": prep["ano"],
+        "bimestre": prep["bimestre"],
+        "periodo": resposta["periodo"],
+        "fontes": [
+            "RREO Anexo 02 (área), Anexo 01 (tipo) e Anexo 03 "
+            "(IPTU de 12 meses), período confirmado no extrato de "
+            "entregas do SICONFI"
+        ],
+    }
+    resposta["ressalvas"] = [
+        "Estimativa proporcional declarada, não rastreio: o IPTU "
+        "entra no caixa geral do município, junto com FPM, ICMS e "
+        "demais receitas, e não tem destinação carimbada por área. "
+        "A repartição mostra como o gasto total se divide, aplicada "
+        "ao valor do IPTU.",
+        "As duas leituras (por área e por tipo) se sobrepõem e "
+        "nunca se somam: pessoal já está dentro de saúde e educação.",
+        "Média por habitante não é média por imóvel nem por "
+        "contribuinte; valor informado não é conferido com a fonte.",
+        "Valores acumulados até o bimestre, não tempo real; "
+        "exercício em andamento não é o fechamento do ano e a "
+        "proporção pode mudar até dezembro.",
+        "Dado autodeclarado pelo ente ao SICONFI; não é auditoria e "
+        "divergência não é prova de irregularidade.",
+    ]
+    if prep["ano"] == hoje.year and prep["bimestre"] < 6:
+        alertas.append(
+            "Exercício em andamento: a repartição usa o acumulado "
+            "até o bimestre e pode mudar até o fechamento do ano."
+        )
+
+    motivos_parcial: list[str] = list(falhas)
+    if valor_usado is None:
+        motivos_parcial.append(
+            "valor do IPTU indisponível: só percentuais, sem reais estimados"
+        )
+    for leitura in (reparticao_area, reparticao_tipo):
+        for fatia in leitura["categorias"]:
+            if not fatia["disponivel"]:
+                motivos_parcial.append(
+                    f"{fatia['categoria'].lower()} indisponível no recorte"
+                )
+    if iptu_12_meses is None and valor_informado is not None:
+        motivos_parcial.append(
+            "contexto do IPTU da cidade indisponível no recorte"
+        )
+    motivos_parcial = list(dict.fromkeys(motivos_parcial))
+    if motivos_parcial:
+        resposta["parcial"] = True
+        resposta["parcial_motivos"] = motivos_parcial
+    if falhas:
+        resposta["falhas_parciais"] = falhas
+
+    frases, compartilhável = _textos_iptu(resposta)
+    resposta["resumo_em_portugues_comum"] = frases
+    resposta["texto_compartilhavel"] = compartilhável
+    return resposta
+
+
+def _textos_iptu(resposta: dict[str, Any]) -> tuple[list[str], str]:
+    """Resumo em frases e texto curto compartilhável da calculadora."""
+    ente = resposta["ente"]
+    onde = f"{ente['nome']}/{ente['uf']}" if ente.get("uf") else str(ente["nome"])
+    periodo = resposta["periodo"]
+    valor = resposta["valor_iptu"]["valor"]
+    frases: list[str] = []
+    linhas: list[str] = [
+        f"Para onde foi meu IPTU em {onde} (estimativa)",
+        f"Período do gasto usado: {periodo}.",
+    ]
+    if valor is None:
+        frase = (
+            "Sem valor de IPTU informado e sem média calculável, a "
+            "repartição sai só em percentuais; ausência não é zero."
+        )
+        frases.append(frase)
+        linhas.append(frase)
+    else:
+        origem = (
+            "valor informado por quem consulta"
+            if resposta["valor_iptu"]["origem"]
+            == "informado_por_quem_consulta"
+            else "média por habitante declarada da cidade"
+        )
+        frase = (
+            f"Repartindo {_reais(valor)} de IPTU ({origem}) na mesma "
+            "proporção do gasto liquidado da cidade no período — "
+            "estimativa declarada, não rastreio do carnê."
+        )
+        frases.append(frase)
+        linhas.append(frase)
+    for chave_leitura, rotulo in (
+        ("por_area", "Por área"),
+        ("por_tipo", "Por tipo de despesa"),
+    ):
+        leitura = resposta["reparticao_estimada"][chave_leitura]
+        partes = []
+        for fatia in leitura["categorias"]:
+            if fatia["disponivel"] and fatia["valor_estimado_do_iptu"] is not None:
+                partes.append(
+                    f"{fatia['categoria']}: "
+                    f"{_reais(fatia['valor_estimado_do_iptu'])} "
+                    f"({_percentual_texto(fatia['percentual_da_despesa_liquidada'])})"
+                )
+            elif fatia["disponivel"]:
+                partes.append(
+                    f"{fatia['categoria']}: "
+                    f"{_percentual_texto(fatia['percentual_da_despesa_liquidada'])} "
+                    "do gasto"
+                )
+            else:
+                partes.append(
+                    f"{fatia['categoria']}: indisponível neste "
+                    "recorte (ausência não é zero)"
+                )
+        frase = f"{rotulo}: " + "; ".join(partes) + "."
+        frases.append(frase)
+        linhas.append(frase)
+    frase = (
+        "Não some as duas leituras: o pessoal da saúde e da "
+        "educação já está dentro dessas áreas numa leitura e em "
+        "Pessoal na outra."
+    )
+    frases.append(frase)
+    linhas.append(frase)
+    contexto = resposta["contexto_iptu_da_cidade"]
+    if contexto["media_por_habitante"] is not None:
+        frase = (
+            f"Contexto: a cidade arrecadou "
+            f"{_reais(contexto['iptu_liquido_12_meses'])} de IPTU "
+            f"líquido em 12 meses, média de "
+            f"{_reais(contexto['media_por_habitante'])} por "
+            f"habitante (população de "
+            f"{_inteiro_texto(contexto['populacao'])} declarada no "
+            "relatório; média por habitante, não por imóvel)."
+        )
+        frases.append(frase)
+        linhas.append(frase)
+    ressalva = (
+        "Fonte: SICONFI (Secretaria do Tesouro Nacional), dados "
+        "declarados pelo próprio ente; estimativa proporcional, "
+        "não é auditoria nem tempo real."
+    )
+    linhas.append(ressalva)
+    linhas.append(f"Calculadora do projeto aberto: {LINK_PROJETO}")
+    return frases, "\n".join(linhas)
+
+
 def cobertura_e_metodologia() -> dict[str, Any]:
     """O que a fonte cobre, o frescor de cada relatório e os limites honestos."""
     return {
         "estado_do_projeto": (
             "Versão 0.10.0 (29/12/2026), publicada no PyPI e no registro "
-            "MCP com dezesseis ferramentas: cartao_do_cidadao "
+            "MCP com dezesseis ferramentas, mais "
+            "para_onde_foi_meu_iptu (issue #12) implementada na main "
+            "aguardando release, somando dezessete: cartao_do_cidadao "
             "(issue #11), conferido contra a API real, somado a "
             "projecao_fechamento_exercicio "
             "(issue #9) e credibilidade_do_orcamento (issue #10), "
@@ -6966,6 +7602,7 @@ def cobertura_e_metodologia() -> dict[str, Any]:
             "projecao_fechamento_exercicio",
             "credibilidade_do_orcamento",
             "cartao_do_cidadao",
+            "para_onde_foi_meu_iptu",
             "cobertura_e_metodologia",
         ],
         "fonte": montar_fonte(
@@ -7030,6 +7667,7 @@ def cobertura_e_metodologia() -> dict[str, Any]:
             "Projeção do fechamento do exercício é estatística e não oficial: três estimadores declarados (sazonalidade do ano anterior, ritmo médio e ritmo do último bimestre) viram cenários conservador/central/otimista lado a lado, nenhum como certeza; pessoal/RCL projeta a janela de 12 meses mês a mês e mínimos projetam o percentual do Anexo 14. Sem bimestre anterior ou sem ano anterior comparável, o cenário é recusado com motivo e os valores já entregues ficam; distância a limite só com recorte comparável, sem campo de diferença fora disso.",
             "Credibilidade do orçamento mede o erro da LOA com sinal nos exercícios fechados (6º bimestre confirmado no extrato): base inicial e base atualizada declaradas e nunca misturadas, créditos adicionais como variação líquida da dotação, funções cronicamente sub/superestimadas por critério declarado e pares do mesmo porte com mediana, quartis e denominador, sem ranking. Erro de previsão não é má gestão por si.",
             "Cartão do cidadão compõe, numa resposta só e em português comum, arrecadação (Anexo 01), saúde e educação liquidadas por habitante (Anexo 02, população do próprio relatório), mínimos de educação/FUNDEB/saúde (Anexo 14) e mediana de cidades do mesmo porte no mesmo exercício e bimestre, com denominadores declarados e cartão curto compartilhável com link do projeto. Sem posição nem ranking de gestão; período não entregue e número ausente nunca viram zero, e mínimo em bimestre intermediário é acompanhamento, não fechamento do exercício.",
+            "Para onde foi meu IPTU é estimativa proporcional declarada, nunca rastreio: valor informado ou média per capita declarada (IPTU líquido de 12 meses do Anexo 03 sobre a população do relatório, média por habitante e não por imóvel) repartido na proporção da despesa liquidada exceto intra-orçamentárias do exercício e bimestre, em duas leituras que somam 100% cada uma e não se somam entre si — por área (Anexo 02: saúde, educação, encargos especiais incluindo a dívida, outras áreas) e por tipo (Anexo 01: pessoal, dívida como juros mais amortização, outras despesas). Pessoal já está dentro de saúde/educação; categoria ausente nunca vira zero e resíduo só sai com total e componentes presentes.",
             "Cache longo por endpoint (dado bimestral), erro e vazio nunca cacheados; SICONFI_CACHE_SEGUNDOS=0 desliga.",
         ],
         "limitacoes": [
