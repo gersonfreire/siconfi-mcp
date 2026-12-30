@@ -12,7 +12,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 
 
 def test_versao() -> None:
-    assert __version__ == "0.10.0"
+    assert __version__ == "0.11.0"
 
 
 def test_cobertura_tem_fonte_e_limites() -> None:
@@ -20,10 +20,10 @@ def test_cobertura_tem_fonte_e_limites() -> None:
     assert resposta["fonte"]["fonte_oficial"].startswith("Secretaria do Tesouro Nacional")
     assert resposta["fonte"]["limitacoes"]
     assert resposta["limitacoes"]
-    assert "0.10.0" in resposta["estado_do_projeto"]
+    assert "0.11.0" in resposta["estado_do_projeto"]
     # A décima terceira ferramenta saiu na 0.7.0; projeção (#9) e
     # credibilidade (#10) saíram na 0.9.0, o cartão (#11) na 0.10.0 e
-    # a calculadora do IPTU (#12) está na main aguardando release:
+    # a calculadora do IPTU (#12) na 0.11.0:
     assert "cidades_do_mesmo_porte" in resposta["estado_do_projeto"]
     assert "dezessete" in resposta["estado_do_projeto"]
     assert "para_onde_foi_meu_iptu" in resposta["estado_do_projeto"]

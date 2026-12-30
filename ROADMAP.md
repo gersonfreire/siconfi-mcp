@@ -13,11 +13,10 @@ por último, com o modo local gratuito e completo.
 |---|---|---|---|---|
 
 Fila vazia: os itens 11 (OAuth), 13 (projeção do fechamento), 14
-(credibilidade do orçamento) e 15 (cartão do cidadão, issue #11)
-foram implementados e publicados — ver "Já feito" (13 e 14 na
-0.9.0 e 15 na 0.10.0, 29/12/2026) — e o item 16 (para onde foi
-meu IPTU, issue #12) está implementado na main aguardando
-release. Recurso pago, se um dia
+(credibilidade do orçamento), 15 (cartão do cidadão, issue #11) e
+16 (para onde foi meu IPTU, issue #12) foram implementados e
+publicados — ver "Já feito" (13 e 14 na 0.9.0, 15 na 0.10.0 e 16
+na 0.11.0, 29/12/2026). Recurso pago, se um dia
 existir, é decisão nova e entra aqui como item próprio; o modo
 local/stdio segue gratuito e completo.
 
@@ -201,7 +200,8 @@ local/stdio segue gratuito e completo.
   29/12/2026 (Vitória/ES e Serra da Saudade/MG, 2025/6º bimestre).
 - **16. Para onde foi meu IPTU: calculadora estimada**
   ([#12](https://github.com/gersonfreire/siconfi-mcp/issues/12)) —
-  implementado na main, aguardando release:
+  publicado na 0.11.0 (29/12/2026) no GitHub, no PyPI e no registro
+  MCP:
   `para_onde_foi_meu_iptu` reparte o valor informado do carnê ou a
   média per capita declarada (IPTU líquido de 12 meses do Anexo 03
   sobre a população do relatório; por habitante, não por imóvel)
