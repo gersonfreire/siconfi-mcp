@@ -41,22 +41,22 @@ não apoiar, e a estrela acima segue sendo a forma imediata de ajudar.
 
 ## Estado do projeto e validação
 
-**Versão 0.11.0 (29/12/2026)**, publicada no PyPI e no registro MCP com dezessete
+**Versão 0.12.0 (30/12/2026)**, publicada no PyPI e no registro MCP com dezoito
 ferramentas: as oito iniciais do MVP (0.1.0),
 `comparar_cidades` (0.2.0), `dependencia_transferencias` (0.3.0),
 `ranking_municipios_uf` (0.4.0), `dinheiro_federal_na_cidade` (0.5.0),
 `cidades_do_mesmo_porte` (0.7.0), `projecao_fechamento_exercicio`
 (issue #9) e `credibilidade_do_orcamento` (issue #10), da 0.9.0, e
 `cartao_do_cidadao` (issue #11), da 0.10.0, e
-`para_onde_foi_meu_iptu` (issue #12), da 0.11.0 — mais
-`pauta_audiencia_publica` (issue #13), implementada na `main` e ainda
-não lançada —, com o HTTP protegido
+`para_onde_foi_meu_iptu` (issue #12), da 0.11.0, e
+`pauta_audiencia_publica` (issue #13), da 0.12.0, com o HTTP protegido
 e os testes de clientes da 0.6.0, o apoio pelo Patreon da 0.6.1 e a
 autenticação OAuth 2.1 no HTTP hospedado da 0.8.0. O cartão foi
 conferido contra a API real em 29/12/2026 (Vitória/ES, 2025/6º
 bimestre, e Serra da Saudade/MG), assim como a calculadora do IPTU
 (valor informado e média per capita declarada, mesmos entes e
-período). O spike de validação da fonte foi concluído em 25/12/2026 com consultas reais sem chave: endpoints,
+período); a pauta de audiência pública foi conferida contra a API
+real em 30/12/2026 (Vitória/ES, 2025/6º bimestre). O spike de validação da fonte foi concluído em 25/12/2026 com consultas reais sem chave: endpoints,
 mapa anexo × pergunta, população para o per capita, retificação e ausência
 provados em [docs/validacao-fonte-siconfi.md](docs/validacao-fonte-siconfi.md).
 As ferramentas estão implementadas e as oito iniciais conferidas contra a API
@@ -65,8 +65,8 @@ demonstrativo simplificado), com testes offline. O pacote genérico dos
 projetos irmãos está ligado: `formato` Markdown/CSV com a fonte dentro do
 conteúdo e parcialidade sinalizada, pedido de estrela na resposta (uma vez
 por sessão, na quinta resposta com sucesso; `SICONFI_PEDIDO_ESTRELA=0`
-desliga), `cruzamento_sugerido` estruturado pelo código IBGE e seis
-roteiros (o quinto, do cartão do cidadão, da 0.10.0, o sexto, do IPTU, da 0.11.0, e o sétimo, da pauta de audiência pública, ainda não lançado). O apoio pelo Patreon está ligado ao repositório pelo
+desliga), `cruzamento_sugerido` estruturado pelo código IBGE e sete
+roteiros (o quinto, do cartão do cidadão, da 0.10.0, o sexto, do IPTU, da 0.11.0, e o sétimo, da pauta de audiência pública, da 0.12.0). O apoio pelo Patreon está ligado ao repositório pelo
 `.github/FUNDING.yml` (`patreon: gersonamorim`), publicado na 0.6.1,
 com o GitHub Sponsorships já ativado.
 Autenticação OAuth no HTTP hospedado (resource server, issue #8),
@@ -139,7 +139,7 @@ real nem num cliente MCP fazendo o fluxo completo.
 
 ## Ferramentas
 
-Dezessete ferramentas publicadas, mais a pauta ainda não lançada
+Dezoito ferramentas
 (as oito do MVP, `comparar_cidades`, da
 0.2.0, `dependencia_transferencias`, da 0.3.0,
 `ranking_municipios_uf`, da 0.4.0, `dinheiro_federal_na_cidade`, da
@@ -147,7 +147,7 @@ Dezessete ferramentas publicadas, mais a pauta ainda não lançada
 `projecao_fechamento_exercicio` e `credibilidade_do_orcamento`, da
 0.9.0, `cartao_do_cidadao`, issue #11, da 0.10.0, e
 `para_onde_foi_meu_iptu`, issue #12, da 0.11.0, e
-`pauta_audiencia_publica`, issue #13, na `main` aguardando release),
+`pauta_audiencia_publica`, issue #13, da 0.12.0),
 no padrão dos projetos
 irmãos:
 bloco `fonte` em toda resposta (inclusive erro), `formato` Markdown/CSV, falha parcial declarada,
@@ -171,7 +171,7 @@ período e população declarados, descrições ricas com teto testado.
 | `credibilidade_do_orcamento` | A LOA acerta a realidade? Erro com sinal da receita prevista e da despesa fixada contra o realizado, por exercício fechado e por função, base inicial e atualizada sempre separadas, créditos adicionais líquidos, funções cronicamente sub/superestimadas e pares do mesmo porte sem ranking | disponível |
 | `cartao_do_cidadao` | Cartão do cidadão: orçamento em linguagem simples numa resposta só — arrecadação, saúde e educação por habitante, mínimos de educação/FUNDEB/saúde do Anexo 14 e mediana de cidades do mesmo porte no mesmo bimestre, com fonte, denominadores e cartão curto compartilhável (WhatsApp/redes), além de Markdown/CSV; sem ranking de gestão, ausência nunca vira zero | disponível |
 | `para_onde_foi_meu_iptu` | Para onde foi meu IPTU: calculadora estimada que reparte o valor informado do carnê — ou, sem valor, a média por habitante declarada do IPTU líquido de 12 meses (Anexo 03; média por habitante, não por imóvel) — na proporção da despesa liquidada do exercício/bimestre, em duas leituras que não se somam: por área (saúde, educação, encargos especiais incluindo a dívida, outras áreas; Anexo 02) e por tipo (pessoal, dívida como juros mais amortização, outras despesas; Anexo 01), com método, exercício/fonte explícitos e texto compartilhável, além de Markdown/CSV; estimativa declarada, não rastreio, ausência nunca vira zero | disponível |
-| `pauta_audiencia_publica` | Pauta de audiência pública: até cinco perguntas para ler em audiência, sessão da Câmara ou reunião de conselho, selecionadas por limiares declarados de entregas/prazos, mínimos de educação/FUNDEB/saúde do Anexo 14, limites da LRF, dependência de transferências, saúde/educação por habitante contra a mediana de cidades do mesmo porte, projeção de fechamento e credibilidade da LOA — cada uma com evidência numérica, comparação justa só quando comparável (porte, período e denominador; sem comparabilidade, nenhum campo de diferença), fonte, exercício/período, limite do dado autodeclarado e documento a pedir, mais pauta completa em Markdown, cartão compartilhável e CSV das evidências; nenhuma pergunta afirma irregularidade, ausência vira pergunta de transparência/prazo e nunca zero, e sem sinal relevante a pauta vem vazia e declarada | na `main`, aguardando release |
+| `pauta_audiencia_publica` | Pauta de audiência pública: até cinco perguntas para ler em audiência, sessão da Câmara ou reunião de conselho, selecionadas por limiares declarados de entregas/prazos, mínimos de educação/FUNDEB/saúde do Anexo 14, limites da LRF, dependência de transferências, saúde/educação por habitante contra a mediana de cidades do mesmo porte, projeção de fechamento e credibilidade da LOA — cada uma com evidência numérica, comparação justa só quando comparável (porte, período e denominador; sem comparabilidade, nenhum campo de diferença), fonte, exercício/período, limite do dado autodeclarado e documento a pedir, mais pauta completa em Markdown, cartão compartilhável e CSV das evidências; nenhuma pergunta afirma irregularidade, ausência vira pergunta de transparência/prazo e nunca zero, e sem sinal relevante a pauta vem vazia e declarada | disponível |
 | `cobertura_e_metodologia` | O que a fonte cobre, frescor, limites honestos e link oficial | **disponível** |
 
 ## Limites honestos

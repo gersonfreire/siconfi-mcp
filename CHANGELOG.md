@@ -7,6 +7,8 @@ novo sobe a minor, correção e documentação sobem a patch.
 
 ## [Não lançado]
 
+## [0.12.0] - 2026-12-30
+
 ### Adicionado
 
 - `pauta_audiencia_publica` (issue #13): pauta pronta para audiência
@@ -387,6 +389,7 @@ novo sobe a minor, correção e documentação sobem a patch.
   no GHCR (stdio, usuário não-root, sem base local), com actions fixadas
   por SHA de commit e Dependabot semanal.
 
+[0.12.0]: https://github.com/gersonfreire/siconfi-mcp/releases/tag/v0.12.0
 [0.11.0]: https://github.com/gersonfreire/siconfi-mcp/releases/tag/v0.11.0
 [0.10.0]: https://github.com/gersonfreire/siconfi-mcp/releases/tag/v0.10.0
 [0.9.0]: https://github.com/gersonfreire/siconfi-mcp/releases/tag/v0.9.0

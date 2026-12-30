@@ -13,10 +13,11 @@ por último, com o modo local gratuito e completo.
 |---|---|---|---|---|
 
 Fila vazia: os itens 11 (OAuth), 13 (projeção do fechamento), 14
-(credibilidade do orçamento), 15 (cartão do cidadão, issue #11) e
-16 (para onde foi meu IPTU, issue #12) foram implementados e
-publicados — ver "Já feito" (13 e 14 na 0.9.0, 15 na 0.10.0 e 16
-na 0.11.0, 29/12/2026). Recurso pago, se um dia
+(credibilidade do orçamento), 15 (cartão do cidadão, issue #11),
+16 (para onde foi meu IPTU, issue #12) e 17 (pauta de audiência
+pública, issue #13) foram implementados e publicados — ver "Já
+feito" (13 e 14 na 0.9.0, 15 na 0.10.0 e 16 na 0.11.0,
+29/12/2026; 17 na 0.12.0, 30/12/2026). Recurso pago, se um dia
 existir, é decisão nova e entra aqui como item próprio; o modo
 local/stdio segue gratuito e completo.
 
@@ -214,7 +215,8 @@ local/stdio segue gratuito e completo.
   complexidade 3/5.
 - **17. Pauta de audiência pública: perguntas com evidência**
   ([#13](https://github.com/gersonfreire/siconfi-mcp/issues/13)) —
-  implementado na `main` em 30/12/2026, aguardando release:
+  publicado na 0.12.0 (30/12/2026) no GitHub, no PyPI e no registro
+  MCP:
   `pauta_audiencia_publica` entrega até cinco perguntas para ler em
   audiência pública, Câmara ou conselho, selecionadas por limiares
   declarados de entregas, mínimos do Anexo 14, limites da LRF,
