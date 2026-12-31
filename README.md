@@ -430,8 +430,9 @@ nos logs.
 
 **Limites declarados:** no máximo 1.000 sessões HTTP, 30 minutos de
 ociosidade por sessão, corpo de requisição MCP de até 4 MiB e 100
-tokens nomeados. Não há limite de taxa nem cota por pessoa, nem
-servidor de autorização próprio: quem expõe o servidor publicamente termina HTTPS num proxy
+tokens nomeados. Fora do modo demonstração abaixo, não há limite de
+taxa nem cota por pessoa, nem servidor de autorização próprio: quem
+expõe o servidor publicamente termina HTTPS num proxy
 confiável, aplica limite de taxa e alertas nele e define
 `MCP_ALLOWED_HOSTS` com o domínio público (validação de Host/Origin
 contra DNS rebinding). Atenção ao custo de quem chama:
@@ -443,6 +444,25 @@ pares lê extrato de três exercícios e até 12 anexos, e com pares
 (padrão) soma essa mesma coleta de pares no bimestre atual
 (`incluir_pares=false` pula). O detalhe, com o plano de resposta a
 incidentes, está em [docs/seguranca-http.md](docs/seguranca-http.md).
+
+**Demonstração pública somente leitura (issue #17).** Para a primeira
+experiência ser colar uma URL e perguntar, sem instalar nada, o modo
+HTTP tem um modo demonstração opt-in (`MCP_MODO_DEMONSTRACAO=1` ou
+`siconfi-mcp --transporte http --demonstracao`): endpoint público sem
+chave nem conta, só métodos e ferramentas de leitura
+(`ranking_municipios_uf` fica fora, pelo custo da varredura na fonte;
+pares e anos com teto menor), limite de taxa por origem e global,
+tetos diário/mensal de requisições e de chamadas à API do Tesouro,
+teto de simultâneas, página de limites em `/demonstracao`, `/health`
+aberto e desligamento simples (`MCP_DEMONSTRACAO_DESLIGADA=1`). Não
+combina com token, caminho secreto nem OAuth, não cria contas, não
+cobra e não substitui a instalação local gratuita e completa. Fora da
+máquina local, só sobe com `MCP_ALLOWED_HOSTS` e teto mensal de custo
+declarado (`MCP_DEMONSTRACAO_TETO_MENSAL_REAIS`, imposto também no
+painel do provedor). **Nenhum endpoint de demonstração está hospedado
+ainda**: o código está pronto e a decisão, os custos, os critérios de
+desligamento e o checklist estão em
+[docs/demonstracao-hospedada.md](docs/demonstracao-hospedada.md).
 
 Com Docker, o HTTP é opt-in na mesma imagem (o padrão da imagem segue
 stdio): publique a porta, escute em `0.0.0.0` dentro do contêiner e
@@ -461,8 +481,16 @@ Variáveis do modo HTTP: `MCP_TRANSPORT` (`stdio` padrão, ou `http`),
 `MCP_HTTP_PATH` (padrão `/mcp`), `MCP_TOKENS_POR_USUARIO`, `MCP_TOKEN`,
 `MCP_SEGREDO_URL`, `MCP_OAUTH_ISSUER`, `MCP_OAUTH_AUDIENCE`,
 `MCP_OAUTH_JWKS_URL`, `MCP_OAUTH_ESCOPOS`, `MCP_OAUTH_ALGORITMOS`,
-`MCP_OAUTH_RESOURCE_URL`, `MCP_ALLOWED_HOSTS` e
-`MCP_PERMITIR_SEM_AUTENTICACAO`.
+`MCP_OAUTH_RESOURCE_URL`, `MCP_ALLOWED_HOSTS`,
+`MCP_PERMITIR_SEM_AUTENTICACAO`, `MCP_PROXIES_CONFIAVEIS` e, no modo
+demonstração, `MCP_MODO_DEMONSTRACAO`,
+`MCP_DEMONSTRACAO_TETO_MENSAL_REAIS`, `MCP_DEMONSTRACAO_DESLIGADA` e os
+limites `MCP_DEMONSTRACAO_LIMITE_ORIGEM_MINUTO`,
+`MCP_DEMONSTRACAO_LIMITE_GLOBAL_MINUTO`,
+`MCP_DEMONSTRACAO_TETO_REQUISICOES_DIA`,
+`MCP_DEMONSTRACAO_TETO_REQUISICOES_MES`,
+`MCP_DEMONSTRACAO_TETO_FONTE_DIA`, `MCP_DEMONSTRACAO_TETO_FONTE_MES` e
+`MCP_DEMONSTRACAO_MAX_SIMULTANEAS`.
 
 ## Documentação
 
@@ -470,6 +498,9 @@ Variáveis do modo HTTP: `MCP_TRANSPORT` (`stdio` padrão, ou `http`),
 - [CHANGELOG.md](CHANGELOG.md) — histórico de versões
 - [docs/seguranca-http.md](docs/seguranca-http.md) — segurança do modo
   HTTP protegido, limites declarados e plano de resposta a incidentes
+- [docs/demonstracao-hospedada.md](docs/demonstracao-hospedada.md) —
+  decisão do endpoint de demonstração somente leitura (issue #17):
+  código pronto, nada hospedado ainda, tetos, custo e checklist
 - [docs/validacao-fonte-siconfi.md](docs/validacao-fonte-siconfi.md) — spike
   de validação da fonte, com o que foi medido e o que continua não provado
 - [SECURITY.md](SECURITY.md) e [SUPPORT.md](SUPPORT.md)

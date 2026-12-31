@@ -5,6 +5,37 @@ segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o
 versionamento é o [SemVer](https://semver.org/lang/pt-BR/): recurso visível
 novo sobe a minor, correção e documentação sobem a patch.
 
+## [Não lançado]
+
+### Adicionado
+
+- Modo demonstração hospedado somente leitura (issue #17), código
+  pronto e **nada hospedado ainda**: `MCP_MODO_DEMONSTRACAO=1` ou
+  `siconfi-mcp --transporte http --demonstracao` sobe um endpoint MCP
+  público sem chave nem conta, só com métodos e ferramentas de leitura
+  (`ranking_municipios_uf` recusado pelo custo da varredura na fonte,
+  com o caminho da instalação local; `limite_pares` e `anos` com teto
+  5), limite de taxa por origem (endereço resumido em hash, só em
+  memória, log de acesso desligado) e global por minuto, tetos
+  diário/mensal de requisições e de chamadas à API do Tesouro por
+  página buscada (acerto de cache não conta; extrato de entregas segue
+  decidindo antes de qualquer número), teto de simultâneas, corpo até
+  64 KiB, página de limites em `/` e `/demonstracao`, `/health` aberto
+  só com status e versão e desligamento simples com
+  `MCP_DEMONSTRACAO_DESLIGADA=1`. Não combina com token, caminho
+  secreto nem OAuth; fora da máquina local, só sobe com
+  `MCP_ALLOWED_HOSTS` e teto mensal de custo declarado em
+  `MCP_DEMONSTRACAO_TETO_MENSAL_REAIS` (imposto também no painel do
+  provedor; o código não controla fatura), e `MCP_PROXIES_CONFIAVEIS`
+  define quais proxies podem informar a origem via
+  `X-Forwarded-For`. Nenhum provedor foi contratado e nenhum custo foi
+  assumido: decisão, critérios de desligamento, medição honesta de
+  4 semanas (requisição não é pessoa), Portal fora por exigir chave do
+  usuário e checklist de hospedagem em
+  `docs/demonstracao-hospedada.md`. Stdio local segue gratuito e
+  completo; testes offline em `tests/test_demonstracao.py`, sem
+  endpoint no ar nem cliente real provados.
+
 ## [0.14.0] - 2026-12-31
 
 ### Adicionado

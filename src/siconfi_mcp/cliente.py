@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import threading
 import time
+from datetime import datetime, timezone
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -49,6 +50,90 @@ MAX_PAGINAS = 20
 
 class ErroFonte(Exception):
     """Falha de comunicação ou resposta inesperada da fonte oficial."""
+
+
+class OrcamentoFonteExcedido(ErroFonte):
+    """Teto de chamadas à fonte deste processo atingido (demonstração)."""
+
+
+# Orçamento de chamadas à API do Tesouro do processo, usado pelo modo
+# demonstração hospedado (ver servidor_http.Demonstracao). Conta cada
+# página buscada na rede; acerto de cache não conta, porque não chama a
+# fonte. Janelas de dia e mês em UTC, contadores só em memória: reiniciar
+# o processo zera, e várias instâncias somam os tetos — a demonstração
+# deve rodar numa instância só (docs/demonstracao-hospedada.md).
+_trava_orcamento = threading.Lock()
+_orcamento_fonte: dict[str, Any] | None = None
+
+
+def definir_orcamento_fonte(
+    limite_diario: int,
+    limite_mensal: int,
+    *,
+    relogio: Callable[[], float] = time.time,
+) -> None:
+    """Liga o teto diário/mensal de páginas buscadas na API do Tesouro."""
+    global _orcamento_fonte
+    if limite_diario < 1 or limite_mensal < limite_diario:
+        raise ValueError("tetos da fonte precisam ser positivos, mês >= dia")
+    with _trava_orcamento:
+        _orcamento_fonte = {
+            "limite_diario": limite_diario,
+            "limite_mensal": limite_mensal,
+            "relogio": relogio,
+            "dia": "",
+            "mes": "",
+            "usadas_dia": 0,
+            "usadas_mes": 0,
+        }
+
+
+def limpar_orcamento_fonte() -> None:
+    """Desliga o teto de chamadas à fonte (modo local/protegido)."""
+    global _orcamento_fonte
+    with _trava_orcamento:
+        _orcamento_fonte = None
+
+
+def estado_orcamento_fonte() -> dict[str, Any] | None:
+    """Cópia dos contadores do teto da fonte, ou None se desligado."""
+    with _trava_orcamento:
+        if _orcamento_fonte is None:
+            return None
+        return {
+            chave: valor
+            for chave, valor in _orcamento_fonte.items()
+            if chave != "relogio"
+        }
+
+
+def _reservar_chamada_fonte() -> None:
+    """Reserva uma página na rede ou recusa se o teto estourou."""
+    with _trava_orcamento:
+        orcamento = _orcamento_fonte
+        if orcamento is None:
+            return
+        agora = datetime.fromtimestamp(orcamento["relogio"](), timezone.utc)
+        dia, mes = agora.strftime("%Y-%m-%d"), agora.strftime("%Y-%m")
+        if orcamento["dia"] != dia:
+            orcamento["dia"], orcamento["usadas_dia"] = dia, 0
+        if orcamento["mes"] != mes:
+            orcamento["mes"], orcamento["usadas_mes"] = mes, 0
+        if orcamento["usadas_mes"] >= orcamento["limite_mensal"]:
+            raise OrcamentoFonteExcedido(
+                "Teto mensal de chamadas à API do Tesouro deste servidor "
+                "atingido. A demonstração volta no mês seguinte (UTC); "
+                "para uso sem esse teto, instale localmente "
+                "(uvx siconfi-mcp)."
+            )
+        if orcamento["usadas_dia"] >= orcamento["limite_diario"]:
+            raise OrcamentoFonteExcedido(
+                "Teto diário de chamadas à API do Tesouro deste servidor "
+                "atingido. A demonstração volta amanhã (UTC); para uso "
+                "sem esse teto, instale localmente (uvx siconfi-mcp)."
+            )
+        orcamento["usadas_dia"] += 1
+        orcamento["usadas_mes"] += 1
 
 
 Transporte = Callable[[str, dict[str, Any]], dict[str, Any]]
@@ -152,6 +237,9 @@ class ClienteSiconfi:
         while paginas < MAX_PAGINAS:
             pagina_params = {**limpos, "limit": LIMITE_PAGINA, "offset": offset}
             url = f"{self._base}{caminho}?{urllib.parse.urlencode(pagina_params)}"
+            # Cada página buscada conta no teto da demonstração, mesmo
+            # se a fonte falhar: a chamada foi feita.
+            _reservar_chamada_fonte()
             dados = self._transporte(url, pagina_params)
             itens = dados.get("items") or []
             if not isinstance(itens, list):

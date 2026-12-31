@@ -20,7 +20,11 @@ O servidor não implementa servidor de autorização OAuth nem contas.
 No modo HTTP, o acesso é protegido por token por usuário, por token
 compartilhado, por caminho secreto, por OAuth 2.1 de um provedor
 externo (este servidor como *resource server*, issue #8), ou por
-combinação dessas proteções. Quem conhece um token estático ou o
+combinação dessas proteções. A exceção é o modo demonstração
+(issue #17): endpoint público somente leitura, sem chave, com limite
+de taxa e tetos próprios — seção própria abaixo e decisão completa em
+[demonstracao-hospedada.md](demonstracao-hospedada.md). Nenhum endpoint
+de demonstração está hospedado por esta mudança. Quem conhece um token estático ou o
 caminho secreto é tratado como autorizado; no OAuth, quem apresenta um
 access token JWT válido do provedor configurado, para esta audiência,
 é tratado como autorizado. Não há cobrança nem ferramenta paga ou
@@ -162,11 +166,49 @@ não identifica usuários.
   identidade, quando há token nomeado, vem do cabeçalho de cada
   chamada. Reiniciar o processo zera a contagem do pedido de estrela e
   o cache de consultas.
-- Não há limite de taxa, cota por pessoa ou por endereço. Abuso por
-  quem já tem acesso pode consumir CPU de quem opera e gerar volume
-  contra a API pública do Tesouro — o ranking de uma UF grande é a
-  chamada mais cara —; limite de taxa e cotas pertencem ao proxy
-  quando o servidor é público.
+- Fora do modo demonstração, não há limite de taxa, cota por pessoa
+  ou por endereço. Abuso por quem já tem acesso pode consumir CPU de
+  quem opera e gerar volume contra a API pública do Tesouro — o
+  ranking de uma UF grande é a chamada mais cara —; limite de taxa e
+  cotas pertencem ao proxy quando o servidor é público.
+
+### Modo demonstração somente leitura (issue #17)
+
+- Liga com `MCP_MODO_DEMONSTRACAO=1` ou `--demonstracao` (só HTTP).
+  Público e sem chave: não combina com token, caminho secreto nem
+  OAuth — combinar recusa na subida. Fora da máquina local, só sobe
+  com `MCP_ALLOWED_HOSTS` e `MCP_DEMONSTRACAO_TETO_MENSAL_REAIS`
+  (teto mensal de custo declarado; quem impõe em dinheiro é o painel
+  do provedor).
+- Somente leitura imposto antes do servidor MCP: só POST no endpoint,
+  corpo até 64 KiB, métodos JSON-RPC de leitura e ferramentas da lista
+  permitida. `ranking_municipios_uf` é recusado (varredura da UF
+  inteira); `limite_pares` e `anos` têm teto 5 na demonstração.
+- Limite de taxa por origem (endereço resumido em hash, só em memória,
+  nunca em log; log de acesso desligado) e global por minuto, tetos
+  diário/mensal de requisições (UTC), teto de simultâneas e teto
+  diário/mensal de chamadas à API do Tesouro contado por página
+  buscada (cache não conta). Padrões e variáveis na tabela de
+  [demonstracao-hospedada.md](demonstracao-hospedada.md); nenhum teto
+  aceita zero nem ilimitado.
+- Atrás de proxy, `MCP_PROXIES_CONFIAVEIS` lista os endereços/redes
+  cujo `X-Forwarded-For` define a origem; `*` e `0.0.0.0/0` são
+  recusados. Sem isso, o limite por origem enxerga o proxy e vale o
+  global. Contadores em memória: reiniciar zera dia/mês e várias
+  instâncias somam tetos — rodar numa instância só.
+- Página de limites em `/` e `/demonstracao`, `/health` aberto só com
+  status e versão, desligamento com `MCP_DEMONSTRACAO_DESLIGADA=1`.
+  Sem dado pessoal, sem conta, sem promessa de disponibilidade;
+  requisição ao endpoint não é pessoa nem deve ser contada como
+  usuário.
+
+Verificação: `tests/test_demonstracao.py` cobre resposta sem chave,
+página e `/health`, recusa de método/ferramenta fora da lista e do
+ranking, tetos de argumentos, limite por origem, tetos diário/mensal,
+desligamento, corpo grande, travas de subida pública, proxies
+confiáveis e o orçamento de chamadas à fonte — sem internet. **Não
+provado:** endpoint hospedado de verdade, cliente MCP real contra a
+demonstração e limite por origem atrás de proxy de plataforma.
 
 ### Rota `/health`
 
@@ -207,9 +249,10 @@ proteções ligadas e a ausência dos segredos na resposta.
   permissões por ferramenta. O OAuth existente é só validação de token
   de provedor externo no HTTP hospedado; nenhuma ferramenta é paga.
 - Auditoria de segurança independente.
-- Garantia de disponibilidade, de limite de abuso por pessoa ou de
-  identificação do autor de uma chamada além do nome do token
-  nomeado, dentro do processo.
+- Garantia de disponibilidade ou de identificação do autor de uma
+  chamada além do nome do token nomeado, dentro do processo. Limite de
+  abuso existe só no modo demonstração (por origem resumida e tetos);
+  no HTTP protegido, continua sendo trabalho do proxy.
 - Teste numa conversa completa dentro de um cliente HTTP de verdade: o
   modo HTTP foi verificado por testes sem internet sobre o app ASGI,
   não num cliente com sessão autenticada.

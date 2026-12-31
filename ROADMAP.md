@@ -279,6 +279,26 @@ local/stdio segue gratuito e completo.
   gestão ou voto. Testes offline de recusa, base não comparável e
   arredondamento; conferência contra a API real ainda pendente.
   Valor 5/5, complexidade 4/5.
+- **20. Endpoint hospedado de demonstração somente leitura**
+  ([#17](https://github.com/gersonfreire/siconfi-mcp/issues/17)) —
+  código pronto, **nada hospedado ainda**: modo demonstração opt-in no
+  HTTP (`MCP_MODO_DEMONSTRACAO=1` ou `--demonstracao`), público e sem
+  chave, só métodos e ferramentas de leitura (`ranking_municipios_uf`
+  fora pelo custo da varredura; pares/anos com teto menor), limite de
+  taxa por origem e global, tetos diário/mensal de requisições e de
+  chamadas à API do Tesouro (cache não conta, extrato segue decidindo),
+  teto de simultâneas, página de limites em `/demonstracao`, `/health`
+  aberto e desligamento simples. Fora da máquina local, só sobe com
+  domínio validado e teto mensal de custo declarado, imposto também no
+  painel do provedor. Decisão, custo atual R$ 0 (nenhum provedor
+  contratado), critérios de desligamento, medição honesta de 4 semanas
+  (requisição não é pessoa), Portal fora por exigir chave do usuário e
+  checklist de hospedagem em
+  [docs/demonstracao-hospedada.md](docs/demonstracao-hospedada.md).
+  Hospedar é decisão separada de quem opera; stdio local segue
+  gratuito e completo. Testes offline em `tests/test_demonstracao.py`;
+  endpoint no ar e cliente real ainda não provados.
+  Valor 5/5, complexidade 4/5 (decisão e operação, não só código).
 - **Estrutura inicial do repositório** — READMEs PT/EN com pedido de estrela e
   seção “Projetos irmãos” citando os quatro projetos, este roadmap, changelog,
   segurança, suporte, licença MIT, `pyproject.toml`, `server.json`, servidor

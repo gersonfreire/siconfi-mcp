@@ -424,8 +424,9 @@ log is turned off so the secret does not land in logs.
 
 **Declared limits:** at most 1,000 HTTP sessions, 30 minutes of
 session idle time, MCP request bodies up to 4 MiB and 100 named
-tokens. There is no rate limit, no per-person quota and no built-in
-authorization server: whoever exposes the server publicly terminates HTTPS in a
+tokens. Outside the demonstration mode below, there is no rate limit,
+no per-person quota and no built-in authorization server: whoever
+exposes the server publicly terminates HTTPS in a
 trusted proxy, applies rate limiting and alerts there, and sets
 `MCP_ALLOWED_HOSTS` to the public domain (Host/Origin validation
 against DNS rebinding). Mind the caller's cost:
@@ -436,6 +437,26 @@ with peers (the default) adds the same-size peer collection in the
 current bimester (`incluir_pares=false` skips it). Details and the incident-response
 plan are in [docs/seguranca-http.md](docs/seguranca-http.md) (in
 Portuguese).
+
+**Public read-only demonstration (issue #17).** So the first
+experience can be pasting a URL and asking, with nothing to install,
+HTTP mode has an opt-in demonstration mode (`MCP_MODO_DEMONSTRACAO=1`
+or `siconfi-mcp --transporte http --demonstracao`): a public endpoint
+with no key and no account, read-only methods and tools only
+(`ranking_municipios_uf` stays out, due to the cost of scanning a whole
+state at the source; peers and years get a smaller cap), per-origin and
+global rate limits, daily/monthly caps on requests and on Treasury API
+calls, a concurrency cap, a limits page at `/demonstracao`, an open
+`/health` and a simple off switch (`MCP_DEMONSTRACAO_DESLIGADA=1`). It
+cannot be combined with a token, secret path or OAuth, creates no
+accounts, charges nothing and does not replace the free, complete local
+install. Outside the local machine it only starts with
+`MCP_ALLOWED_HOSTS` and a declared monthly cost cap
+(`MCP_DEMONSTRACAO_TETO_MENSAL_REAIS`, also enforced in the hosting
+provider's panel). **No demonstration endpoint is hosted yet**: the
+code is ready and the decision, costs, shutdown criteria and checklist
+are in [docs/demonstracao-hospedada.md](docs/demonstracao-hospedada.md)
+(Portuguese).
 
 With Docker, HTTP is opt-in on the same image (the image default
 remains stdio): publish the port, listen on `0.0.0.0` inside the
@@ -455,7 +476,11 @@ or `http`), `MCP_HOST` (default `127.0.0.1`), `PORT` or `MCP_PORT`
 `MCP_TOKENS_POR_USUARIO`, `MCP_TOKEN`, `MCP_SEGREDO_URL`,
 `MCP_OAUTH_ISSUER`, `MCP_OAUTH_AUDIENCE`, `MCP_OAUTH_JWKS_URL`,
 `MCP_OAUTH_ESCOPOS`, `MCP_OAUTH_ALGORITMOS`, `MCP_OAUTH_RESOURCE_URL`,
-`MCP_ALLOWED_HOSTS` and `MCP_PERMITIR_SEM_AUTENTICACAO`.
+`MCP_ALLOWED_HOSTS`, `MCP_PERMITIR_SEM_AUTENTICACAO`,
+`MCP_PROXIES_CONFIAVEIS` and, in demonstration mode,
+`MCP_MODO_DEMONSTRACAO`, `MCP_DEMONSTRACAO_TETO_MENSAL_REAIS`,
+`MCP_DEMONSTRACAO_DESLIGADA` and the `MCP_DEMONSTRACAO_LIMITE_*` /
+`MCP_DEMONSTRACAO_TETO_*` / `MCP_DEMONSTRACAO_MAX_SIMULTANEAS` limits.
 
 ## Documentation
 
@@ -464,6 +489,9 @@ or `http`), `MCP_HOST` (default `127.0.0.1`), `PORT` or `MCP_PORT`
 - [CHANGELOG.md](CHANGELOG.md) — version history (Portuguese)
 - [docs/seguranca-http.md](docs/seguranca-http.md) — protected HTTP mode
   security, declared limits and incident-response plan (Portuguese)
+- [docs/demonstracao-hospedada.md](docs/demonstracao-hospedada.md) —
+  read-only demonstration endpoint decision (issue #17): code ready,
+  nothing hosted yet, caps, cost and checklist (Portuguese)
 - [docs/validacao-fonte-siconfi.md](docs/validacao-fonte-siconfi.md) — source
   validation spike, what was measured and what remains unproven (Portuguese)
 - [SECURITY.md](SECURITY.md) and [SUPPORT.md](SUPPORT.md) (Portuguese)

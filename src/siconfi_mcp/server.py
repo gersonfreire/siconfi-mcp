@@ -162,7 +162,11 @@ Como usar:
   credencial nenhuma. No modo HTTP opcional, quem opera o servidor pode
   exigir um token de quem chama (um por pessoa, compartilhado, ou caminho
   secreto); isso protege o servidor de quem opera, não é cadastro na
-  fonte.
+  fonte. No modo demonstração hospedado, o endpoint é público e somente
+  leitura, com limite de taxa e tetos diário/mensal declarados na página
+  do servidor: recusa por limite ou ferramenta fora da demonstração
+  (ranking_municipios_uf) vem com o caminho da instalação local gratuita
+  e completa — apresente a recusa como veio, sem tentar contornar.
 - Exportação: nas ferramentas, formato="markdown" devolve relatório com
   título, parâmetros, fonte e tabelas por seção, pronto para colar num
   documento; formato="csv" devolve planilha de números crus (vírgula
@@ -1025,19 +1029,26 @@ async def saude(request: Any) -> Any:
     )
 
 
-def _rodar_http(host: str, porta: int, caminho: str) -> None:
+def _rodar_http(
+    host: str, porta: int, caminho: str, *, demonstracao_flag: bool = False
+) -> None:
     import uvicorn
     from mcp.server.transport_security import TransportSecuritySettings
 
     try:
         protecao = servidor_http.Protecao.do_ambiente()
-        servidor_http.verificar_exposicao(host, protecao)
+        demonstracao = servidor_http.Demonstracao.do_ambiente(
+            ativar=demonstracao_flag
+        )
+        hosts = servidor_http.hosts_permitidos_do_ambiente()
+        servidor_http.verificar_exposicao(
+            host, protecao, demonstracao, hosts_permitidos=hosts
+        )
+        proxies = servidor_http.proxies_confiaveis_do_ambiente()
     except servidor_http.ConfiguracaoInvalida as exc:
         raise SystemExit(f"Erro de configuração: {exc}") from None
     for aviso in protecao.avisos_de_forca():
         print(f"Aviso: {aviso}", file=sys.stderr)
-
-    hosts = servidor_http.hosts_permitidos_do_ambiente()
     seguranca = None
     if hosts:
         seguranca = TransportSecuritySettings(
@@ -1057,6 +1068,7 @@ def _rodar_http(host: str, porta: int, caminho: str) -> None:
         caminho_base=caminho,
         protecao=protecao,
         transport_security=seguranca,
+        demonstracao=demonstracao,
     )
     exibido = (
         caminho_efetivo.replace(protecao.segredo, "<MCP_SEGREDO_URL>")
@@ -1074,19 +1086,30 @@ def _rodar_http(host: str, porta: int, caminho: str) -> None:
         protecoes.append("caminho secreto")
     if protecao.oauth:
         protecoes.append(f"OAuth ({protecao.oauth.issuer})")
+    if demonstracao is not None:
+        protecoes.append(
+            "demonstração pública somente leitura"
+            + (" DESLIGADA" if demonstracao.desligada else "")
+            + f", até {demonstracao.limite_origem_minuto}/min por origem, "
+            f"{demonstracao.teto_requisicoes_dia} req/dia, "
+            f"{demonstracao.teto_fonte_dia} chamadas à fonte/dia"
+        )
     print(
         f"MCP em http://{host}:{porta}{exibido}"
         + (f" ({', '.join(protecoes)})" if protecoes else " (sem autenticação)"),
         file=sys.stderr,
     )
     # Sem log de acesso quando há caminho secreto, para o segredo não ir
-    # parar nos logs do processo. Logs de proxy são de quem opera.
+    # parar nos logs do processo, nem na demonstração, para endereço de
+    # quem experimenta não virar registro. Logs de proxy são de quem opera.
     uvicorn.run(
         app,
         host=host,
         port=porta,
-        access_log=not protecao.segredo,
+        access_log=not protecao.segredo and demonstracao is None,
         log_level="info",
+        forwarded_allow_ips=proxies or None,
+        server_header=demonstracao is None,
     )
 
 
@@ -1124,14 +1147,33 @@ def main(argv: list[str] | None = None) -> None:
         default=None,
         help="Caminho do endpoint MCP no modo HTTP (padrão MCP_HTTP_PATH ou /mcp).",
     )
+    parser.add_argument(
+        "--demonstracao",
+        action="store_true",
+        help=(
+            "Endpoint público de demonstração somente leitura, sem "
+            "chave, com limite de taxa e tetos (só com --transporte "
+            "http; equivalente a MCP_MODO_DEMONSTRACAO=1; ver "
+            "docs/demonstracao-hospedada.md)."
+        ),
+    )
     args = parser.parse_args(argv)
     config = Config.do_ambiente()
     transporte = args.transporte or config.transporte
+    if args.demonstracao and transporte != "http":
+        print(
+            "O modo demonstração é do transporte HTTP: use "
+            "--transporte http --demonstracao. O stdio local segue "
+            "gratuito e completo, sem os tetos da demonstração.",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
     if transporte == "http":
         _rodar_http(
             host=args.host or config.host,
             porta=args.porta or config.porta,
             caminho=args.caminho or config.caminho_http,
+            demonstracao_flag=args.demonstracao,
         )
         return
     if transporte != "stdio":
