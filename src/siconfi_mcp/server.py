@@ -6,7 +6,8 @@ validação da fonte, mais `comparar_cidades`,
 `dinheiro_federal_na_cidade`, `cidades_do_mesmo_porte`,
 `projecao_fechamento_exercicio`, `credibilidade_do_orcamento`,
 `cartao_do_cidadao`, `para_onde_foi_meu_iptu`,
-`pauta_audiencia_publica` e `o_que_mudou_no_bimestre`. A lógica vive em
+`pauta_audiencia_publica`, `o_que_mudou_no_bimestre` e
+`simulador_orcamento_cidadao`. A lógica vive em
 `consultas.py`; aqui ficam só as descrições, o envelope de
 exportação/pedido de estrela e os transportes: stdio (padrão, clientes
 locais) e HTTP protegido opcional (`servidor_http.py`, com token por
@@ -136,6 +137,18 @@ Como usar:
   a perguntar, sem acusação. Com pares (padrão), a mediana de cidades
   do mesmo porte custa a coleta declarada em custo_de_chamadas;
   incluir_pares=false pula essa coleta.
+- Para "e se a cidade priorizasse outra área", use
+  simulador_orcamento_cidadao com movimentos como ["Saúde:+2",
+  "Urbanismo:-2"] (pontos percentuais da participação na despesa
+  liquidada do bimestre entregue, somando zero). Apresente como
+  simulação hipotética sobre dado autodeclarado, com base, período,
+  população, envelope em reais/por habitante, premissa do efeito nos
+  mínimos do Anexo 14 e efeito indeterminado nos limites da LRF.
+  Simulação recusada (mínimo legal no fechamento ou base não
+  comparável) vem com motivo — apresente a recusa como veio, sem
+  maquiagem nem cálculo por fora; não é proposta oficial nem
+  recomendação de gestão ou voto. O cartao_compartilhavel e o
+  roteiro_audiencia_publica acompanham a resposta.
 - O dado é autodeclarado pelo ente ao SICONFI, não auditoria. Empenhado,
   liquidado e pago são etapas distintas; empenhado nunca é chamado de pago.
   Superávit de execução não é lucro e divergência entre anexos não é prova
@@ -714,6 +727,30 @@ def o_que_mudou_no_bimestre(
 @mcp.tool(
     annotations=LEITURA,
     description=(
+        "Simulador cidadão do orçamento: mover pontos percentuais "
+        "entre áreas (ex.: ['Saúde:+2', 'Urbanismo:-2'], somando "
+        "zero) sobre a despesa liquidada do bimestre entregue, com "
+        "envelope em reais/por habitante, efeito estimado nos "
+        "mínimos do Anexo 14 e limites da LRF. Hipótese que fura "
+        "o mínimo no fechamento é recusada com motivo; não é "
+        "proposta oficial. Aceita formato='markdown' ou 'csv'."
+    ),
+)
+@_com_formato("simulador_orcamento_cidadao")
+def simulador_orcamento_cidadao(
+    codigo_ibge: str = "", nome: str = "", uf: str = "",
+    ano: int = 0, bimestre: int = 0,
+    movimentos: list[str] | None = None,
+) -> dict[str, Any]:
+    return consultas.simulador_orcamento_cidadao(
+        codigo_ibge=codigo_ibge, nome=nome, uf=uf, ano=ano,
+        bimestre=bimestre, movimentos=movimentos,
+    )
+
+
+@mcp.tool(
+    annotations=LEITURA,
+    description=(
         "O que a fonte cobre e como este servidor trabalha: entes e relatórios "
         "do SICONFI (RREO, RGF, DCA, extrato de entregas), frescor, método do "
         "per capita e dos limites da LRF, e limites honestos (dado "
@@ -930,6 +967,41 @@ def roteiro_bimestre(cidade: str, uf: str = "") -> str:
         "Preço na Bomba, se instalados; nenhum servidor chama o "
         "outro."
     )
+
+@mcp.prompt(
+    name="simulador_do_orcamento_da_minha_cidade",
+    title="Simulador do orçamento da minha cidade",
+    description="E se a cidade priorizasse outra área: hipótese em pontos percentuais, dentro dos mínimos legais.",
+)
+def roteiro_simulador(cidade: str, uf: str = "", movimentos: str = "") -> str:
+    onde = f"{cidade}, {uf}" if uf else cidade
+    pedido = (
+        f"com movimentos=[{movimentos}] (pontos percentuais da "
+        "participação na despesa liquidada, somando zero)"
+        if movimentos
+        else "perguntando antes quais áreas a pessoa quer reforçar "
+        "e quais reduzir, em pontos percentuais somando zero, "
+        "como ['Saúde:+2', 'Urbanismo:-2']"
+    )
+    return (
+        f"Para simular prioridades do orçamento de {onde}: resolva "
+        "o ente com buscar_ente (ambíguo devolve candidatos, nunca "
+        f"escolha sozinho) e chame simulador_orcamento_cidadao pelo "
+        f"código IBGE, {pedido}, sem ano/bimestre para valer o "
+        "último período entregue. Apresente como simulação "
+        "hipotética sobre dado autodeclarado — nunca como proposta "
+        "oficial, promessa de viabilidade ou recomendação de "
+        "gestão/voto —, com base, período, população, envelope em "
+        "reais e por habitante, premissa do efeito nos mínimos do "
+        "Anexo 14 e efeito indeterminado nos limites da LRF. Se a "
+        "simulação vier recusada, apresente o motivo como veio, "
+        "sem número maquiado nem cálculo por fora, e ofereça "
+        "ajustar os movimentos. Para compartilhar, use o "
+        "cartao_compartilhavel como veio; para levar à audiência, "
+        "o roteiro_audiencia_publica e a pauta_audiencia_publica "
+        "do mesmo ente e bimestre."
+    )
+
 
 # ---------------------------------------------------------------- HTTP e execução
 

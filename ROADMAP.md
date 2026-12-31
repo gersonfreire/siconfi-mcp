@@ -18,7 +18,9 @@ Fila vazia: os itens 11 (OAuth), 13 (projeção do fechamento), 14
 pública, issue #13) e 18 (o que mudou no bimestre, issue #14)
 foram implementados e publicados — ver "Já feito" (13 e 14 na
 0.9.0, 15 na 0.10.0 e 16 na 0.11.0, 29/12/2026; 17 na 0.12.0 e
-18 na 0.13.0, 30/12/2026). Recurso pago, se um dia
+18 na 0.13.0, 30/12/2026). O item 19 (simulador cidadão do
+orçamento, issue #15) está implementado e não lançado — ver
+"Já feito". Recurso pago, se um dia
 existir, é decisão nova e entra aqui como item próprio; o modo
 local/stdio segue gratuito e completo.
 
@@ -253,6 +255,30 @@ local/stdio segue gratuito e completo.
   zero nem "sem mudança"; nenhuma afirmação de irregularidade.
   Testes offline de mudança, retificação, ausência e base não
   comparável; conferência contra a API real ainda pendente.
+  Valor 5/5, complexidade 4/5.
+- **19. Simulador cidadão do orçamento: e se a cidade priorizasse
+  outra área** ([#15](https://github.com/gersonfreire/siconfi-mcp/issues/15))
+  — implementado, **não lançado** (versão publicada segue a
+  0.13.0): `simulador_orcamento_cidadao` move pontos percentuais
+  da participação de cada função na despesa liquidada exceto
+  intra-orçamentárias do bimestre entregue (RREO Anexo 02, extrato
+  decidindo; base, período e população declarados), somando zero,
+  e devolve o envelope em reais e por habitante. Mínimos de
+  educação/saúde só do Anexo 14, com efeito estimado sobre a base
+  implícita do anexo na premissa declarada de que cada real
+  movido na função conta integralmente para o mínimo; hipótese que
+  fecha o exercício abaixo do mínimo é recusada com motivo, sem
+  número maquiado, e bimestre intermediário é acompanhamento com
+  compensação estimada. FUNDEB não verificável a partir da
+  função; limites da LRF do RGF Anexo 06 mais recente encerrado
+  até o fim do bimestre, com efeito indeterminado declarado.
+  Base não comparável recusa sem número no lugar; ausência nunca
+  vira zero. Cartão compartilhável rotulado como simulação
+  hipotética sobre dado autodeclarado, roteiro para audiência
+  pública, CSV dos movimentos e exportação Markdown/CSV. Não é
+  proposta oficial, previsão de arrecadação nem recomendação de
+  gestão ou voto. Testes offline de recusa, base não comparável e
+  arredondamento; conferência contra a API real ainda pendente.
   Valor 5/5, complexidade 4/5.
 - **Estrutura inicial do repositório** — READMEs PT/EN com pedido de estrela e
   seção “Projetos irmãos” citando os quatro projetos, este roadmap, changelog,

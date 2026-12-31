@@ -6,7 +6,8 @@ Oito ferramentas do MVP sobre o mapa anexo × pergunta provado no spike
 `dinheiro_federal_na_cidade`, `cidades_do_mesmo_porte`,
 `projecao_fechamento_exercicio`, `credibilidade_do_orcamento`,
 `cartao_do_cidadao`, `para_onde_foi_meu_iptu`,
-`pauta_audiencia_publica` e `o_que_mudou_no_bimestre`:
+`pauta_audiencia_publica`, `o_que_mudou_no_bimestre` e
+`simulador_orcamento_cidadao`:
 comparação lado a lado, quanto da receita vem de transferências, o
 ranking dos municípios de uma UF com denominador declarado, o dinheiro
 federal declarado pelo ente, os pares automáticos de população próxima
@@ -14,8 +15,10 @@ com a posição da cidade entre eles, a projeção estatística (não
 oficial) do fechamento do exercício em três cenários, o erro da LOA
 contra a realidade, o cartão do cidadão em linguagem simples numa
 resposta só, a calculadora estimada do IPTU (repartição proporcional
-declarada, nunca rastreio do imposto), a pauta de audiência pública e
-a linha do tempo fiscal bimestral, sempre com percentual, diferença, distância a
+declarada, nunca rastreio do imposto), a pauta de audiência pública,
+a linha do tempo fiscal bimestral e o simulador cidadão do
+orçamento (hipótese de remanejamento entre funções, com recusa
+quando fecha o exercício abaixo do mínimo do Anexo 14), sempre com percentual, diferença, distância a
 limite ou posição só quando os recortes são comparáveis — e, na
 projeção e na credibilidade, sem misturar bases (previsão/dotação
 inicial da LOA nunca se mistura com a atualizada).
@@ -10743,11 +10746,1085 @@ def o_que_mudou_no_bimestre(
     ]
     return resposta
 
+# ------------------------------------------------- simulador do orçamento
+#
+# Orçamento participativo em linguagem simples (issue #15): a pessoa
+# propõe mover pontos percentuais da participação de cada função na
+# despesa liquidada exceto intra-orçamentárias do bimestre entregue
+# (RREO Anexo 02) e recebe o envelope em reais e por habitante, com o
+# total constante — simulação não cria dinheiro. Os mínimos de
+# educação/saúde são só os do Anexo 14, cuja base (receitas de
+# impostos, FUNDEB) não é o total da despesa por função: o efeito é
+# estimado sobre a base implícita do próprio Anexo 14 (valor apurado
+# dividido pelo percentual aplicado declarado), na premissa declarada
+# de que cada real movido na função conta integralmente para o
+# mínimo. Na redução essa premissa é conservadora (se parte do corte
+# viesse de despesa que não conta, o percentual real ficaria acima do
+# hipotético); no reforço ela é um teto otimista. Hipótese que fecha
+# o exercício abaixo do mínimo é recusada com motivo, sem número
+# maquiado; em bimestre intermediário o mínimo é do ano inteiro,
+# então o resultado é acompanhamento com a compensação estimada, não
+# recusa de fechamento. O FUNDEB (remuneração dos profissionais) não
+# é verificável a partir da função Educação e isso é declarado.
+# Limites da LRF vêm do RGF Anexo 06 mais recente encerrado até o fim
+# do bimestre: mover entre funções não muda o total nem determina a
+# natureza da despesa (pessoal é natureza, não função), então o
+# efeito sobre pessoal/dívida é indeterminado e declarado — nunca um
+# percentual inventado. Tudo rotulado como simulação hipotética sobre
+# dado autodeclarado, sem prometer viabilidade administrativa nem
+# recomendar gestão ou voto.
+
+_FUNCOES_OBRIGATORIAS_SIMULADOR = {
+    "Legislativa": (
+        "é despesa de outro poder, com autonomia própria; reduzir "
+        "essa função por hipótese não é decisão do Executivo sozinho"
+    ),
+    "Judiciária": (
+        "é despesa de outro poder, com autonomia própria"
+    ),
+    "Previdência Social": (
+        "inclui benefícios previdenciários obrigatórios, que não se "
+        "cortam por simples remanejamento"
+    ),
+    "Encargos Especiais": (
+        "inclui serviço da dívida e outras obrigações; reduzir o "
+        "envelope não reduz a dívida nem os juros devidos"
+    ),
+}
+
+
+def _parse_movimentos(
+    movimentos: Any,
+) -> tuple[dict[str, float], str | None]:
+    """Movimentos 'Função:+2' em pontos percentuais, validados.
+
+    Aceita lista de textos (``["Saúde:+2", "Urbanismo:-2"]``), texto
+    único separado por ``;`` e vírgula decimal. A função precisa ser
+    uma das 28 oficiais (acento é opcional); repetida, soma. O
+    envelope precisa fechar: a soma das variações é zero, a menos de
+    resíduo de arredondamento de 0,01 ponto percentual.
+    """
+    if movimentos is None:
+        itens: list[Any] = []
+    elif isinstance(movimentos, str):
+        itens = [parte for parte in movimentos.replace("\n", ";").split(";")]
+    elif isinstance(movimentos, (list, tuple)):
+        itens = list(movimentos)
+    else:
+        itens = [movimentos]
+    por_nome = {_normalizar(nome): nome for _codigo, nome in anexos.FUNCOES}
+    agregados: dict[str, float] = {}
+    for item in itens:
+        if isinstance(item, dict):
+            item = (
+                f"{item.get('funcao', '')}:"
+                f"{item.get('pontos_percentuais', item.get('variacao', ''))}"
+            )
+        texto = str(item or "").strip()
+        if not texto:
+            continue
+        separador = ":" if ":" in texto else ("=" if "=" in texto else "")
+        if not separador:
+            return {}, (
+                f"Movimento sem formato reconhecido: {texto!r}. Use "
+                "'Função:+2' ou 'Função:-1,5' (pontos percentuais da "
+                "participação na despesa liquidada do período)."
+            )
+        nome_bruto, valor_bruto = texto.split(separador, 1)
+        nome = por_nome.get(_normalizar(nome_bruto))
+        if nome is None:
+            return {}, (
+                f"Função desconhecida: {nome_bruto.strip()!r}. Use uma "
+                "das 28 funções oficiais (ex.: Saúde, Educação, "
+                "Urbanismo, Transporte, Administração, Encargos "
+                "Especiais); subfunção não entra na simulação."
+            )
+        valor_texto = _normalizar(valor_bruto)
+        for sufixo in ("pontos percentuais", "ponto percentual", "pp", "%"):
+            if valor_texto.endswith(sufixo):
+                valor_texto = valor_texto[: -len(sufixo)].strip()
+                break
+        try:
+            pontos = float(valor_texto.replace(",", "."))
+        except ValueError:
+            return {}, (
+                f"Variação não numérica em {texto!r}: informe pontos "
+                "percentuais com sinal, como +2 ou -1,5."
+            )
+        if not math.isfinite(pontos) or abs(pontos) > 100:
+            return {}, (
+                f"Variação fora do intervalo em {texto!r}: use entre "
+                "-100 e +100 pontos percentuais."
+            )
+        agregados[nome] = round(agregados.get(nome, 0.0) + pontos, 6)
+    agregados = {nome: pp for nome, pp in agregados.items() if pp != 0}
+    if not agregados:
+        return {}, (
+            "Informe os movimentos da simulação, como "
+            "['Saúde:+2', 'Urbanismo:-2']: pontos percentuais da "
+            "participação de cada função na despesa liquidada do "
+            "bimestre, somando zero (o total não muda)."
+        )
+    soma = round(sum(agregados.values()), 6)
+    if abs(soma) > 0.01:
+        return {}, (
+            "O envelope não fecha: as variações somam "
+            f"{soma:+.2f} pontos percentuais e precisam somar zero — "
+            "a simulação move dinheiro entre áreas, não cria nem "
+            "apaga despesa. Ajuste os movimentos para reforço e "
+            "redução se compensarem."
+        )
+    return agregados, None
+
+
+def _textos_simulador(
+    resposta: dict[str, Any],
+) -> tuple[list[str], str, str, str]:
+    """Resumo em frases, cartão compartilhável, Markdown e CSV."""
+    ente = resposta["ente"]
+    onde = f"{ente['nome']}/{ente['uf']}" if ente.get("uf") else str(ente["nome"])
+    periodo = _periodo_comum(resposta["exercicio"], resposta["bimestre"])
+    titulo = f"Simulação hipotética do orçamento de {onde}"
+    frases: list[str] = []
+    linhas: list[str] = [
+        titulo,
+        f"Período da base: {periodo}.",
+        "SIMULAÇÃO HIPOTÉTICA sobre dado declarado pelo próprio "
+        "ente ao SICONFI: não é proposta oficial, não promete "
+        "viabilidade e não recomenda gestão nem voto.",
+    ]
+    if not resposta.get("entregue"):
+        frase = (
+            f"{onde} não tem o RREO deste período entregue no "
+            "extrato, então nenhuma simulação é calculada — "
+            "ausência não é zero."
+        )
+        frases.append(frase)
+        linhas.append(frase)
+    elif resposta.get("simulacao_recusada"):
+        frase = (
+            "Simulação RECUSADA: "
+            + " ".join(resposta.get("motivos_recusa") or [])
+        )
+        frases.append(frase)
+        linhas.append(frase)
+        for area in resposta.get("areas") or []:
+            if area.get("variacao_reais") is not None:
+                linhas.append(
+                    f"{area['funcao']}: pedido de "
+                    f"{area['variacao_pontos_percentuais']:+.2f} "
+                    "pontos percentuais "
+                    f"({_reais(area['variacao_reais'])} no envelope), "
+                    "não aplicado por causa da recusa acima."
+                    .replace(".", ",", 1)
+                )
+    else:
+        base = resposta["base_simulacao"]
+        frase = (
+            f"Base: despesa liquidada exceto intra-orçamentárias "
+            f"de {_reais(base['total_liquidada_exceto_intra'])} no "
+            f"período"
+            + (
+                f" ({_reais(base['total_por_habitante'])} por "
+                f"habitante, população de "
+                f"{_inteiro_texto(resposta.get('populacao'))} "
+                "declarada no relatório)"
+                if base.get("total_por_habitante") is not None
+                else " (sem população confiável: por habitante "
+                "recusado, nunca estimado)"
+            )
+            + ". O total não muda na hipótese; só a repartição "
+            "entre áreas."
+        )
+        frases.append(frase)
+        linhas.append(frase)
+        for area in resposta.get("areas") or []:
+            sinal = "+" if area["variacao_reais"] >= 0 else "-"
+            frase = (
+                f"{area['funcao']}: "
+                f"{area['variacao_pontos_percentuais']:+.2f} pontos "
+                "percentuais de participação, "
+                f"{sinal}{_reais(abs(area['variacao_reais']))} no "
+                "período"
+                + (
+                    f" ({sinal}"
+                    f"{_reais(abs(area['variacao_por_habitante']))} "
+                    "por habitante)"
+                    if area.get("variacao_por_habitante") is not None
+                    else ""
+                )
+                + f"; sairia de {_reais(area['liquidada_antes'])} "
+                f"para {_reais(area['liquidada_depois_hipotetica'])} "
+                "na hipótese."
+            ).replace(".", ",", 1)
+            frases.append(frase)
+            linhas.append(frase)
+        for minimo in resposta.get("minimos_educacao_saude") or []:
+            if minimo.get("percentual_aplicado_hipotetico") is not None:
+                linhas.append(
+                    f"Mínimo de {minimo['minimo']}: de "
+                    f"{_percentual_texto(minimo['percentual_aplicado_antes'])} "
+                    "aplicado para "
+                    f"{_percentual_texto(minimo['percentual_aplicado_hipotetico'])} "
+                    "na hipótese (mínimo do exercício: "
+                    f"{_percentual_texto(minimo['percentual_minimo_exercicio'])}; "
+                    "base e percentual do Anexo 14, premissa "
+                    "declarada na resposta completa)."
+                )
+            else:
+                linhas.append(
+                    f"Mínimo de {minimo['minimo']}: efeito não "
+                    "verificável neste recorte "
+                    f"({minimo.get('motivo_nao_verificavel', 'sem base no Anexo 14')}); "
+                    "ausência não é zero."
+                )
+        limites = resposta.get("limites_lrf") or {}
+        rgf = limites.get("rgf") or {}
+        if limites.get("verificado"):
+            linhas.append(
+                f"Limites da LRF ({rgf.get('rotulo')}): pessoal em "
+                f"{_percentual_texto(rgf.get('pessoal_percentual_rcl'))} "
+                "da RCL ajustada (máximo "
+                f"{_percentual_texto(rgf.get('pessoal_limite_maximo_percentual'))}); "
+                "mover entre funções não determina a despesa com "
+                "pessoal, então o efeito é indeterminado e "
+                "declarado, não calculado."
+            )
+        else:
+            linhas.append(
+                "Limites da LRF: não verificados neste recorte "
+                f"({limites.get('motivo_indisponivel', 'RGF indisponível')}); "
+                "ausência não é zero."
+            )
+    ressalva = (
+        "Fonte: SICONFI (Secretaria do Tesouro Nacional), RREO "
+        f"Anexos 02 e 14 do {resposta['bimestre']}º bimestre de "
+        f"{resposta['exercicio']} e RGF Anexo 06, dados declarados "
+        "pelo próprio ente; não é auditoria nem tempo real. "
+        "Mínimo constitucional é do exercício inteiro."
+    )
+    linhas.append(ressalva)
+    linhas.append(f"Simulação gerada com o projeto aberto: {LINK_PROJETO}")
+    compartilhável = "\n".join(linhas)
+    markdown_linhas = [f"## {titulo}", "", f"**Período da base:** {periodo}.", ""]
+    markdown_linhas += [f"- {linha}" for linha in linhas[2:-2]]
+    markdown_linhas += ["", f"> {ressalva}", "", f"Projeto: <{LINK_PROJETO}>"]
+
+    saida_csv = io.StringIO()
+    escritor = csv.writer(saida_csv, lineterminator="\n")
+    escritor.writerow([
+        "funcao", "codigo", "variacao_pontos_percentuais",
+        "liquidada_antes", "participacao_antes_percentual",
+        "variacao_reais", "variacao_por_habitante",
+        "liquidada_depois_hipotetica",
+        "participacao_depois_percentual", "por_habitante_antes",
+        "por_habitante_depois_hipotetico", "simulacao_recusada",
+    ])
+    for area in resposta.get("areas") or []:
+        escritor.writerow([
+            area.get("funcao"), area.get("codigo"),
+            area.get("variacao_pontos_percentuais"),
+            area.get("liquidada_antes"),
+            area.get("participacao_antes_percentual"),
+            area.get("variacao_reais"),
+            area.get("variacao_por_habitante"),
+            area.get("liquidada_depois_hipotetica"),
+            area.get("participacao_depois_percentual"),
+            area.get("por_habitante_antes"),
+            area.get("por_habitante_depois_hipotetico"),
+            str(bool(resposta.get("simulacao_recusada"))).lower(),
+        ])
+    return frases, compartilhável, "\n".join(markdown_linhas) + "\n", saida_csv.getvalue()
+
+
+def simulador_orcamento_cidadao(
+    codigo_ibge: str = "",
+    nome: str = "",
+    uf: str = "",
+    ano: int = 0,
+    bimestre: int = 0,
+    movimentos: Any = None,
+    *,
+    cliente: ClienteSiconfi | None = None,
+    hoje: dt.date | None = None,
+) -> dict[str, Any]:
+    """Simulador cidadão: mover pontos percentuais entre áreas.
+
+    ``movimentos`` como ``["Saúde:+2", "Urbanismo:-2"]``: variação em
+    pontos percentuais da participação de cada função na despesa
+    liquidada exceto intra-orçamentárias do bimestre entregue
+    (extrato decide), somando zero. Devolve envelope em reais e por
+    habitante, efeito estimado sobre os mínimos de educação/saúde do
+    Anexo 14 (premissa declarada; hipótese que fecha o exercício
+    abaixo do mínimo é recusada com motivo), limites da LRF do RGF
+    mais recente encerrado até o fim do bimestre com efeito
+    indeterminado declarado, cartão compartilhável rotulado como
+    simulação hipotética e roteiro para audiência pública. Sem
+    proposta oficial, previsão de arrecadação ou recomendação.
+    """
+    cliente = cliente or cliente_padrao()
+    hoje = hoje or _hoje()
+    cliente.limpar_trilha()
+    if bimestre and not 1 <= bimestre <= 6:
+        return {
+            "erro": "Bimestre fora do intervalo: use de 1 a 6 (ou 0 para o último entregue).",
+            "fonte": montar_fonte(),
+        }
+    if ano and ano > hoje.year:
+        return {
+            "erro": f"Exercício {ano} ainda não começou; o ano corrente é {hoje.year}.",
+            "fonte": montar_fonte(),
+        }
+    pedidos, erro_movimentos = _parse_movimentos(movimentos)
+    if erro_movimentos:
+        return {"erro": erro_movimentos, "fonte": montar_fonte()}
+    ente, erro = _resolver_ente(cliente, codigo_ibge, nome, uf)
+    if erro:
+        return erro
+    prep = _preparar_rreo(cliente, ente, ano, bimestre, hoje)
+    metodo = (
+        "Simulação hipotética sobre a despesa liquidada exceto "
+        "intra-orçamentárias do RREO Anexo 02 do bimestre confirmado "
+        "no extrato de entregas: cada movimento é variação em pontos "
+        "percentuais da participação da função nesse total, somando "
+        "zero, com população do próprio relatório para o por "
+        "habitante. Mínimos de educação/saúde só do Anexo 14, com "
+        "efeito estimado sobre a base implícita do anexo (valor "
+        "apurado sobre o percentual aplicado declarado) na premissa "
+        "de que cada real movido na função conta integralmente para "
+        "o mínimo — conservadora na redução, teto otimista no "
+        "reforço; FUNDEB não é verificável a partir da função. "
+        "Limites da LRF do RGF Anexo 06 mais recente encerrado até "
+        "o fim do bimestre, com efeito indeterminado declarado "
+        "(função não determina natureza da despesa). Hipótese sobre "
+        "dado autodeclarado: não é proposta oficial nem promete "
+        "viabilidade administrativa."
+    )
+    movimentos_pedidos = [
+        {"funcao": funcao, "variacao_pontos_percentuais": pp}
+        for funcao, pp in pedidos.items()
+    ]
+    if not prep["situacao"]["entregue"]:
+        resposta = _resposta_nao_entregue(ente, prep, "RREO", cliente, metodo)
+        resposta["titulo"] = (
+            f"Simulação hipotética do orçamento de {ente['nome']}"
+        )
+        resposta["periodo"] = _periodo_comum(prep["ano"], prep["bimestre"])
+        resposta["hipotese"] = True
+        resposta["movimentos_pedidos"] = movimentos_pedidos
+        resposta["simulacao_recusada"] = True
+        resposta["motivos_recusa"] = [
+            "bimestre sem entrega registrada no extrato: sem base "
+            "entregue, nenhuma simulação é calculada e ausência "
+            "não é zero"
+        ]
+        resposta["areas"] = []
+        resposta["roteiro_audiencia_publica"] = [{
+            "ordem": 1,
+            "pergunta": (
+                "Quando o relatório deste bimestre será entregue e "
+                "publicado, para a população poder simular e "
+                "acompanhar as prioridades do orçamento?"
+            ),
+            "por_que_perguntar": (
+                "Sem a entrega, não há número oficial do período; "
+                "ausência não é zero."
+            ),
+            "documento_a_pedir": (
+                "Extrato de entregas atualizado e cronograma de "
+                "entrega/publicação do RREO."
+            ),
+            "ponto_a_esclarecer": True,
+        }]
+        frases, compartilhável, markdown, csv_texto = _textos_simulador(resposta)
+        resposta["resumo_em_portugues_comum"] = frases
+        resposta["cartao_compartilhavel"] = compartilhável
+        resposta["simulacao_markdown"] = markdown
+        resposta["movimentos_csv"] = csv_texto
+        resposta["ressalvas"] = [
+            "Simulação hipotética sobre dado autodeclarado; sem "
+            "entrega registrada, nenhum número fiscal é apresentado.",
+        ]
+        return resposta
+
+    codigo = int(ente["codigo_ibge"])
+    falhas: list[str] = []
+    anexos_lidos: dict[str, list[dict[str, Any]]] = {}
+    motivos_anexo: dict[str, str | None] = {}
+    for chave, anexo, rotulo in (
+        ("funcoes", anexos.ANEXO_RREO_FUNCAO, "Anexo 02 (despesa por função)"),
+        ("resumo", anexos.ANEXO_RREO_RESUMO, "Anexo 14 (mínimos)"),
+    ):
+        try:
+            anexos_lidos[chave] = cliente.rreo(
+                codigo, prep["ano"], prep["bimestre"],
+                prep["tipo_demonstrativo"], anexo,
+            )
+            motivos_anexo[chave] = None
+            if not anexos_lidos[chave]:
+                motivos_anexo[chave] = (
+                    f"o extrato registra a entrega, mas o {rotulo} "
+                    "voltou vazio na API: número indisponível, nunca zero"
+                )
+                falhas.append(f"{rotulo} vazio na API para o período entregue.")
+        except ErroFonte as exc:
+            anexos_lidos[chave] = []
+            motivos_anexo[chave] = f"{rotulo} indisponível na fonte ({exc})"
+            falhas.append(f"{rotulo} indisponível: {exc}")
+    funcao_linhas = anexos_lidos["funcoes"]
+    resumo = anexos_lidos["resumo"]
+
+    periodo_nome = f"{prep['bimestre']}º bimestre de {prep['ano']}"
+    resposta = _base_resposta(ente, prep, cliente, metodo, periodo_nome, falhas)
+    alertas: list[str] = resposta["alertas"]
+    resposta["bimestre"] = prep["bimestre"]
+    resposta["periodo"] = _periodo_comum(prep["ano"], prep["bimestre"])
+    resposta["tipo_demonstrativo"] = prep["tipo_demonstrativo"]
+    resposta["titulo"] = f"Simulação hipotética do orçamento de {ente['nome']}"
+    resposta["hipotese"] = True
+    resposta["rotulo"] = (
+        "SIMULAÇÃO HIPOTÉTICA sobre dado autodeclarado pelo ente: "
+        "não é proposta oficial de orçamento, não promete "
+        "viabilidade administrativa e não recomenda gestão nem voto."
+    )
+    resposta["movimentos_pedidos"] = movimentos_pedidos
+
+    populacao, populacao_origem = _populacao_das_linhas(
+        funcao_linhas + resumo, ente, prep["ano"], alertas
+    )
+    resposta["populacao"] = populacao
+    resposta["populacao_origem"] = populacao_origem
+
+    funcoes, total, sem_registro = _funcoes_do_anexo02(funcao_linhas)
+    motivos_recusa: list[str] = []
+    verificacoes: list[dict[str, Any]] = []
+
+    def verificar(nome_verificacao: str, resultado: str, detalhe: str) -> None:
+        verificacoes.append({
+            "verificacao": nome_verificacao,
+            "resultado": resultado,
+            "detalhe": detalhe,
+        })
+
+    soma_funcoes = (
+        round(sum(
+            f["liquidada"] for f in funcoes.values()
+            if f["liquidada"] is not None
+        ), 2)
+        if funcoes and all(
+            f["liquidada"] is not None for f in funcoes.values()
+        )
+        else None
+    )
+    diferenca_soma = (
+        round(soma_funcoes - total, 2)
+        if soma_funcoes is not None and total is not None
+        else None
+    )
+    base_comparavel = True
+    if motivos_anexo["funcoes"] or not funcoes:
+        base_comparavel = False
+        motivos_recusa.append(
+            "base não comparável: "
+            + (motivos_anexo["funcoes"] or "Anexo 02 sem funções no período entregue")
+            + "; nenhuma simulação é calculada sobre ausência"
+        )
+    elif total is None or total <= 0:
+        base_comparavel = False
+        motivos_recusa.append(
+            "base não comparável: total da despesa liquidada exceto "
+            "intra-orçamentárias ausente ou não positivo no Anexo "
+            "02 entregue; participação e envelope recusados, nunca "
+            "zero"
+        )
+    elif diferenca_soma is not None and abs(diferenca_soma) > 1.0:
+        base_comparavel = False
+        motivos_recusa.append(
+            "base não comparável: a soma das funções liquidadas do "
+            f"Anexo 02 ({_reais(soma_funcoes)}) diverge do total "
+            f"exceto intra-orçamentárias declarado ({_reais(total)}) "
+            f"em {_reais(diferenca_soma)}; simulação recusada até a "
+            "base conferir, sem correção silenciosa"
+        )
+    verificar(
+        "base_do_bimestre_entregue",
+        "ok" if base_comparavel else "recusada",
+        (
+            f"RREO Anexo 02 do {periodo_nome}, confirmado no extrato; "
+            "total e soma das funções conferem dentro de R$ 1,00."
+            if base_comparavel
+            else motivos_recusa[-1]
+        ),
+    )
+    resposta["base_simulacao"] = {
+        "descricao": (
+            "despesa liquidada exceto intra-orçamentárias, "
+            "acumulada até o bimestre (gasto reconhecido; liquidado "
+            "não é pago)"
+        ),
+        "fonte_anexo": "RREO Anexo 02 (despesa por função)",
+        "exercicio": prep["ano"],
+        "bimestre": prep["bimestre"],
+        "periodo": resposta["periodo"],
+        "total_liquidada_exceto_intra": total,
+        "total_por_habitante": _per_capita(total, populacao),
+        "populacao": populacao,
+        "populacao_origem": populacao_origem,
+        "soma_funcoes_liquidadas": soma_funcoes,
+        "diferenca_soma_funcoes_total": diferenca_soma,
+        "funcoes_sem_registro": sem_registro,
+        "comparavel": base_comparavel,
+    }
+
+    areas: list[dict[str, Any]] = []
+    delta_por_funcao: dict[str, float | None] = {}
+    soma_pp = round(sum(pedidos.values()), 6)
+    total_depois = None
+    if base_comparavel:
+        deltas: dict[str, float] = {}
+        for funcao, pp in pedidos.items():
+            registro = funcoes.get(funcao)
+            if registro is None or registro["liquidada"] is None:
+                motivos_recusa.append(
+                    f"base não comparável: função {funcao} sem valor "
+                    "liquidado no Anexo 02 entregue (ausência nunca "
+                    "vira zero), então o movimento pedido para ela "
+                    "não é calculável neste recorte"
+                )
+                delta_por_funcao[funcao] = None
+                continue
+            deltas[funcao] = round(pp / 100.0 * total, 2)
+            delta_por_funcao[funcao] = deltas[funcao]
+        if len(deltas) == len(pedidos):
+            total_depois = round(total + sum(deltas.values()), 2)
+            for funcao, pp in pedidos.items():
+                antes = funcoes[funcao]["liquidada"]
+                delta = deltas[funcao]
+                depois = round(antes + delta, 2)
+                if depois < -0.005:
+                    motivos_recusa.append(
+                        f"a redução pedida para {funcao} "
+                        f"({pp:+.2f} pontos percentuais, "
+                        f"{_reais(delta)}) supera o envelope atual "
+                        f"da função ({_reais(antes)}): a área "
+                        "ficaria negativa, o que não é envelope "
+                        "possível nesta base".replace(".", ",", 1)
+                    )
+                areas.append({
+                    "codigo": funcoes[funcao]["codigo"],
+                    "funcao": funcao,
+                    "variacao_pontos_percentuais": pp,
+                    "liquidada_antes": antes,
+                    "participacao_antes_percentual": _percentual(antes, total),
+                    "variacao_reais": delta,
+                    "variacao_por_habitante": _per_capita(delta, populacao),
+                    "liquidada_depois_hipotetica": depois,
+                    "participacao_depois_percentual": _percentual(
+                        depois, total_depois
+                    ),
+                    "por_habitante_antes": _per_capita(antes, populacao),
+                    "por_habitante_depois_hipotetico": _per_capita(
+                        depois, populacao
+                    ),
+                })
+            verificar(
+                "envelope_fechado",
+                "ok" if not motivos_recusa else "recusada",
+                (
+                    "Variações somam "
+                    f"{soma_pp:+.2f} pontos percentuais (resíduo de "
+                    "arredondamento declarado) e o total hipotético "
+                    f"é {_reais(total_depois)} contra {_reais(total)} "
+                    "da base: a simulação move, não cria despesa."
+                    .replace(".", ",", 1)
+                ),
+            )
+        else:
+            verificar(
+                "envelope_fechado", "recusada",
+                "Função pedida sem valor na base entregue: envelope "
+                "não calculado, nenhum número no lugar da ausência.",
+            )
+    resposta["areas"] = areas
+    resposta["envelope"] = {
+        "fechado": base_comparavel and len(areas) == len(pedidos),
+        "soma_variacoes_pontos_percentuais": soma_pp,
+        "residuo_arredondamento_pontos_percentuais": soma_pp,
+        "total_antes": total,
+        "total_depois_hipotetico": total_depois,
+        "leitura": (
+            "Pontos percentuais são da participação no total "
+            "liquidado exceto intra-orçamentárias do período; "
+            "valores em reais e por habitante arredondados ao "
+            "centavo, com o resíduo declarado acima."
+        ),
+    }
+    for funcao, pp in pedidos.items():
+        if pp < 0 and funcao in _FUNCOES_OBRIGATORIAS_SIMULADOR:
+            alertas.append(
+                f"Reduzir {funcao} na hipótese esbarra num limite "
+                "prático: "
+                + _FUNCOES_OBRIGATORIAS_SIMULADOR[funcao]
+                + ". A simulação mostra o envelope; não promete "
+                "que o corte seja executável."
+            )
+
+    # ---- mínimos do Anexo 14 (só ele; base implícita declarada)
+    funcao_do_minimo = {"educacao": "Educação", "saude": "Saúde"}
+    minimos_saida: list[dict[str, Any]] = []
+    for minimo in _minimos_cartao(resumo, prep["bimestre"], motivos_anexo["resumo"]):
+        item = dict(minimo)
+        chave = item["chave"]
+        delta = (
+            delta_por_funcao.get(funcao_do_minimo[chave])
+            if chave in funcao_do_minimo
+            else None
+        )
+        if delta is None and len(areas) == len(pedidos) and areas:
+            # Função fora dos movimentos, com envelope calculado:
+            # variação zero declarada, percentual hipotético é o
+            # próprio percentual aplicado.
+            delta = 0.0
+        item["variacao_reais_na_funcao"] = delta
+        item["premissa"] = (
+            "cada real movido na função conta integralmente para o "
+            "mínimo, sobre a base implícita do Anexo 14 (valor "
+            "apurado dividido pelo percentual aplicado declarado); "
+            "na prática nem toda despesa da função conta para o "
+            "mínimo, então reforço é teto otimista e redução é "
+            "estimativa conservadora"
+        )
+        if chave == "fundeb":
+            item["verificavel"] = False
+            item["percentual_aplicado_hipotetico"] = None
+            item["motivo_nao_verificavel"] = (
+                "o mínimo do FUNDEB é sobre a remuneração dos "
+                "profissionais da educação básica, recorte que a "
+                "função Educação do Anexo 02 não separa; efeito "
+                "indeterminado, declarado e nunca estimado"
+            )
+            verificar(
+                "minimo_fundeb", "indisponivel",
+                item["motivo_nao_verificavel"] + ".",
+            )
+            minimos_saida.append(item)
+            continue
+        valor = item.get("valor_apurado")
+        aplicado = item.get("percentual_aplicado_ate_bimestre")
+        minimo_pct = item.get("percentual_minimo_exercicio")
+        base_implicita = (
+            round(valor / (aplicado / 100.0), 2)
+            if valor is not None and aplicado is not None and aplicado > 0
+            else None
+        )
+        item["base_implicita_anexo14"] = base_implicita
+        item["base_descricao"] = (
+            "receitas de impostos da base do mínimo, implícita no "
+            "valor apurado e no percentual aplicado do Anexo 14; "
+            "não é o total da despesa por função"
+        )
+        if (
+            not item.get("disponivel")
+            or valor is None
+            or aplicado is None
+            or minimo_pct is None
+            or base_implicita is None
+            or base_implicita <= 0
+        ):
+            item["verificavel"] = False
+            item["percentual_aplicado_hipotetico"] = None
+            item["motivo_nao_verificavel"] = (
+                item.get("motivo_curto")
+                or "valor, percentual aplicado ou mínimo ausente no "
+                "Anexo 14 entregue: base do mínimo não comparável"
+            )
+            if delta is not None and delta < 0:
+                motivos_recusa.append(
+                    f"mínimo de {item['minimo']} não verificável "
+                    f"neste recorte ({item['motivo_nao_verificavel']}) "
+                    f"e a hipótese reduz {funcao_do_minimo[chave]}: "
+                    "simulação recusada, porque não dá para "
+                    "conferir o mínimo legal só com o Anexo 14 "
+                    "indisponível — ausência nunca vira zero nem "
+                    "aprovação"
+                )
+                verificar(
+                    f"minimo_{chave}", "recusada", motivos_recusa[-1] + "."
+                )
+            else:
+                verificar(
+                    f"minimo_{chave}", "indisponivel",
+                    item["motivo_nao_verificavel"]
+                    + "; a hipótese não reduz essa área, então o "
+                    "envelope sai com a verificação declarada "
+                    "indisponível.",
+                )
+            minimos_saida.append(item)
+            continue
+        item["verificavel"] = True
+        item["percentual_aplicado_antes"] = aplicado
+        if delta is None:
+            item["percentual_aplicado_hipotetico"] = None
+            item["motivo_nao_verificavel"] = (
+                "envelope da função não calculado nesta base; "
+                "efeito sobre o mínimo não estimado"
+            )
+            verificar(
+                f"minimo_{chave}", "indisponivel",
+                item["motivo_nao_verificavel"] + ".",
+            )
+            minimos_saida.append(item)
+            continue
+        valor_hipotetico = round(valor + delta, 2)
+        pct_hipotetico_bruto = 100.0 * valor_hipotetico / base_implicita
+        item["valor_apurado_hipotetico"] = valor_hipotetico
+        item["percentual_aplicado_hipotetico"] = round(pct_hipotetico_bruto, 2)
+        item["variacao_pontos_percentuais_do_minimo"] = round(
+            pct_hipotetico_bruto - aplicado, 2
+        )
+        if pct_hipotetico_bruto + 1e-9 >= minimo_pct:
+            item["situacao_hipotetica"] = "acima_ou_no_minimo_na_hipotese"
+            verificar(
+                f"minimo_{chave}", "ok",
+                f"{item['minimo']}: hipótese em "
+                f"{_percentual_texto(item['percentual_aplicado_hipotetico'])} "
+                f"contra mínimo de {_percentual_texto(minimo_pct)} "
+                "do exercício (Anexo 14, premissa declarada).",
+            )
+        elif prep["bimestre"] == 6:
+            item["situacao_hipotetica"] = "abaixo_do_minimo_no_exercicio_na_hipotese"
+            ja_abaixo = aplicado < minimo_pct
+            motivos_recusa.append(
+                f"a hipótese fecha o exercício com "
+                f"{_percentual_texto(item['percentual_aplicado_hipotetico'])} "
+                f"aplicado em {item['minimo']}, abaixo do mínimo "
+                f"de {_percentual_texto(minimo_pct)} do Anexo 14"
+                + (
+                    " (o percentual declarado já estava abaixo e a "
+                    "hipótese não corrige)"
+                    if ja_abaixo and delta >= 0
+                    else " (o percentual declarado era "
+                    f"{_percentual_texto(aplicado)})"
+                )
+                + ": simulação recusada, sem número maquiado; para "
+                "viabilizar, o reforço precisaria ser maior ou a "
+                "redução vir comprovadamente de despesa que não "
+                "conta para o mínimo, o que esta base não separa"
+            )
+            verificar(
+                f"minimo_{chave}", "recusada", motivos_recusa[-1] + "."
+            )
+        else:
+            item["situacao_hipotetica"] = (
+                "abaixo_do_minimo_ate_o_bimestre_na_hipotese"
+            )
+            item["compensacao_estimada_reais_sobre_base_atual"] = round(
+                minimo_pct / 100.0 * base_implicita - valor_hipotetico, 2
+            )
+            alertas.append(
+                f"Na hipótese, {item['minimo']} ficaria em "
+                f"{_percentual_texto(item['percentual_aplicado_hipotetico'])} "
+                "até este bimestre, abaixo do mínimo de "
+                f"{_percentual_texto(minimo_pct)} do exercício "
+                "inteiro (Anexo 14). Mínimo é do ano: fechar acima "
+                "exigiria compensar cerca de "
+                f"{_reais(item['compensacao_estimada_reais_sobre_base_atual'])} "
+                "sobre a base atual até dezembro — base que ainda "
+                "muda com a arrecadação, então é acompanhamento, "
+                "não recusa de fechamento."
+            )
+            verificar(
+                f"minimo_{chave}", "acompanhamento",
+                alertas[-1],
+            )
+        minimos_saida.append(item)
+    resposta["minimos_educacao_saude"] = minimos_saida
+
+    # ---- limites da LRF: RGF mais recente encerrado até o bimestre
+    entregas_por_ano: dict[int, list[dict[str, Any]]] = {}
+    for ano_rgf in (prep["ano"], prep["ano"] - 1):
+        try:
+            entregas_por_ano[ano_rgf] = _entregas_executivo(
+                cliente, ente, ano_rgf
+            )
+        except ErroFonte as exc:
+            entregas_por_ano[ano_rgf] = []
+            falhas.append(
+                f"Extrato de entregas de {ano_rgf} (limites da LRF) "
+                f"indisponível: {exc}"
+            )
+    fim_bimestre = _fim_do_periodo(prep["ano"], "B", prep["bimestre"])
+    candidatos_rgf: list[tuple[dt.date, int, int, str]] = []
+    for ano_rgf, entregas in entregas_por_ano.items():
+        _tipo_rgf, periodicidade_rgf, periodos_rgf = _tipo_e_periodos(
+            entregas, "RGF"
+        )
+        for periodo_rgf in periodos_rgf:
+            fim_rgf = _fim_do_periodo(ano_rgf, periodicidade_rgf, periodo_rgf)
+            if fim_rgf <= fim_bimestre:
+                candidatos_rgf.append(
+                    (fim_rgf, ano_rgf, periodo_rgf, periodicidade_rgf)
+                )
+    foto_rgf = None
+    if candidatos_rgf:
+        _fim, ano_rgf_atual, periodo_rgf_atual, periodicidade_atual = max(
+            candidatos_rgf
+        )
+        foto_rgf = _foto_rgf(
+            cliente, ente, ano_rgf_atual, periodo_rgf_atual,
+            periodicidade_atual, entregas_por_ano[ano_rgf_atual],
+            hoje, falhas, coletar_numeros=True,
+        )
+    rgf_publico = (
+        {
+            chave: foto_rgf.get(chave)
+            for chave in (
+                "exercicio", "periodo", "periodicidade", "rotulo",
+                "entregue", "situacao", "data_entrega",
+                "tipo_demonstrativo", "simplificado",
+                "pessoal_percentual_rcl",
+                "pessoal_limite_maximo_percentual",
+                "pessoal_limite_prudencial_percentual",
+                "pessoal_limite_alerta_percentual",
+                "pessoal_situacao", "divida_percentual_rcl",
+                "divida_limite_percentual", "divida_situacao",
+                "motivo_indisponivel",
+            )
+        }
+        if foto_rgf is not None
+        else None
+    )
+    lrf_verificado = bool(
+        foto_rgf
+        and foto_rgf["entregue"]
+        and foto_rgf.get("pessoal_percentual_rcl") is not None
+    )
+    limites_saida: dict[str, Any] = {
+        "verificado": lrf_verificado,
+        "rgf": rgf_publico,
+        "fonte_anexo": "RGF Anexo 06 (limites já calculados pela fonte)",
+        "efeito_da_simulacao": "indeterminado_declarado",
+        "leitura": (
+            "Mover pontos percentuais entre funções não muda a "
+            "despesa total e não determina a natureza do gasto: "
+            "despesa com pessoal é natureza (Anexo 01/RGF), não "
+            "função, e dívida é estoque. Se o reforço virar "
+            "contratação, o percentual de pessoal sobre a RCL "
+            "ajustada pode subir; se virar custeio ou investimento, "
+            "não. Por isso nenhum percentual hipotético de limite "
+            "é calculado — o retrato vigente acima é a verificação, "
+            "e a pergunta para a audiência é qual natureza o "
+            "reforço teria."
+        ),
+    }
+    if not lrf_verificado:
+        limites_saida["motivo_indisponivel"] = (
+            (foto_rgf or {}).get("motivo_indisponivel")
+            or "nenhum RGF entregue encerrado até o fim do "
+            "bimestre consta no extrato dos exercícios "
+            "consultados: percentual de limite indisponível, "
+            "nunca zero"
+        )
+        verificar(
+            "limites_lrf", "indisponivel",
+            limites_saida["motivo_indisponivel"] + ".",
+        )
+    else:
+        verificar(
+            "limites_lrf", "ok",
+            f"RGF do {foto_rgf['rotulo']}: pessoal em "
+            f"{_percentual_texto(foto_rgf['pessoal_percentual_rcl'])} "
+            "da RCL ajustada, situação "
+            f"{foto_rgf.get('pessoal_situacao')}; efeito da "
+            "hipótese indeterminado e declarado.",
+        )
+        if foto_rgf.get("pessoal_situacao") in (
+            "acima_do_limite_prudencial", "acima_do_limite_maximo",
+        ):
+            alertas.append(
+                "Pessoal já está "
+                + (
+                    "acima do limite máximo"
+                    if foto_rgf["pessoal_situacao"]
+                    == "acima_do_limite_maximo"
+                    else "acima do limite prudencial"
+                )
+                + f" da LRF no {foto_rgf['rotulo']} "
+                f"({_percentual_texto(foto_rgf['pessoal_percentual_rcl'])} "
+                "da RCL ajustada): reforço que virasse contratação "
+                "esbarraria nas restrições da LRF, e a simulação "
+                "não promete esse caminho."
+            )
+        elif foto_rgf.get("pessoal_situacao") == "na_faixa_de_alerta":
+            alertas.append(
+                "Pessoal está na faixa de alerta da LRF no "
+                f"{foto_rgf['rotulo']} "
+                f"({_percentual_texto(foto_rgf['pessoal_percentual_rcl'])} "
+                "da RCL ajustada): reforço com contratação "
+                "aproximaria o limite prudencial; a natureza do "
+                "reforço é a pergunta a fazer."
+            )
+    resposta["limites_lrf"] = limites_saida
+    resposta["verificacoes"] = verificacoes
+    resposta["simulacao_recusada"] = bool(motivos_recusa)
+    resposta["motivos_recusa"] = motivos_recusa
+    for motivo in motivos_recusa:
+        if motivo not in alertas:
+            alertas.append("Simulação recusada: " + motivo + ".")
+    if prep["ano"] == hoje.year and prep["bimestre"] < 6:
+        alertas.append(
+            "Exercício em andamento: a base é o acumulado até o "
+            "bimestre, não o orçamento do ano inteiro; simular "
+            "sobre ela é exercício de prioridade, não a LOA do "
+            "próximo ano."
+        )
+
+    orgao = "a prefeitura" if ente["esfera"] == "M" else "o governo"
+    roteiro: list[dict[str, Any]] = []
+
+    def perguntar(pergunta: str, por_que: str, documento: str) -> None:
+        roteiro.append({
+            "ordem": len(roteiro) + 1,
+            "pergunta": pergunta,
+            "por_que_perguntar": por_que,
+            "documento_a_pedir": documento,
+            "ligacao_pauta_audiencia": (
+                "Levar para a pauta_audiencia_publica do mesmo ente "
+                "e bimestre, com a simulação anexada como hipótese "
+                "da sociedade civil, não como proposta oficial."
+            ),
+            "ponto_a_esclarecer": True,
+        })
+
+    reforcos = [a for a in areas if a["variacao_reais"] > 0]
+    reducoes = [a for a in areas if a["variacao_reais"] < 0]
+    if motivos_recusa:
+        perguntar(
+            f"Esta hipótese foi recusada pelo mínimo legal ou pela "
+            f"base ({motivos_recusa[0]}). Que desenho alternativo "
+            f"{orgao} apresentaria para priorizar as mesmas áreas "
+            "sem furar o mínimo?",
+            "A recusa mostra o limite do desenho, não o fim da "
+            "discussão de prioridades; a alternativa precisa vir "
+            "com a memória de cálculo do mínimo.",
+            "Demonstrativo do mínimo (Anexo 14) com a base de "
+            "cálculo e estudo de remanejamento com fonte e destino.",
+        )
+    elif reforcos and reducoes:
+        perguntar(
+            "Se a prioridade fosse "
+            + ", ".join(
+                f"{a['funcao']} ({a['variacao_pontos_percentuais']:+.2f} "
+                "pontos percentuais, "
+                f"{_reais(a['variacao_reais'])} no período)"
+                .replace(".", ",", 1)
+                for a in reforcos
+            )
+            + ", financiado por "
+            + ", ".join(
+                f"{a['funcao']} ({_reais(a['variacao_reais'])})"
+                for a in reducoes
+            )
+            + f", o que {orgao} conseguiria entregar a mais e o "
+            "que deixaria de entregar, em serviço concreto?",
+            "Envelope em reais não é serviço: a audiência precisa "
+            "traduzir o remanejamento hipotético em entregas e "
+            "perdas nomeadas, sem prometer viabilidade.",
+            "Plano de aplicação por função/subfunção com metas "
+            "físicas e o impacto declarado nas áreas reduzidas.",
+        )
+        perguntar(
+            "O reforço hipotético seria despesa com pessoal, "
+            "custeio ou investimento? Qual o efeito estimado no "
+            "percentual de pessoal da LRF"
+            + (
+                f", hoje em "
+                f"{_percentual_texto(foto_rgf['pessoal_percentual_rcl'])} "
+                f"da RCL ajustada no {foto_rgf['rotulo']}?"
+                if lrf_verificado
+                else ", cujo RGF vigente não foi verificável neste "
+                "recorte?"
+            ),
+            "Função não determina natureza: sem essa resposta, o "
+            "efeito no limite de pessoal é indeterminado, como a "
+            "simulação declara.",
+            "Estimativa de impacto na despesa com pessoal e na "
+            "RCL ajustada, com a natureza de cada reforço.",
+        )
+        for minimo in minimos_saida:
+            if minimo.get("percentual_aplicado_hipotetico") is not None:
+                perguntar(
+                    f"Na hipótese, o mínimo de {minimo['minimo']} "
+                    "ficaria em "
+                    f"{_percentual_texto(minimo['percentual_aplicado_hipotetico'])} "
+                    f"(mínimo de "
+                    f"{_percentual_texto(minimo['percentual_minimo_exercicio'])} "
+                    f"do exercício, Anexo 14). {orgao.capitalize()} "
+                    "confirma essa memória de cálculo, incluindo o "
+                    "que da função conta e o que não conta para o "
+                    "mínimo?",
+                    "A simulação usa a premissa declarada de que "
+                    "cada real da função conta integralmente; a "
+                    "conferência oficial separa o que conta.",
+                    "Memória de cálculo do mínimo (Anexo 14) com a "
+                    "base de receitas de impostos e as exclusões "
+                    "aplicadas.",
+                )
+                break
+    resposta["roteiro_audiencia_publica"] = roteiro
+    resposta["ressalvas"] = [
+        "Simulação hipotética sobre dado autodeclarado pelo ente "
+        "ao SICONFI; não é proposta oficial de orçamento, previsão "
+        "de arrecadação nem recomendação de gestão ou voto.",
+        "Envelope sobre o acumulado liquidado até o bimestre "
+        "entregue, não sobre a LOA do próximo exercício; crédito "
+        "adicional, vinculação de receita e despesa obrigatória "
+        "podem impedir o remanejamento desenhado.",
+        "Mínimo constitucional é do exercício inteiro e só consta "
+        "no Anexo 14; o efeito estimado usa premissa declarada e "
+        "o FUNDEB não é verificável a partir da função.",
+        "Limite da LRF é retrato do RGF vigente; o efeito da "
+        "hipótese sobre pessoal e dívida é indeterminado sem a "
+        "natureza do reforço.",
+        "Valor por habitante maior ou menor não mede qualidade do "
+        "serviço; prioridade é escolha pública, não conclusão do "
+        "dado.",
+    ]
+
+    motivos_parcial: list[str] = list(falhas)
+    if populacao is None:
+        motivos_parcial.append(
+            "valores por habitante recusados sem população confiável"
+        )
+    if not lrf_verificado:
+        motivos_parcial.append("limites da LRF não verificados neste recorte")
+    for minimo in minimos_saida:
+        if not minimo.get("verificavel") and minimo["chave"] != "fundeb":
+            motivos_parcial.append(
+                f"mínimo de {minimo['minimo']} não verificável neste recorte"
+            )
+    motivos_parcial = list(dict.fromkeys(motivos_parcial))
+    if motivos_parcial and not motivos_recusa:
+        resposta["parcial"] = True
+        resposta["parcial_motivos"] = motivos_parcial
+    if falhas:
+        resposta["falhas_parciais"] = falhas
+
+    frases, compartilhável, markdown, csv_texto = _textos_simulador(resposta)
+    resposta["resumo_em_portugues_comum"] = frases
+    resposta["cartao_compartilhavel"] = compartilhável
+    resposta["simulacao_markdown"] = markdown
+    resposta["movimentos_csv"] = csv_texto
+    return resposta
+
 
 def cobertura_e_metodologia() -> dict[str, Any]:
     """O que a fonte cobre, o frescor de cada relatório e os limites honestos."""
     return {
         "estado_do_projeto": (
+            "Não lançado: simulador_orcamento_cidadao (issue #15), "
+            "vigésima ferramenta no código, coberta por testes "
+            "offline; conferência contra a API real ainda pendente. "
             "Versão 0.13.0 (30/12/2026), publicada no PyPI e no registro "
             "MCP com dezenove ferramentas: "
             "o_que_mudou_no_bimestre (issue #14), coberta por testes "
@@ -10805,6 +11882,7 @@ def cobertura_e_metodologia() -> dict[str, Any]:
             "para_onde_foi_meu_iptu",
             "pauta_audiencia_publica",
             "o_que_mudou_no_bimestre",
+            "simulador_orcamento_cidadao",
             "cobertura_e_metodologia",
         ],
         "fonte": montar_fonte(
@@ -10872,6 +11950,7 @@ def cobertura_e_metodologia() -> dict[str, Any]:
             "Para onde foi meu IPTU é estimativa proporcional declarada, nunca rastreio: valor informado ou média per capita declarada (IPTU líquido de 12 meses do Anexo 03 sobre a população do relatório, média por habitante e não por imóvel) repartido na proporção da despesa liquidada exceto intra-orçamentárias do exercício e bimestre, em duas leituras que somam 100% cada uma e não se somam entre si — por área (Anexo 02: saúde, educação, encargos especiais incluindo a dívida, outras áreas) e por tipo (Anexo 01: pessoal, dívida como juros mais amortização, outras despesas). Pessoal já está dentro de saúde/educação; categoria ausente nunca vira zero e resíduo só sai com total e componentes presentes.",
             "Pauta de audiência pública compõe os sinais já calculáveis (extrato de entregas, mínimos do Anexo 14, limites da LRF, dependência de transferências, saúde/educação por habitante contra a mediana de pares do mesmo porte, projeção de fechamento e credibilidade da LOA) em até cinco perguntas para ler em público, cada uma com evidência, comparação justa só quando comparável (porte, período e denominador declarados; sem comparabilidade, nenhum campo de diferença), fonte, exercício/período, limite do dado autodeclarado e documento a pedir, mais pauta em Markdown, cartão compartilhável e CSV das evidências. Nenhuma pergunta afirma irregularidade; ausência vira pergunta de transparência/prazo, nunca zero; sem sinal nos limiares declarados, a pauta vem vazia e declarada.",
             "O que mudou no bimestre compara o bimestre entregue com o anterior e com o mesmo bimestre do ano anterior (RREO Anexos 01, 02 e 14; RGF Anexo 06 mais recente encerrado até o fim do bimestre), com os eventos de entrega, atraso frente ao prazo de referência declarado e retificação do extrato decidindo o estado antes de qualquer número. Valores acumulados de janeiro até o bimestre; incremento dos dois meses só dentro do mesmo exercício; no 1º bimestre a comparação com o fechamento do ano anterior é recusada por recorte não comparável. Percentual omitido com base zero, negativa ou ausente; mínimos (só Anexo 14) e limites variam em pontos percentuais; comparação com o ano anterior em valores nominais. Mediana de cidades do mesmo porte só no bimestre atual, com custo de chamadas declarado e sem ranking. Linha do tempo em Markdown citável, cartão compartilhável com fonte autodeclarada e links da vitrine e do projeto, e roteiro bimestral de controle social ligado à pauta de audiência; variação é fato a perguntar, ausência nunca vira zero nem 'sem mudança'.",
+            "Simulador cidadão do orçamento move pontos percentuais da participação de cada função na despesa liquidada exceto intra-orçamentárias do bimestre entregue (RREO Anexo 02, extrato decidindo), somando zero, e devolve envelope em reais e por habitante com população do próprio relatório. Mínimos de educação/saúde só do Anexo 14: efeito estimado sobre a base implícita do anexo (valor apurado sobre o percentual aplicado declarado) na premissa declarada de que cada real movido na função conta integralmente para o mínimo — conservadora na redução, teto otimista no reforço; hipótese que fecha o exercício (6º bimestre) abaixo do mínimo é recusada com motivo, sem número maquiado, e em bimestre intermediário sai como acompanhamento com compensação estimada sobre a base atual. FUNDEB não é verificável a partir da função Educação. Limites da LRF do RGF Anexo 06 mais recente encerrado até o fim do bimestre, com efeito indeterminado declarado (função não determina natureza da despesa). Base não comparável (Anexo 02 vazio, total ausente/não positivo, soma das funções divergindo do total, função pedida sem registro) recusa sem número no lugar; cartão compartilhável rotulado como simulação hipotética sobre dado autodeclarado, roteiro para audiência pública e exportação Markdown/CSV. Não é proposta oficial, previsão de arrecadação nem recomendação de gestão ou voto.",
             "Cache longo por endpoint (dado bimestral), erro e vazio nunca cacheados; SICONFI_CACHE_SEGUNDOS=0 desliga.",
         ],
         "limitacoes": [

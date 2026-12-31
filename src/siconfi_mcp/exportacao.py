@@ -38,6 +38,7 @@ TITULOS = {
     "para_onde_foi_meu_iptu": "SICONFI — para onde foi meu IPTU (estimativa proporcional declarada)",
     "pauta_audiencia_publica": "SICONFI — pauta de audiência pública (perguntas com evidência)",
     "o_que_mudou_no_bimestre": "SICONFI — o que mudou no bimestre (linha do tempo fiscal)",
+    "simulador_orcamento_cidadao": "SICONFI — simulador cidadão do orçamento (simulação hipotética)",
 }
 
 # Chaves que nunca viram seção própria: a fonte vai no cabeçalho do conteúdo

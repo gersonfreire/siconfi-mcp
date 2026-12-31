@@ -5,6 +5,40 @@ segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o
 versionamento é o [SemVer](https://semver.org/lang/pt-BR/): recurso visível
 novo sobe a minor, correção e documentação sobem a patch.
 
+## [Não lançado]
+
+### Adicionado
+
+- `simulador_orcamento_cidadao` (issue #15): simulador cidadão do
+  orçamento — a pessoa propõe mover pontos percentuais entre áreas
+  (ex.: `["Saúde:+2", "Urbanismo:-2"]`, somando zero) sobre a
+  despesa liquidada exceto intra-orçamentárias do bimestre entregue
+  (RREO Anexo 02, extrato de entregas decidindo; base, período e
+  população do relatório declarados) e recebe o envelope em reais e
+  por habitante, com o total constante. Mínimos de educação/saúde
+  só do Anexo 14, com efeito estimado sobre a base implícita do
+  anexo (valor apurado sobre o percentual aplicado declarado) na
+  premissa declarada de que cada real movido na função conta
+  integralmente para o mínimo — conservadora na redução, teto
+  otimista no reforço; hipótese que fecha o exercício abaixo do
+  mínimo é recusada com motivo, sem número maquiado, e em bimestre
+  intermediário sai como acompanhamento com compensação estimada
+  sobre a base atual. FUNDEB não é verificável a partir da função
+  Educação. Limites da LRF do RGF Anexo 06 mais recente encerrado
+  até o fim do bimestre, com efeito indeterminado declarado
+  (função não determina natureza da despesa). Base não comparável
+  (Anexo 02 vazio, total ausente ou não positivo, soma das funções
+  divergindo do total, função pedida sem registro, corte maior que
+  o envelope da área) recusa sem número no lugar; ausência nunca
+  vira zero. Traz cartão compartilhável rotulado como simulação
+  hipotética sobre dado autodeclarado, com fonte e limites,
+  roteiro para audiência pública, CSV dos movimentos, exportação
+  Markdown/CSV e o roteiro
+  `simulador_do_orcamento_da_minha_cidade`. Não é proposta oficial
+  de orçamento, previsão de arrecadação nem recomendação de gestão
+  ou voto. Testes offline de recusa, base não comparável e
+  arredondamento; conferência contra a API real ainda pendente.
+
 ## [0.13.0] - 2026-12-30
 
 ### Adicionado

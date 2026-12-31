@@ -41,10 +41,15 @@ def test_cobertura_tem_fonte_e_limites() -> None:
     assert "pauta_audiencia_publica" in resposta["estado_do_projeto"]
     assert "pauta_audiencia_publica" in resposta["ferramentas"]
     # O que mudou no bimestre (#14) publicado na 0.13.0:
-    # dezenove ferramentas.
+    # dezenove ferramentas publicadas.
     assert "o_que_mudou_no_bimestre" in resposta["estado_do_projeto"]
     assert "o_que_mudou_no_bimestre" in resposta["ferramentas"]
-    assert len(resposta["ferramentas"]) == 19
+    # Simulador cidadão do orçamento (#15) implementado, não lançado:
+    # vigésima ferramenta no código, versão publicada segue 0.13.0.
+    assert "simulador_orcamento_cidadao" in resposta["estado_do_projeto"]
+    assert "Não lançado" in resposta["estado_do_projeto"]
+    assert "simulador_orcamento_cidadao" in resposta["ferramentas"]
+    assert len(resposta["ferramentas"]) == 20
     assert "Codex" in resposta["estado_do_projeto"]
     assert "Cursor" in resposta["estado_do_projeto"]
 
@@ -80,6 +85,7 @@ def test_ferramentas_registradas() -> None:
         "para_onde_foi_meu_iptu",
         "pauta_audiencia_publica",
         "o_que_mudou_no_bimestre",
+        "simulador_orcamento_cidadao",
         "cobertura_e_metodologia",
     }
 
