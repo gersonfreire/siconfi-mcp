@@ -15,12 +15,11 @@ por último, com o modo local gratuito e completo.
 Fila vazia: os itens 11 (OAuth), 13 (projeção do fechamento), 14
 (credibilidade do orçamento), 15 (cartão do cidadão, issue #11),
 16 (para onde foi meu IPTU, issue #12), 17 (pauta de audiência
-pública, issue #13) e 18 (o que mudou no bimestre, issue #14)
-foram implementados e publicados — ver "Já feito" (13 e 14 na
-0.9.0, 15 na 0.10.0 e 16 na 0.11.0, 29/12/2026; 17 na 0.12.0 e
-18 na 0.13.0, 30/12/2026). O item 19 (simulador cidadão do
-orçamento, issue #15) está implementado e não lançado — ver
-"Já feito". Recurso pago, se um dia
+pública, issue #13), 18 (o que mudou no bimestre, issue #14) e 19
+(simulador cidadão do orçamento, issue #15) foram implementados e
+publicados — ver "Já feito" (13 e 14 na 0.9.0, 15 na 0.10.0 e 16
+na 0.11.0, 29/12/2026; 17 na 0.12.0 e 18 na 0.13.0, 30/12/2026;
+19 na 0.14.0, 31/12/2026). Recurso pago, se um dia
 existir, é decisão nova e entra aqui como item próprio; o modo
 local/stdio segue gratuito e completo.
 
@@ -258,8 +257,8 @@ local/stdio segue gratuito e completo.
   Valor 5/5, complexidade 4/5.
 - **19. Simulador cidadão do orçamento: e se a cidade priorizasse
   outra área** ([#15](https://github.com/gersonfreire/siconfi-mcp/issues/15))
-  — implementado, **não lançado** (versão publicada segue a
-  0.13.0): `simulador_orcamento_cidadao` move pontos percentuais
+  — publicado na 0.14.0 (31/12/2026) no GitHub, no PyPI e no
+  registro MCP: `simulador_orcamento_cidadao` move pontos percentuais
   da participação de cada função na despesa liquidada exceto
   intra-orçamentárias do bimestre entregue (RREO Anexo 02, extrato
   decidindo; base, período e população declarados), somando zero,

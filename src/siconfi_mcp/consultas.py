@@ -11822,11 +11822,11 @@ def cobertura_e_metodologia() -> dict[str, Any]:
     """O que a fonte cobre, o frescor de cada relatório e os limites honestos."""
     return {
         "estado_do_projeto": (
-            "Não lançado: simulador_orcamento_cidadao (issue #15), "
-            "vigésima ferramenta no código, coberta por testes "
-            "offline; conferência contra a API real ainda pendente. "
-            "Versão 0.13.0 (30/12/2026), publicada no PyPI e no registro "
-            "MCP com dezenove ferramentas: "
+            "Versão 0.14.0 (31/12/2026), publicada no PyPI e no registro "
+            "MCP com vinte ferramentas: "
+            "simulador_orcamento_cidadao (issue #15), vigésima "
+            "ferramenta, coberta por testes offline; conferência "
+            "contra a API real ainda pendente, somada a "
             "o_que_mudou_no_bimestre (issue #14), coberta por testes "
             "offline, somada a "
             "pauta_audiencia_publica (issue #13), conferida contra a "

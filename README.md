@@ -41,7 +41,7 @@ não apoiar, e a estrela acima segue sendo a forma imediata de ajudar.
 
 ## Estado do projeto e validação
 
-**Versão 0.13.0 (30/12/2026)**, publicada no PyPI e no registro MCP com dezenove
+**Versão 0.14.0 (31/12/2026)**, publicada no PyPI e no registro MCP com vinte
 ferramentas: as oito iniciais do MVP (0.1.0),
 `comparar_cidades` (0.2.0), `dependencia_transferencias` (0.3.0),
 `ranking_municipios_uf` (0.4.0), `dinheiro_federal_na_cidade` (0.5.0),
@@ -50,7 +50,8 @@ ferramentas: as oito iniciais do MVP (0.1.0),
 `cartao_do_cidadao` (issue #11), da 0.10.0, e
 `para_onde_foi_meu_iptu` (issue #12), da 0.11.0, e
 `pauta_audiencia_publica` (issue #13), da 0.12.0, e
-`o_que_mudou_no_bimestre` (issue #14), da 0.13.0, com o HTTP protegido
+`o_que_mudou_no_bimestre` (issue #14), da 0.13.0, e
+`simulador_orcamento_cidadao` (issue #15), da 0.14.0, com o HTTP protegido
 e os testes de clientes da 0.6.0, o apoio pelo Patreon da 0.6.1 e a
 autenticação OAuth 2.1 no HTTP hospedado da 0.8.0. O cartão foi
 conferido contra a API real em 29/12/2026 (Vitória/ES, 2025/6º
@@ -61,12 +62,11 @@ real em 30/12/2026 (Vitória/ES, 2025/6º bimestre).
 `o_que_mudou_no_bimestre` (issue #14), da 0.13.0, é a décima nona
 ferramenta: linha do tempo fiscal bimestral citável, coberta por
 testes offline; a conferência contra a API real ainda está
-pendente. **Não lançado:** `simulador_orcamento_cidadao` (issue
-#15), vigésima ferramenta no código — simulação hipotética de
-remanejamento entre áreas em pontos percentuais, dentro dos
-mínimos do Anexo 14, coberta por testes offline; conferência
-contra a API real ainda pendente e versão publicada segue a
-0.13.0. O spike de validação da fonte foi concluído em 25/12/2026 com consultas reais sem chave: endpoints,
+pendente. `simulador_orcamento_cidadao` (issue #15), da 0.14.0, é
+a vigésima ferramenta — simulação hipotética de remanejamento
+entre áreas em pontos percentuais, dentro dos mínimos do Anexo
+14, coberta por testes offline; conferência contra a API real
+ainda pendente. O spike de validação da fonte foi concluído em 25/12/2026 com consultas reais sem chave: endpoints,
 mapa anexo × pergunta, população para o per capita, retificação e ausência
 provados em [docs/validacao-fonte-siconfi.md](docs/validacao-fonte-siconfi.md).
 As ferramentas estão implementadas e as oito iniciais conferidas contra a API
@@ -76,7 +76,7 @@ projetos irmãos está ligado: `formato` Markdown/CSV com a fonte dentro do
 conteúdo e parcialidade sinalizada, pedido de estrela na resposta (uma vez
 por sessão, na quinta resposta com sucesso; `SICONFI_PEDIDO_ESTRELA=0`
 desliga), `cruzamento_sugerido` estruturado pelo código IBGE e oito
-roteiros (o quinto, do cartão do cidadão, da 0.10.0, o sexto, do IPTU, da 0.11.0, o sétimo, da pauta de audiência pública, da 0.12.0, o oitavo, do que mudou no bimestre, da 0.13.0, e o nono, do simulador do orçamento, não lançado). O apoio pelo Patreon está ligado ao repositório pelo
+roteiros (o quinto, do cartão do cidadão, da 0.10.0, o sexto, do IPTU, da 0.11.0, o sétimo, da pauta de audiência pública, da 0.12.0, o oitavo, do que mudou no bimestre, da 0.13.0, e o nono, do simulador do orçamento, da 0.14.0). O apoio pelo Patreon está ligado ao repositório pelo
 `.github/FUNDING.yml` (`patreon: gersonamorim`), publicado na 0.6.1,
 com o GitHub Sponsorships já ativado.
 Autenticação OAuth no HTTP hospedado (resource server, issue #8),
@@ -153,13 +153,11 @@ real nem num cliente MCP fazendo o fluxo completo.
 14. “E se a cidade priorizasse outra área?” (simulador hipotético
     de remanejamento em pontos percentuais entre funções, dentro
     dos mínimos legais do Anexo 14, com recusa motivada quando a
-    hipótese fura o mínimo; não lançado)
+    hipótese fura o mínimo)
 
 ## Ferramentas
 
-Dezenove ferramentas publicadas na 0.13.0, mais
-`simulador_orcamento_cidadao` (issue #15) implementado e não
-lançado
+Vinte ferramentas publicadas na 0.14.0
 (as oito do MVP, `comparar_cidades`, da
 0.2.0, `dependencia_transferencias`, da 0.3.0,
 `ranking_municipios_uf`, da 0.4.0, `dinheiro_federal_na_cidade`, da
@@ -168,7 +166,8 @@ lançado
 0.9.0, `cartao_do_cidadao`, issue #11, da 0.10.0, e
 `para_onde_foi_meu_iptu`, issue #12, da 0.11.0, e
 `pauta_audiencia_publica`, issue #13, da 0.12.0, e
-`o_que_mudou_no_bimestre`, issue #14, da 0.13.0),
+`o_que_mudou_no_bimestre`, issue #14, da 0.13.0, e
+`simulador_orcamento_cidadao`, issue #15, da 0.14.0),
 no padrão dos projetos
 irmãos:
 bloco `fonte` em toda resposta (inclusive erro), `formato` Markdown/CSV, falha parcial declarada,
@@ -194,7 +193,7 @@ período e população declarados, descrições ricas com teto testado.
 | `para_onde_foi_meu_iptu` | Para onde foi meu IPTU: calculadora estimada que reparte o valor informado do carnê — ou, sem valor, a média por habitante declarada do IPTU líquido de 12 meses (Anexo 03; média por habitante, não por imóvel) — na proporção da despesa liquidada do exercício/bimestre, em duas leituras que não se somam: por área (saúde, educação, encargos especiais incluindo a dívida, outras áreas; Anexo 02) e por tipo (pessoal, dívida como juros mais amortização, outras despesas; Anexo 01), com método, exercício/fonte explícitos e texto compartilhável, além de Markdown/CSV; estimativa declarada, não rastreio, ausência nunca vira zero | disponível |
 | `pauta_audiencia_publica` | Pauta de audiência pública: até cinco perguntas para ler em audiência, sessão da Câmara ou reunião de conselho, selecionadas por limiares declarados de entregas/prazos, mínimos de educação/FUNDEB/saúde do Anexo 14, limites da LRF, dependência de transferências, saúde/educação por habitante contra a mediana de cidades do mesmo porte, projeção de fechamento e credibilidade da LOA — cada uma com evidência numérica, comparação justa só quando comparável (porte, período e denominador; sem comparabilidade, nenhum campo de diferença), fonte, exercício/período, limite do dado autodeclarado e documento a pedir, mais pauta completa em Markdown, cartão compartilhável e CSV das evidências; nenhuma pergunta afirma irregularidade, ausência vira pergunta de transparência/prazo e nunca zero, e sem sinal relevante a pauta vem vazia e declarada | disponível |
 | `o_que_mudou_no_bimestre` | O que mudou no bimestre: linha do tempo fiscal citável do bimestre entregue contra o anterior e o mesmo bimestre do ano anterior — receita e despesa acumuladas, despesa por função, saúde/educação por habitante, mínimos só do Anexo 14, limites da LRF do RGF mais recente encerrado até o fim do bimestre e eventos de entrega/atraso (prazo de referência declarado)/retificação do extrato, com maiores variações de base e denominador explícitos (percentual omitido com base zero, negativa ou não comparável; no 1º bimestre, acumulado de dois meses contra o fechamento do ano anterior é recusado), mediana de cidades do mesmo porte só no bimestre atual (custo de chamadas declarado; `incluir_pares=false` pula a coleta), linha do tempo em Markdown, cartão compartilhável com fonte autodeclarada e links da vitrine/projeto, CSV das variações e roteiro bimestral de controle social ligado à pauta de audiência; ausência nunca vira zero nem “sem mudança”, mínimo intermediário não é fechamento do ano e variação é fato a perguntar, sem afirmação de irregularidade | disponível |
-| `simulador_orcamento_cidadao` | Simulador cidadão do orçamento: mover pontos percentuais entre áreas (ex.: `["Saúde:+2", "Urbanismo:-2"]`, somando zero) sobre a despesa liquidada exceto intra-orçamentárias do bimestre entregue (RREO Anexo 02, extrato decidindo; base, período e população declarados), com envelope em reais e por habitante e total constante; mínimos de educação/saúde só do Anexo 14, com efeito estimado sobre a base implícita do anexo na premissa declarada de que cada real movido na função conta integralmente para o mínimo — hipótese que fecha o exercício abaixo do mínimo é recusada com motivo, sem número maquiado, e bimestre intermediário é acompanhamento com compensação estimada; FUNDEB não verificável a partir da função; limites da LRF do RGF Anexo 06 mais recente encerrado até o fim do bimestre, com efeito indeterminado declarado; base não comparável recusa sem número no lugar, ausência nunca vira zero; cartão compartilhável rotulado como simulação hipotética sobre dado autodeclarado, roteiro para audiência pública, CSV dos movimentos e exportação Markdown/CSV; não é proposta oficial, previsão de arrecadação nem recomendação de gestão ou voto | não lançado |
+| `simulador_orcamento_cidadao` | Simulador cidadão do orçamento: mover pontos percentuais entre áreas (ex.: `["Saúde:+2", "Urbanismo:-2"]`, somando zero) sobre a despesa liquidada exceto intra-orçamentárias do bimestre entregue (RREO Anexo 02, extrato decidindo; base, período e população declarados), com envelope em reais e por habitante e total constante; mínimos de educação/saúde só do Anexo 14, com efeito estimado sobre a base implícita do anexo na premissa declarada de que cada real movido na função conta integralmente para o mínimo — hipótese que fecha o exercício abaixo do mínimo é recusada com motivo, sem número maquiado, e bimestre intermediário é acompanhamento com compensação estimada; FUNDEB não verificável a partir da função; limites da LRF do RGF Anexo 06 mais recente encerrado até o fim do bimestre, com efeito indeterminado declarado; base não comparável recusa sem número no lugar, ausência nunca vira zero; cartão compartilhável rotulado como simulação hipotética sobre dado autodeclarado, roteiro para audiência pública, CSV dos movimentos e exportação Markdown/CSV; não é proposta oficial, previsão de arrecadação nem recomendação de gestão ou voto | disponível |
 | `cobertura_e_metodologia` | O que a fonte cobre, frescor, limites honestos e link oficial | **disponível** |
 
 ## Limites honestos
