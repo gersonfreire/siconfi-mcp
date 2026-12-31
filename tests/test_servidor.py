@@ -39,7 +39,12 @@ def test_cobertura_tem_fonte_e_limites() -> None:
     # Pauta (#13) publicada na 0.12.0: dezoito ferramentas.
     assert "pauta_audiencia_publica" in resposta["estado_do_projeto"]
     assert "pauta_audiencia_publica" in resposta["ferramentas"]
-    assert len(resposta["ferramentas"]) == 18
+    # O que mudou no bimestre (#14) na main, ainda não lançada:
+    # décima nona ferramenta, sem bump de versão.
+    assert "o_que_mudou_no_bimestre" in resposta["estado_do_projeto"]
+    assert "ainda não lançada" in resposta["estado_do_projeto"]
+    assert "o_que_mudou_no_bimestre" in resposta["ferramentas"]
+    assert len(resposta["ferramentas"]) == 19
     assert "Codex" in resposta["estado_do_projeto"]
     assert "Cursor" in resposta["estado_do_projeto"]
 
@@ -74,6 +79,7 @@ def test_ferramentas_registradas() -> None:
         "cartao_do_cidadao",
         "para_onde_foi_meu_iptu",
         "pauta_audiencia_publica",
+        "o_que_mudou_no_bimestre",
         "cobertura_e_metodologia",
     }
 

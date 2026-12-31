@@ -7,6 +7,43 @@ novo sobe a minor, correção e documentação sobem a patch.
 
 ## [Não lançado]
 
+### Adicionado
+
+- `o_que_mudou_no_bimestre` (issue #14): linha do tempo fiscal
+  bimestral citável — o bimestre entregue comparado com o anterior
+  e com o mesmo bimestre do ano anterior (receita e despesa
+  acumuladas de janeiro até o bimestre, despesa por função, saúde
+  e educação por habitante com população do próprio relatório,
+  mínimos de educação/FUNDEB/saúde só do RREO Anexo 14 e limites
+  da LRF do RGF Anexo 06 mais recente encerrado até o fim do
+  bimestre, com o simplificado/semestral de município pequeno
+  declarado), com os eventos do extrato de entregas (entrega,
+  atraso frente ao prazo de referência declarado e retificação)
+  decidindo o estado antes de qualquer número. Maiores variações
+  com base e denominador explícitos; percentual omitido quando a
+  base é zero, negativa ou não comparável — no 1º bimestre, o
+  acumulado de dois meses contra o fechamento do ano anterior é
+  recusado sem campo de diferença — e indicador que já é
+  percentual (mínimos e limites) variando em pontos percentuais.
+  Incremento dos dois meses só dentro do mesmo exercício;
+  comparação com o ano anterior em valores nominais declarados.
+  Mediana de cidades do mesmo porte só no bimestre atual, sem
+  ranking, com custo de chamadas declarado
+  (`incluir_pares=false` pula a coleta). Traz
+  `linha_do_tempo_markdown` citável, `cartao_compartilhavel` curto
+  com cidade, bimestres comparados, fonte Tesouro/SICONFI
+  autodeclarada e links da vitrine e do projeto, `variacoes_csv`,
+  exportação Markdown/CSV com fonte e parcialidade e roteiro
+  bimestral de controle social ligado à pauta de audiência
+  (passos de acompanhamento e perguntas com documento a pedir),
+  além do roteiro `o_que_mudou_no_bimestre_da_minha_cidade`.
+  Ausência nunca vira zero nem "sem mudança"; percentual de
+  mínimo em bimestre intermediário é acompanhamento, nunca
+  fechamento do ano; nenhuma afirmação de irregularidade —
+  variação é fato a perguntar. Testes offline de mudança,
+  retificação, ausência e base não comparável; conferência contra
+  a API real pendente para a preparação da release.
+
 ## [0.12.0] - 2026-12-30
 
 ### Adicionado

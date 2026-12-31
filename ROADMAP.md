@@ -17,7 +17,10 @@ Fila vazia: os itens 11 (OAuth), 13 (projeção do fechamento), 14
 16 (para onde foi meu IPTU, issue #12) e 17 (pauta de audiência
 pública, issue #13) foram implementados e publicados — ver "Já
 feito" (13 e 14 na 0.9.0, 15 na 0.10.0 e 16 na 0.11.0,
-29/12/2026; 17 na 0.12.0, 30/12/2026). Recurso pago, se um dia
+29/12/2026; 17 na 0.12.0, 30/12/2026). O item 18 (o que mudou no
+bimestre, issue #14) está implementado na main, ainda não
+publicado: a publicação é a próxima release, com conferência
+contra a API real. Recurso pago, se um dia
 existir, é decisão nova e entra aqui como item próprio; o modo
 local/stdio segue gratuito e completo.
 
@@ -229,6 +232,29 @@ local/stdio segue gratuito e completo.
   ausência nunca vira zero; sem sinal relevante, pauta vazia
   declarada. Conferido contra a API real em Vitória/ES (2025/6º
   bimestre). Valor 5/5, complexidade 3/5.
+- **18. O que mudou no bimestre: linha do tempo fiscal da cidade**
+  ([#14](https://github.com/gersonfreire/siconfi-mcp/issues/14)) —
+  implementado na main (30/12/2026), ainda não publicado:
+  `o_que_mudou_no_bimestre` compara o bimestre entregue com o
+  anterior e com o mesmo bimestre do ano anterior (receita e despesa
+  acumuladas, despesa por função, saúde/educação por habitante,
+  mínimos só do Anexo 14 e limites da LRF do RGF mais recente
+  encerrado até o fim do bimestre), com os eventos de entrega, atraso
+  frente ao prazo de referência declarado e retificação do extrato
+  decidindo o estado antes de qualquer número. Maiores variações com
+  base e denominador explícitos; percentual omitido com base zero,
+  negativa ou não comparável (no 1º bimestre, acumulado de dois meses
+  contra o fechamento do ano anterior é recusado); mínimos e limites
+  em pontos percentuais; mediana de cidades do mesmo porte só no
+  bimestre atual, com custo de chamadas declarado e sem ranking.
+  Linha do tempo em Markdown citável, cartão compartilhável com
+  cidade, bimestres, fonte autodeclarada e links da vitrine/projeto,
+  CSV das variações, exportação Markdown/CSV e roteiro bimestral de
+  controle social ligado à pauta de audiência. Ausência nunca vira
+  zero nem "sem mudança"; nenhuma afirmação de irregularidade.
+  Testes offline de mudança, retificação, ausência e base não
+  comparável; conferência contra a API real pendente para a
+  preparação da release. Valor 5/5, complexidade 4/5.
 - **Estrutura inicial do repositório** — READMEs PT/EN com pedido de estrela e
   seção “Projetos irmãos” citando os quatro projetos, este roadmap, changelog,
   segurança, suporte, licença MIT, `pyproject.toml`, `server.json`, servidor

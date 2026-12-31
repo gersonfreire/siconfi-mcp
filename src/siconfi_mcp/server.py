@@ -5,8 +5,8 @@ validação da fonte, mais `comparar_cidades`,
 `dependencia_transferencias`, `ranking_municipios_uf`,
 `dinheiro_federal_na_cidade`, `cidades_do_mesmo_porte`,
 `projecao_fechamento_exercicio`, `credibilidade_do_orcamento`,
-`cartao_do_cidadao`, `para_onde_foi_meu_iptu` e
-`pauta_audiencia_publica`. A lógica vive em
+`cartao_do_cidadao`, `para_onde_foi_meu_iptu`,
+`pauta_audiencia_publica` e `o_que_mudou_no_bimestre`. A lógica vive em
 `consultas.py`; aqui ficam só as descrições, o envelope de
 exportação/pedido de estrela e os transportes: stdio (padrão, clientes
 locais) e HTTP protegido opcional (`servidor_http.py`, com token por
@@ -121,6 +121,21 @@ Como usar:
   concluir irregularidade; comparação recusada vem sem diferença
   percentual — não calcule por fora. Pauta vazia é declarada (nenhum
   sinal relevante nos limiares), não prova de que está tudo certo.
+- Para acompanhar o que mudou de um bimestre para o outro, use
+  o_que_mudou_no_bimestre: linha do tempo fiscal citável do bimestre
+  entregue contra o anterior e o mesmo bimestre do ano anterior
+  (receita e despesa acumuladas, despesa por função, saúde e
+  educação por habitante, mínimos só do Anexo 14 e limites da LRF),
+  com eventos de entrega, atraso e retificação do extrato,
+  linha_do_tempo_markdown, cartao_compartilhavel e roteiro bimestral
+  de controle social ligado à pauta de audiência. Valores são
+  acumulados de janeiro até o bimestre; percentual omitido ou
+  comparação recusada vem com motivo e sem campo de diferença — não
+  calcule por fora. Ausência nunca é zero nem "sem mudança", mínimo
+  em bimestre intermediário não é fechamento do ano e variação é fato
+  a perguntar, sem acusação. Com pares (padrão), a mediana de cidades
+  do mesmo porte custa a coleta declarada em custo_de_chamadas;
+  incluir_pares=false pula essa coleta.
 - O dado é autodeclarado pelo ente ao SICONFI, não auditoria. Empenhado,
   liquidado e pago são etapas distintas; empenhado nunca é chamado de pago.
   Superávit de execução não é lucro e divergência entre anexos não é prova
@@ -671,6 +686,31 @@ def pauta_audiencia_publica(
         incluir_projecao_e_credibilidade=incluir_projecao_e_credibilidade,
     )
 
+
+@mcp.tool(
+    annotations=LEITURA,
+    description=(
+        "O que mudou no bimestre: linha do tempo fiscal citável do "
+        "bimestre entregue contra o anterior e o mesmo bimestre do "
+        "ano anterior — receita, despesa por função, saúde/educação "
+        "por habitante, mínimos do Anexo 14, limites da LRF e "
+        "eventos de entrega/atraso/retificação do extrato, com "
+        "cartão compartilhável e roteiro de controle social. "
+        "Ausência nunca vira zero. Aceita formato='markdown' ou 'csv'."
+    ),
+)
+@_com_formato("o_que_mudou_no_bimestre")
+def o_que_mudou_no_bimestre(
+    codigo_ibge: str = "", nome: str = "", uf: str = "",
+    ano: int = 0, bimestre: int = 0, incluir_pares: bool = True,
+    abrangencia: str = "uf", limite_pares: int = 10,
+) -> dict[str, Any]:
+    return consultas.o_que_mudou_no_bimestre(
+        codigo_ibge=codigo_ibge, nome=nome, uf=uf, ano=ano,
+        bimestre=bimestre, incluir_pares=incluir_pares,
+        abrangencia=abrangencia, limite_pares=limite_pares,
+    )
+
 @mcp.tool(
     annotations=LEITURA,
     description=(
@@ -859,6 +899,36 @@ def roteiro_pauta(cidade: str, uf: str = "") -> str:
         "prova que está tudo certo. Use o cruzamento_sugerido "
         "(código IBGE) para Portal, Escola e Preço na Bomba, se "
         "instalados; nenhum servidor chama o outro."
+    )
+
+
+@mcp.prompt(
+    name="o_que_mudou_no_bimestre_da_minha_cidade",
+    title="O que mudou no bimestre na minha cidade",
+    description="Linha do tempo fiscal bimestral citável e roteiro de controle social ligado à pauta de audiência.",
+)
+def roteiro_bimestre(cidade: str, uf: str = "") -> str:
+    onde = f"{cidade}, {uf}" if uf else cidade
+    return (
+        f"Para saber o que mudou no bimestre em {onde}: resolva o "
+        "ente com buscar_ente (ambíguo devolve candidatos, nunca "
+        "escolha sozinho) e chame o_que_mudou_no_bimestre pelo "
+        "código IBGE, sem ano/bimestre para valer o bimestre mais "
+        "recente entregue. Apresente a linha_do_tempo_markdown "
+        "como veio, ou o cartao_compartilhavel para divulgar, "
+        "mantendo cidade, bimestres comparados, fonte e links. "
+        "Valores são acumulados de janeiro até o bimestre; "
+        "percentual omitido ou comparação recusada vem com motivo "
+        "e sem campo de diferença — não calcule por fora. "
+        "Ausência de entrega nunca é zero nem 'sem mudança'; "
+        "mínimo em bimestre intermediário é acompanhamento, não "
+        "fechamento do ano; variação é fato a perguntar, sem "
+        "acusação. Siga o roteiro_controle_social_bimestral e, "
+        "para levar as perguntas à audiência, chame também "
+        "pauta_audiencia_publica do mesmo ente e bimestre. Use o "
+        "cruzamento_sugerido (código IBGE) para Portal, Escola e "
+        "Preço na Bomba, se instalados; nenhum servidor chama o "
+        "outro."
     )
 
 # ---------------------------------------------------------------- HTTP e execução

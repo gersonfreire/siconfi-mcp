@@ -55,7 +55,10 @@ was checked against the real API on 2026-12-29 (Vitória/ES, 2025/6th
 bimester, and Serra da Saudade/MG), as was the IPTU calculator
 (informed amount and declared per-inhabitant average, same entities
 and period); the public-hearing agenda was checked against the real
-API on 2026-12-30 (Vitória/ES, 2025/6th bimester).
+API on 2026-12-30 (Vitória/ES, 2025/6th bimester). On main, not yet
+released, `o_que_mudou_no_bimestre` (issue #14) is the nineteenth
+tool: a citable bimonthly fiscal timeline, covered by offline tests;
+checking it against the real API is left for the next release.
 The source-validation spike was completed on 2026-12-25 with real keyless queries: endpoints,
 annex-to-question mapping, population for per capita figures, rectification
 and missing-delivery behaviour are documented in
@@ -67,7 +70,7 @@ package shared with the sibling projects is wired: Markdown/CSV `formato`
 with the source inside the content and partiality flagged, a star request
 in the response (once per session, on the fifth successful response;
 `SICONFI_PEDIDO_ESTRELA=0` disables it), structured `cruzamento_sugerido`
-by IBGE code and seven prompts (roteiros; the fifth, for the citizen card, from 0.10.0, the sixth, for the IPTU calculator, from 0.11.0, and the seventh, for the public-hearing agenda, from 0.12.0). Patreon support is linked to the
+by IBGE code and eight prompts (roteiros; the fifth, for the citizen card, from 0.10.0, the sixth, for the IPTU calculator, from 0.11.0, the seventh, for the public-hearing agenda, from 0.12.0, and the eighth, for what changed in the bimester, not yet released). Patreon support is linked to the
 repository through `.github/FUNDING.yml` (`patreon: gersonamorim`),
 released in 0.6.1, with GitHub Sponsorships already enabled. OAuth
 authentication for hosted HTTP (resource server, issue #8),
@@ -138,10 +141,15 @@ provider or in an MCP client running the full flow yet.
 12. “What questions do I take to my city's public hearing?” (agenda
     with up to five questions carrying evidence, a fair comparison,
     source and the document to request, with no accusation)
+13. “What changed in my city's accounts this bimester?” (a citable
+    fiscal timeline against the previous bimester and the same
+    bimester last year, with filings, delays and rectifications from
+    the delivery extract and a social-control routine)
 
 ## Tools
 
-Eighteen tools
+Eighteen tools released in 0.12.0 and a nineteenth on main, not yet
+released (`o_que_mudou_no_bimestre`, issue #14)
 (the eight MVP tools plus `comparar_cidades`, from
 0.2.0, `dependencia_transferencias`, from 0.3.0,
 `ranking_municipios_uf`, from 0.4.0, `dinheiro_federal_na_cidade`,
@@ -174,6 +182,7 @@ tested cap.
 | `cartao_do_cidadao` | Citizen card: the budget in plain language in a single answer — revenue collected, health and education per inhabitant, education/FUNDEB/health minimums from Annex 14 and the median of similar-sized cities in the same bimester, with source, denominators and a short shareable card, plus Markdown/CSV; no management ranking, missing data never becomes zero | available |
 | `para_onde_foi_meu_iptu` | Where did my IPTU go: estimated calculator that splits the informed bill amount — or, with no amount, the declared per-inhabitant average of the 12-month net IPTU (Annex 03; per inhabitant, not per property) — in the same proportion as the fiscal year/bimester's liquidated spending, in two readings that are never added together: by area (health, education, special charges including debt, other areas; Annex 02) and by type (personnel, debt as interest plus amortization, other spending; Annex 01), with method, explicit fiscal year/source and a shareable text, plus Markdown/CSV; declared estimate, not tracking, missing data never becomes zero | available |
 | `pauta_audiencia_publica` | Public-hearing agenda: up to five questions to read at a hearing, council session or board meeting, selected by declared thresholds from filings/deadlines, education/FUNDEB/health minimums from Annex 14, LRF limits, transfer dependence, health/education per inhabitant against the median of similar-sized cities, closing projection and budget credibility — each with numeric evidence, a fair comparison only when comparable (size, period and denominator; without comparability, no difference field), source, fiscal year/period, the self-declared data limit and the document to request, plus a full Markdown agenda, a shareable card and an evidence CSV; no question asserts wrongdoing, missing data becomes a transparency/deadline question and never zero, and with no relevant signal the agenda comes back empty and declared | available |
+| `o_que_mudou_no_bimestre` | What changed in the bimester: a citable fiscal timeline of the filed bimester against the previous one and the same bimester last year — accumulated revenue and spending, spending by function, health/education per inhabitant, minimums only from Annex 14, LRF limits from the most recent RGF closed by the bimester's end, and filing/delay (declared reference deadline)/rectification events from the delivery extract, with the largest variations carrying explicit base and denominator (percentage omitted on a zero, negative or non-comparable base; in the 1st bimester, a two-month accumulation against last year's closing is refused), the median of similar-sized cities only in the current bimester (call cost declared; `incluir_pares=false` skips that collection), a Markdown timeline, a shareable card with the self-declared source and showcase/project links, a variations CSV and a bimonthly social-control routine linked to the public-hearing agenda; missing data never becomes zero or “no change”, an intermediate-bimester minimum is not the year-end closing, and a variation is a fact to ask about, never a claim of wrongdoing | on main, not released |
 | `cobertura_e_metodologia` | What the source covers, freshness, honest limits and official link | **available** |
 
 ## Honest limits
@@ -205,6 +214,13 @@ tested cap.
   reasons and no difference field. No server calls another.
 - **Nominal values.** Historical series in current reais overstate growth;
   correcting requires a declared index and base year.
+- **Bimonthly timeline.** RREO values accumulate from January to the
+  bimester: against the previous bimester what matters is the two-month
+  increment (same fiscal year); against the same bimester last year,
+  same-size accumulations in nominal values. In the 1st bimester there
+  is no comparison against last year's closing. A small base inflates
+  percentages — the base is always explicit — and a variation is a fact
+  to ask about, never a claim of wrongdoing.
 
 ## Where this project is listed
 
@@ -402,7 +418,10 @@ trusted proxy, applies rate limiting and alerts there, and sets
 `MCP_ALLOWED_HOSTS` to the public domain (Host/Origin validation
 against DNS rebinding). Mind the caller's cost:
 `ranking_municipios_uf` on a large state makes hundreds of queries to
-the Treasury API the first time. Details and the incident-response
+the Treasury API the first time; `o_que_mudou_no_bimestre` without
+peers reads three years of delivery extract and up to 12 annexes, and
+with peers (the default) adds the same-size peer collection in the
+current bimester (`incluir_pares=false` skips it). Details and the incident-response
 plan are in [docs/seguranca-http.md](docs/seguranca-http.md) (in
 Portuguese).
 

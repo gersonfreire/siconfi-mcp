@@ -122,6 +122,7 @@ def test_roteiros_registrados() -> None:
         "orcamento_em_linguagem_simples",
         "para_onde_foi_meu_iptu",
         "pauta_de_audiencia_publica",
+        "o_que_mudou_no_bimestre_da_minha_cidade",
     }
     texto = server.roteiro_panorama("Vitória", "ES")
     assert "panorama_fiscal" in texto

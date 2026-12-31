@@ -5,16 +5,17 @@ Oito ferramentas do MVP sobre o mapa anexo × pergunta provado no spike
 `dependencia_transferencias`, `ranking_municipios_uf`,
 `dinheiro_federal_na_cidade`, `cidades_do_mesmo_porte`,
 `projecao_fechamento_exercicio`, `credibilidade_do_orcamento`,
-`cartao_do_cidadao`, `para_onde_foi_meu_iptu` e
-`pauta_audiencia_publica`:
+`cartao_do_cidadao`, `para_onde_foi_meu_iptu`,
+`pauta_audiencia_publica` e `o_que_mudou_no_bimestre`:
 comparação lado a lado, quanto da receita vem de transferências, o
 ranking dos municípios de uma UF com denominador declarado, o dinheiro
 federal declarado pelo ente, os pares automáticos de população próxima
 com a posição da cidade entre eles, a projeção estatística (não
 oficial) do fechamento do exercício em três cenários, o erro da LOA
 contra a realidade, o cartão do cidadão em linguagem simples numa
-resposta só e a calculadora estimada do IPTU (repartição proporcional
-declarada, nunca rastreio do imposto), sempre com percentual, diferença, distância a
+resposta só, a calculadora estimada do IPTU (repartição proporcional
+declarada, nunca rastreio do imposto), a pauta de audiência pública e
+a linha do tempo fiscal bimestral, sempre com percentual, diferença, distância a
 limite ou posição só quando os recortes são comparáveis — e, na
 projeção e na credibilidade, sem misturar bases (previsão/dotação
 inicial da LOA nunca se mistura com a atualizada).
@@ -8796,12 +8797,1960 @@ def pauta_audiencia_publica(
     return resposta
 
 
+# ------------------------------------------- o que mudou no bimestre
+#
+# Linha do tempo fiscal bimestral citável (issue #14): o bimestre mais
+# recente entregue comparado com o bimestre anterior e com o mesmo
+# bimestre do ano anterior, com os eventos do extrato de entregas
+# (entrega, atraso frente ao prazo de referência declarado e
+# retificação) decidindo o estado antes de qualquer número. Os valores
+# do RREO são acumulados de janeiro até o bimestre: a comparação com o
+# mesmo bimestre do ano anterior compara acumulados do mesmo tamanho
+# (valores nominais, sem correção monetária), e a comparação com o
+# bimestre anterior mostra a variação do acumulado e, quando os dois
+# são do mesmo exercício, o incremento dos dois meses. No 1º bimestre,
+# o anterior é o fechamento do ano passado: acumulado de dois meses
+# contra ano inteiro não é comparável e o percentual é recusado com
+# motivo, sem campo de diferença. Percentual também é omitido quando a
+# base é zero ou negativa; indicador que já é percentual (mínimos do
+# Anexo 14, limites da LRF) varia em pontos percentuais, nunca em
+# percentual sobre percentual. Mínimos só do Anexo 14; limites do RGF
+# Anexo 06 mais recente encerrado até o fim do bimestre, com o
+# simplificado/semestral do município pequeno declarado. A mediana de
+# cidades do mesmo porte reaproveita a base do cartão do cidadão, só
+# no bimestre atual e sem ranking. Variação é fato a perguntar, nunca
+# conclusão de irregularidade; ausência nunca vira zero nem "sem
+# mudança".
+
+LINK_VITRINE = "https://gersonfreire.github.io/"
+
+
+def _rotulo_bimestre(ano: int, bimestre: int) -> str:
+    return f"{bimestre}º bimestre de {ano}"
+
+
+def _bimestre_anterior(ano: int, bimestre: int) -> tuple[int, int]:
+    if bimestre > 1:
+        return ano, bimestre - 1
+    return ano - 1, 6
+
+
+def _foto_bimestre(
+    cliente: ClienteSiconfi,
+    ente: dict[str, Any],
+    ano: int,
+    bimestre: int,
+    entregas: list[dict[str, Any]],
+    hoje: dt.date,
+    falhas: list[str],
+    *,
+    coletar_numeros: bool,
+) -> dict[str, Any]:
+    """Foto de um bimestre do RREO, com o extrato decidindo o estado.
+
+    Sem entrega registrada, nenhum anexo é consultado e nenhum número
+    sai: ausência não é zero. Com entrega, lê Anexos 01, 02 e 14;
+    anexo vazio ou indisponível vira motivo declarado, nunca número
+    estimado.
+    """
+    tipo, _periodicidade, periodos = _tipo_e_periodos(entregas, "RREO")
+    entrega = next(
+        (
+            e
+            for e in entregas
+            if e["relatorio"] == "RREO" and e.get("periodo") == bimestre
+        ),
+        None,
+    )
+    situacao = _situacao_periodo(entrega, ano, "B", bimestre, "RREO", hoje)
+    foto: dict[str, Any] = {
+        "exercicio": ano,
+        "bimestre": bimestre,
+        "rotulo": _rotulo_bimestre(ano, bimestre),
+        "periodo": _periodo_comum(ano, bimestre),
+        "entregue": situacao["entregue"],
+        "situacao": situacao["situacao"],
+        "data_entrega": situacao.get("data_entrega"),
+        "prazo_referencia": situacao["prazo_referencia"],
+        "atraso_dias": situacao.get("atraso_dias"),
+        "tipo_demonstrativo": tipo if periodos else None,
+        "simplificado": tipo.endswith("Simplificado") if periodos else None,
+        "periodos_entregues_no_exercicio": periodos,
+        "entrega": entrega,
+        "populacao": None,
+        "populacao_origem": "indisponível",
+        "receita_arrecadada": None,
+        "despesa_liquidada": None,
+        "despesa_empenhada": None,
+        "funcoes_liquidadas": {},
+        "total_funcoes_liquidada_exceto_intra": None,
+        "minimos": [],
+        "motivos_indisponivel": {},
+    }
+    if not situacao["entregue"]:
+        motivo = (
+            f"RREO do {foto['rotulo']} sem entrega registrada no "
+            "extrato: nenhum número é apresentado para este período "
+            "e ausência não é zero nem 'sem mudança'"
+        )
+        foto["motivos_indisponivel"] = {
+            "balanco": motivo,
+            "funcoes": motivo,
+            "resumo": motivo,
+        }
+        foto["minimos"] = _minimos_cartao([], bimestre, motivo)
+        return foto
+    if not coletar_numeros:
+        motivo = (
+            "números das bases não coletados porque o bimestre "
+            "atual não consta entregue: a linha do tempo mostra o "
+            "estado das entregas, sem número fiscal"
+        )
+        foto["motivos_indisponivel"] = {
+            "balanco": motivo,
+            "funcoes": motivo,
+            "resumo": motivo,
+        }
+        foto["minimos"] = _minimos_cartao([], bimestre, motivo)
+        return foto
+
+    codigo = int(ente["codigo_ibge"])
+    anexos_lidos: dict[str, list[dict[str, Any]]] = {}
+    for chave, anexo, rotulo in (
+        ("balanco", anexos.ANEXO_RREO_BALANCO, "Anexo 01 (receita e despesa)"),
+        ("funcoes", anexos.ANEXO_RREO_FUNCAO, "Anexo 02 (despesa por função)"),
+        ("resumo", anexos.ANEXO_RREO_RESUMO, "Anexo 14 (mínimos)"),
+    ):
+        try:
+            anexos_lidos[chave] = cliente.rreo(
+                codigo, ano, bimestre, tipo, anexo
+            )
+            if not anexos_lidos[chave]:
+                foto["motivos_indisponivel"][chave] = (
+                    f"o extrato registra a entrega do {foto['rotulo']}, "
+                    f"mas o {rotulo} voltou vazio na API: número "
+                    "indisponível, nunca zero"
+                )
+                falhas.append(
+                    f"{rotulo} vazio na API para o {foto['rotulo']} entregue."
+                )
+        except ErroFonte as exc:
+            anexos_lidos[chave] = []
+            foto["motivos_indisponivel"][chave] = (
+                f"{rotulo} indisponível na fonte para o "
+                f"{foto['rotulo']} ({exc})"
+            )
+            falhas.append(f"{rotulo} indisponível no {foto['rotulo']}: {exc}")
+
+    balanco = anexos_lidos["balanco"]
+    funcao_linhas = anexos_lidos["funcoes"]
+    resumo = anexos_lidos["resumo"]
+    alertas_populacao: list[str] = []
+    populacao, populacao_origem = _populacao_das_linhas(
+        balanco + funcao_linhas + resumo, ente, ano, alertas_populacao
+    )
+    foto["populacao"] = populacao
+    foto["populacao_origem"] = populacao_origem
+    foto["receita_arrecadada"] = _valor(
+        balanco, anexos.CONTA_RECEITA_TOTAL, anexos.COL_RECEITA_ATE_BIMESTRE
+    )
+    foto["despesa_liquidada"] = _valor(
+        balanco, anexos.CONTA_DESPESA_TOTAL, anexos.COL_LIQUIDADA_ATE_BIMESTRE
+    )
+    foto["despesa_empenhada"] = _valor(
+        balanco, anexos.CONTA_DESPESA_TOTAL, anexos.COL_EMPENHADA_ATE_BIMESTRE
+    )
+    funcoes, total_funcao, _sem = _funcoes_do_anexo02(funcao_linhas)
+    foto["funcoes_liquidadas"] = {
+        nome: dados.get("liquidada") for nome, dados in funcoes.items()
+    }
+    foto["total_funcoes_liquidada_exceto_intra"] = total_funcao
+    foto["minimos"] = _minimos_cartao(
+        resumo, bimestre, foto["motivos_indisponivel"].get("resumo")
+    )
+    return foto
+
+
+def _variacao_bimestre(
+    valor_atual: float | None,
+    foto_atual: dict[str, Any],
+    valor_base: float | None,
+    foto_base: dict[str, Any],
+    *,
+    comparacao: str,
+    em_pontos_percentuais: bool = False,
+) -> dict[str, Any]:
+    """Variação contra uma base, ou recusa sem campo de diferença.
+
+    Percentual só com os dois valores presentes, recortes comparáveis
+    e base positiva; base zero ou negativa mantém a diferença absoluta
+    e omite o percentual com o motivo. Indicador que já é percentual
+    varia em pontos percentuais.
+    """
+    motivos: list[str] = []
+    if not foto_atual["entregue"]:
+        motivos.append(
+            f"bimestre atual ({foto_atual['rotulo']}) sem entrega "
+            "registrada no extrato: nenhuma variação é calculada e "
+            "ausência não é 'sem mudança'"
+        )
+    if not foto_base["entregue"]:
+        motivos.append(
+            f"base ({foto_base['rotulo']}) sem entrega registrada "
+            "no extrato: ausência nunca vira zero nem base de "
+            "comparação"
+        )
+    if foto_atual["entregue"] and valor_atual is None:
+        motivos.append(
+            f"valor atual ausente no relatório entregue do "
+            f"{foto_atual['rotulo']}: ausência nunca vira zero"
+        )
+    if foto_base["entregue"] and valor_base is None:
+        motivos.append(
+            f"valor da base ausente no relatório entregue do "
+            f"{foto_base['rotulo']}: ausência nunca vira zero"
+        )
+    if comparacao == "bimestre_anterior" and foto_atual["bimestre"] == 1:
+        motivos.append(
+            "o bimestre anterior ao 1º é o 6º do ano passado "
+            "(fechamento): acumulado de janeiro a fevereiro contra "
+            "ano inteiro não é recorte comparável"
+        )
+    item: dict[str, Any] = {
+        "comparacao": comparacao,
+        "valor_atual": valor_atual,
+        "valor_base": valor_base,
+        "base": {
+            "exercicio": foto_base["exercicio"],
+            "bimestre": foto_base["bimestre"],
+            "rotulo": foto_base["rotulo"],
+            "situacao": foto_base["situacao"],
+        },
+        "denominador": (
+            f"valor_base do {foto_base['rotulo']} "
+            f"({_reais(valor_base) if not em_pontos_percentuais else _percentual_texto(valor_base)}), "
+            "acumulado de janeiro até aquele bimestre"
+            if valor_base is not None
+            else f"sem valor de base no {foto_base['rotulo']}: "
+            "nenhum denominador é inventado"
+        ),
+        "comparavel": not motivos,
+    }
+    if motivos:
+        item["motivos_recusa"] = motivos
+        item["leitura"] = (
+            "Sem comparabilidade declarada, nenhuma diferença "
+            "percentual é apresentada; os valores de cada período "
+            "ficam lado a lado, com o seu recorte."
+        )
+        return item
+    diferenca = round(float(valor_atual) - float(valor_base), 2)
+    item["diferenca_absoluta"] = diferenca
+    if em_pontos_percentuais:
+        item["diferenca_pontos_percentuais"] = diferenca
+        item["leitura"] = (
+            "Diferença em pontos percentuais entre percentuais "
+            "declarados pela fonte; não é percentual sobre "
+            "percentual."
+        )
+    elif float(valor_base) > 0:
+        item["diferenca_percentual"] = round(
+            100.0 * diferenca / float(valor_base), 2
+        )
+        if comparacao == "mesmo_bimestre_ano_anterior":
+            item["leitura"] = (
+                "Acumulados do mesmo tamanho (janeiro até o mesmo "
+                "bimestre), em valores nominais, sem correção "
+                "monetária: crescimento nominal superestima "
+                "crescimento real. Variação é fato a perguntar, "
+                "não conclusão."
+            )
+        else:
+            item["leitura"] = (
+                "Variação do acumulado de janeiro até o bimestre "
+                "contra o acumulado até o bimestre anterior; o "
+                "incremento dos dois meses vai em campo próprio. "
+                "Variação é fato a perguntar, não conclusão."
+            )
+    else:
+        item["percentual_omitido_motivo"] = (
+            "base zero ou negativa: percentual omitido porque "
+            "dividir por essa base engana; a diferença absoluta "
+            "fica, com a base explícita"
+        )
+        item["leitura"] = (
+            "Diferença absoluta com base explícita; percentual "
+            "omitido por base zero ou negativa."
+        )
+    return item
+
+
+def _incremento_no_bimestre(
+    valor_atual: float | None,
+    foto_atual: dict[str, Any],
+    valor_anterior: float | None,
+    foto_anterior: dict[str, Any],
+) -> dict[str, Any]:
+    """Fluxo dos dois meses: acumulado atual menos acumulado anterior.
+
+    Só dentro do mesmo exercício e com os dois bimestres entregues;
+    retificação de qualquer um dos dois muda o incremento, e a
+    resposta declara isso.
+    """
+    if foto_atual["bimestre"] == 1:
+        return {
+            "valor": None,
+            "motivo_indisponivel": (
+                "no 1º bimestre o acumulado já é o fluxo de "
+                "janeiro a fevereiro; não há bimestre anterior do "
+                "mesmo exercício para subtrair"
+            ),
+        }
+    if (
+        not foto_atual["entregue"]
+        or not foto_anterior["entregue"]
+        or valor_atual is None
+        or valor_anterior is None
+    ):
+        return {
+            "valor": None,
+            "motivo_indisponivel": (
+                "incremento exige os dois acumulados entregues e "
+                "presentes; ausência nunca vira zero"
+            ),
+        }
+    return {
+        "valor": round(float(valor_atual) - float(valor_anterior), 2),
+        "leitura": (
+            "Acumulado até este bimestre menos acumulado até o "
+            "anterior, no mesmo exercício: é o fluxo dos dois "
+            "meses segundo os relatórios vigentes; retificação "
+            "de qualquer um dos dois muda este número."
+        ),
+    }
+
+
+def _rotulo_rgf(ano: int, periodicidade: str, periodo: int) -> str:
+    rotulo = "semestre" if periodicidade == "S" else "quadrimestre"
+    return f"{periodo}º {rotulo} de {ano}"
+
+
+def _foto_rgf(
+    cliente: ClienteSiconfi,
+    ente: dict[str, Any],
+    ano: int,
+    periodo: int,
+    periodicidade: str,
+    entregas: list[dict[str, Any]],
+    hoje: dt.date,
+    falhas: list[str],
+    *,
+    coletar_numeros: bool,
+) -> dict[str, Any]:
+    """Foto de um período do RGF (Anexo 06), extrato decidindo antes."""
+    tipo, periodicidade_extrato, periodos = _tipo_e_periodos(entregas, "RGF")
+    if periodos:
+        periodicidade = periodicidade_extrato
+    entrega = next(
+        (
+            e
+            for e in entregas
+            if e["relatorio"] == "RGF" and e.get("periodo") == periodo
+        ),
+        None,
+    )
+    situacao = _situacao_periodo(
+        entrega, ano, periodicidade, periodo, "RGF", hoje
+    )
+    foto: dict[str, Any] = {
+        "exercicio": ano,
+        "periodo": periodo,
+        "periodicidade": periodicidade,
+        "rotulo": _rotulo_rgf(ano, periodicidade, periodo),
+        "entregue": situacao["entregue"],
+        "situacao": situacao["situacao"],
+        "data_entrega": situacao.get("data_entrega"),
+        "prazo_referencia": situacao["prazo_referencia"],
+        "atraso_dias": situacao.get("atraso_dias"),
+        "tipo_demonstrativo": tipo if periodos else None,
+        "simplificado": tipo.endswith("Simplificado") if periodos else None,
+        "entrega": entrega,
+        "pessoal_percentual_rcl": None,
+        "pessoal_limite_maximo_percentual": None,
+        "pessoal_situacao": None,
+        "divida_percentual_rcl": None,
+        "divida_limite_percentual": None,
+        "divida_situacao": None,
+        "motivo_indisponivel": None,
+    }
+    if not situacao["entregue"]:
+        foto["motivo_indisponivel"] = (
+            f"RGF do {foto['rotulo']} sem entrega registrada no "
+            "extrato: nenhum percentual de limite é apresentado e "
+            "ausência não é zero"
+        )
+        return foto
+    if not coletar_numeros:
+        foto["motivo_indisponivel"] = (
+            "percentuais do RGF não coletados porque o bimestre "
+            "atual do RREO não consta entregue"
+        )
+        return foto
+    try:
+        linhas = cliente.rgf(
+            int(ente["codigo_ibge"]), ano, periodo, periodicidade,
+            tipo, ente["esfera"], "E",
+        )
+    except ErroFonte as exc:
+        linhas = []
+        foto["motivo_indisponivel"] = (
+            f"RGF Anexo 06 indisponível na fonte para o "
+            f"{foto['rotulo']} ({exc})"
+        )
+        falhas.append(f"RGF Anexo 06 indisponível no {foto['rotulo']}: {exc}")
+    if not linhas:
+        if not foto["motivo_indisponivel"]:
+            foto["motivo_indisponivel"] = (
+                f"o extrato registra a entrega do RGF do "
+                f"{foto['rotulo']}, mas o Anexo 06 voltou vazio: "
+                "percentual indisponível, nunca zero"
+            )
+            falhas.append(
+                f"RGF Anexo 06 vazio na API para o {foto['rotulo']} entregue."
+            )
+        return foto
+    _valor_pessoal, pessoal_pct = _valor_e_percentual(
+        linhas, anexos.CONTA_PESSOAL
+    )
+    _valor_max, maximo_pct = _valor_e_percentual(
+        linhas, anexos.CONTA_PESSOAL_MAXIMO
+    )
+    _valor_prud, prudencial_pct = _valor_e_percentual(
+        linhas, anexos.CONTA_PESSOAL_PRUDENCIAL
+    )
+    _valor_alerta, alerta_pct = _valor_e_percentual(
+        linhas, anexos.CONTA_PESSOAL_ALERTA
+    )
+    _valor_divida, divida_pct = _valor_e_percentual(
+        linhas, anexos.CONTA_DIVIDA
+    )
+    _valor_limite, divida_limite_pct = _valor_e_percentual(
+        linhas, anexos.CONTA_DIVIDA_LIMITE
+    )
+    foto["pessoal_percentual_rcl"] = pessoal_pct
+    foto["pessoal_limite_maximo_percentual"] = maximo_pct
+    foto["pessoal_limite_prudencial_percentual"] = prudencial_pct
+    foto["pessoal_limite_alerta_percentual"] = alerta_pct
+    foto["pessoal_situacao"] = _situacao_limite(
+        pessoal_pct, alerta_pct, prudencial_pct, maximo_pct
+    )
+    foto["divida_percentual_rcl"] = divida_pct
+    foto["divida_limite_percentual"] = divida_limite_pct
+    foto["divida_situacao"] = _situacao_limite(
+        divida_pct, None, None, divida_limite_pct
+    )
+    if pessoal_pct is None and divida_pct is None:
+        foto["motivo_indisponivel"] = (
+            f"percentuais de pessoal e dívida ausentes no Anexo 06 "
+            f"entregue do {foto['rotulo']}: ausência nunca vira zero"
+        )
+    return foto
+
+
+def _variacao_rgf(
+    valor_atual: float | None,
+    foto_atual: dict[str, Any] | None,
+    valor_base: float | None,
+    foto_base: dict[str, Any] | None,
+    *,
+    comparacao: str,
+) -> dict[str, Any]:
+    """Variação de percentual da LRF em pontos, ou recusa declarada."""
+    motivos: list[str] = []
+    if foto_atual is None or not foto_atual["entregue"]:
+        motivos.append(
+            "sem RGF entregue encerrado até o fim do bimestre: "
+            "nenhum percentual de limite é apresentado"
+        )
+    if foto_base is None or not foto_base["entregue"]:
+        motivos.append(
+            "base do RGF sem entrega registrada no extrato: "
+            "ausência nunca vira zero nem base de comparação"
+        )
+    if foto_atual is not None and foto_atual["entregue"] and valor_atual is None:
+        motivos.append("percentual atual ausente no Anexo 06 entregue")
+    if foto_base is not None and foto_base["entregue"] and valor_base is None:
+        motivos.append("percentual da base ausente no Anexo 06 entregue")
+    item: dict[str, Any] = {
+        "comparacao": comparacao,
+        "valor_atual": valor_atual,
+        "valor_base": valor_base,
+        "base": (
+            {
+                "exercicio": foto_base["exercicio"],
+                "periodo": foto_base["periodo"],
+                "periodicidade": foto_base["periodicidade"],
+                "rotulo": foto_base["rotulo"],
+                "situacao": foto_base["situacao"],
+            }
+            if foto_base is not None
+            else None
+        ),
+        "denominador": (
+            "percentual sobre a RCL ajustada do próprio período, "
+            "calculado e declarado pela fonte no RGF Anexo 06; a "
+            "variação é em pontos percentuais"
+        ),
+        "comparavel": not motivos,
+    }
+    if motivos:
+        item["motivos_recusa"] = motivos
+        item["leitura"] = (
+            "Sem comparabilidade declarada, nenhuma diferença é "
+            "apresentada."
+        )
+        return item
+    item["diferenca_pontos_percentuais"] = round(
+        float(valor_atual) - float(valor_base), 2
+    )
+    item["leitura"] = (
+        "Diferença em pontos percentuais entre percentuais sobre "
+        "a RCL ajustada de cada período (janela de 12 meses); "
+        "faixa de alerta e prudencial são marcos de "
+        "acompanhamento, não acusação."
+    )
+    return item
+
+
+def _evento_entrega(
+    relatorio: str,
+    ano: int,
+    periodo: int,
+    periodicidade: str,
+    entregas: list[dict[str, Any]],
+    hoje: dt.date,
+) -> dict[str, Any]:
+    """Evento do extrato: entrega, retificação, atraso ou ausência."""
+    entrega = next(
+        (
+            e
+            for e in entregas
+            if e["relatorio"] == relatorio and e.get("periodo") == periodo
+        ),
+        None,
+    )
+    situacao = _situacao_periodo(
+        entrega, ano, periodicidade, periodo, relatorio, hoje
+    )
+    if relatorio == "RREO":
+        rotulo = _rotulo_bimestre(ano, periodo)
+    elif relatorio == "RGF":
+        rotulo = _rotulo_rgf(ano, periodicidade, periodo)
+    else:
+        rotulo = f"exercício de {ano}"
+    tipo_evento = {
+        "entregue": "entrega",
+        "retificado": "retificacao",
+        "nao_entregue": "ausencia_apos_prazo_referencia",
+        "dentro_do_prazo": "dentro_do_prazo_de_entrega",
+        "ainda_nao_venceu": "periodo_ainda_nao_terminou",
+    }[situacao["situacao"]]
+    atraso = situacao.get("atraso_dias")
+    if situacao["situacao"] == "retificado":
+        leitura = (
+            f"{relatorio} do {rotulo} consta retificado em "
+            f"{situacao.get('data_entrega')}; a data é a da "
+            "retificação e a da entrega original não fica no "
+            "extrato, então o atraso não é calculável. Os números "
+            "desta resposta são os da versão vigente."
+        )
+    elif situacao["situacao"] == "entregue" and atraso:
+        leitura = (
+            f"{relatorio} do {rotulo} entregue em "
+            f"{situacao.get('data_entrega')}, {atraso} dia(s) após "
+            "o prazo de referência declarado (30 dias após o "
+            "período). Atraso é fato do extrato, não prova de "
+            "irregularidade."
+        )
+    elif situacao["situacao"] == "entregue":
+        leitura = (
+            f"{relatorio} do {rotulo} entregue em "
+            f"{situacao.get('data_entrega')}, dentro do prazo de "
+            "referência declarado."
+        )
+    elif situacao["situacao"] == "nao_entregue":
+        leitura = (
+            f"{relatorio} do {rotulo} não consta no extrato após "
+            f"o prazo de referência de {situacao['prazo_referencia']}: "
+            "ausência nunca vira zero nem 'sem mudança'."
+        )
+    elif situacao["situacao"] == "dentro_do_prazo":
+        leitura = (
+            f"{relatorio} do {rotulo} ainda está dentro do prazo "
+            f"de referência ({situacao['prazo_referencia']}) e não "
+            "consta entregue: ausência, por ora, não é atraso."
+        )
+    else:
+        leitura = (
+            f"O período do {relatorio} ({rotulo}) ainda não "
+            "terminou; não há entrega a cobrar."
+        )
+    return {
+        "relatorio": relatorio,
+        "exercicio": ano,
+        "periodo": periodo,
+        "periodicidade": periodicidade,
+        "rotulo": rotulo,
+        "fim_do_periodo": situacao["fim_do_periodo"],
+        "tipo_evento": tipo_evento,
+        "situacao": situacao["situacao"],
+        "entregue": situacao["entregue"],
+        "data_entrega": situacao.get("data_entrega"),
+        "prazo_referencia": situacao["prazo_referencia"],
+        "atraso_dias": atraso,
+        "leitura": leitura,
+    }
+
+
+def _texto_variacao(item: dict[str, Any]) -> str:
+    """Frase curta de uma variação, com base e denominador explícitos."""
+    nome = item["indicador_nome"]
+    base_rotulo = item["base"]["rotulo"]
+    if "diferenca_pontos_percentuais" in item:
+        return (
+            f"{nome}: {_percentual_texto(item['valor_atual'])} agora, "
+            f"contra {_percentual_texto(item['valor_base'])} no "
+            f"{base_rotulo} ({item['diferenca_pontos_percentuais']:+.2f} "
+            "pontos percentuais)".replace(".", ",")
+        )
+    if "diferenca_percentual" in item:
+        percentual = f"{item['diferenca_percentual']:+.2f}%".replace(".", ",")
+        return (
+            f"{nome}: {_reais(item['valor_atual'])} agora, contra "
+            f"{_reais(item['valor_base'])} no {base_rotulo} "
+            f"({percentual}; base: {base_rotulo})"
+        )
+    if "diferenca_absoluta" in item:
+        return (
+            f"{nome}: {_reais(item['valor_atual'])} agora, contra "
+            f"{_reais(item['valor_base'])} no {base_rotulo} "
+            "(percentual omitido: base zero ou negativa)"
+        )
+    return f"{nome}: sem variação calculável contra o {base_rotulo}."
+
+
+def _textos_bimestre(
+    resposta: dict[str, Any],
+) -> tuple[str, str, str]:
+    """Linha do tempo em Markdown, cartão curto e CSV das variações."""
+    ente = resposta["ente"]
+    onde = f"{ente['nome']}/{ente['uf']}" if ente.get("uf") else str(ente["nome"])
+    atual = resposta["periodos_comparados"]["atual"]
+    anterior = resposta["periodos_comparados"]["bimestre_anterior"]
+    ano_anterior = resposta["periodos_comparados"][
+        "mesmo_bimestre_ano_anterior"
+    ]
+    titulo = f"O que mudou no bimestre — {onde}"
+    comparados = (
+        f"{atual['rotulo']} (atual), {anterior['rotulo']} "
+        f"(anterior) e {ano_anterior['rotulo']} (mesmo bimestre do "
+        "ano anterior)"
+    )
+    linhas = [
+        f"## {titulo}",
+        "",
+        f"**Bimestres comparados:** {comparados}.",
+        "",
+        "Valores do RREO acumulados de janeiro até cada bimestre, "
+        "declarados pelo próprio ente ao SICONFI (Tesouro "
+        "Nacional); não é auditoria nem tempo real. Variação é "
+        "fato a perguntar, não conclusão de irregularidade; "
+        "ausência de entrega nunca é zero nem 'sem mudança'.",
+        "",
+        "### Linha do tempo das entregas (extrato do SICONFI)",
+        "",
+    ]
+    for evento in resposta["eventos_do_periodo"]:
+        linhas.append(f"- {evento['leitura']}")
+    linhas.append("")
+
+    if not resposta["entregue"]:
+        linhas += [
+            f"O RREO do {atual['rotulo']} não consta entregue no "
+            "extrato, então nenhum número fiscal do bimestre é "
+            "apresentado — e isso não significa 'sem mudança'.",
+            "",
+        ]
+    else:
+        linhas += ["### Maiores variações (com base explícita)", ""]
+        if resposta["maiores_variacoes"]:
+            for item in resposta["maiores_variacoes"]:
+                linhas.append(f"- {_texto_variacao(item)}.")
+        else:
+            linhas.append(
+                "- Nenhuma variação percentual calculável neste "
+                "recorte (bases ausentes ou não comparáveis); "
+                "ausência de variação calculável não é 'sem "
+                "mudança'."
+            )
+        linhas += ["", "### Indicadores do bimestre", ""]
+        for indicador in resposta["indicadores"]:
+            linhas.append(f"- **{indicador['indicador_nome']}:** "
+                          f"{_reais(indicador['valor_atual'])} "
+                          f"({indicador['unidade']}).")
+            for chave in (
+                "vs_bimestre_anterior",
+                "vs_mesmo_bimestre_ano_anterior",
+            ):
+                variacao = indicador[chave]
+                if variacao["comparavel"]:
+                    linhas.append(
+                        "  - " + _texto_variacao(
+                            {
+                                **variacao,
+                                "indicador_nome": indicador[
+                                    "indicador_nome"
+                                ],
+                            }
+                        )
+                        + "."
+                    )
+                else:
+                    linhas.append(
+                        "  - Sem variação calculável contra o "
+                        f"{variacao['base']['rotulo']}: "
+                        + "; ".join(variacao["motivos_recusa"])
+                        + "."
+                    )
+            incremento = indicador.get("incremento_no_bimestre") or {}
+            if incremento.get("valor") is not None:
+                linhas.append(
+                    "  - Incremento dos dois meses (acumulado atual "
+                    "menos acumulado anterior): "
+                    f"{_reais(incremento['valor'])}."
+                )
+        linhas += ["", "### Mínimos de educação e saúde (só Anexo 14)", ""]
+        for minimo in resposta["minimos_educacao_saude"]:
+            atual_minimo = minimo["atual"]
+            if atual_minimo["disponivel"]:
+                linhas.append(f"- {atual_minimo['leitura']}")
+            else:
+                linhas.append(
+                    f"- {atual_minimo['minimo']}: indisponível neste "
+                    f"recorte ({atual_minimo.get('motivo_curto', 'sem valor no Anexo 14')}); "
+                    "ausência não é zero."
+                )
+            for chave in (
+                "vs_bimestre_anterior",
+                "vs_mesmo_bimestre_ano_anterior",
+            ):
+                variacao = minimo[chave]
+                if "diferenca_pontos_percentuais" in variacao:
+                    linhas.append(
+                        "  - "
+                        + _texto_variacao(
+                            {
+                                **variacao,
+                                "indicador_nome": (
+                                    f"Mínimo de {atual_minimo['minimo']} "
+                                    "(% aplicado)"
+                                ),
+                            }
+                        )
+                        + "."
+                    )
+        limites = resposta["limites_lrf"]
+        linhas += ["", "### Limites da LRF (RGF Anexo 06)", ""]
+        rgf_atual = limites.get("atual")
+        if rgf_atual and rgf_atual["entregue"]:
+            linhas.append(
+                f"- RGF mais recente encerrado até o fim do "
+                f"bimestre: {rgf_atual['rotulo']}"
+                + (
+                    " (demonstrativo simplificado, semestral)"
+                    if rgf_atual.get("simplificado")
+                    else ""
+                )
+                + f". Pessoal: "
+                f"{_percentual_texto(rgf_atual['pessoal_percentual_rcl'])} "
+                "da RCL ajustada (limite máximo de "
+                f"{_percentual_texto(rgf_atual['pessoal_limite_maximo_percentual'])}); "
+                f"dívida consolidada líquida: "
+                f"{_percentual_texto(rgf_atual['divida_percentual_rcl'])} "
+                "da RCL ajustada."
+            )
+            for nome_limite in ("pessoal", "divida"):
+                for chave in ("vs_periodo_anterior", "vs_mesmo_periodo_ano_anterior"):
+                    variacao = limites[nome_limite][chave]
+                    if "diferenca_pontos_percentuais" in variacao:
+                        linhas.append(
+                            "  - "
+                            + _texto_variacao(
+                                {
+                                    **variacao,
+                                    "indicador_nome": (
+                                        "Pessoal/RCL"
+                                        if nome_limite == "pessoal"
+                                        else "Dívida/RCL"
+                                    ),
+                                }
+                            )
+                            + "."
+                        )
+        else:
+            linhas.append(
+                "- Sem RGF entregue encerrado até o fim do "
+                "bimestre no extrato: nenhum percentual de limite "
+                "é apresentado; ausência não é zero."
+            )
+        comparacao = resposta["comparacao_cidades_mesmo_porte"]
+        linhas += ["", "### Cidades do mesmo porte (mediana, sem ranking)", ""]
+        if comparacao.get("comparavel"):
+            denominador = comparacao["denominador"]
+            partes = [
+                f"{item['indicador_nome']}: mediana de "
+                f"{_reais(item['mediana_pares'])}"
+                for item in comparacao["indicadores"]
+                if not item["mediana_recusada"]
+            ]
+            linhas.append(
+                "- No mesmo exercício e bimestre, entre cidades de "
+                f"porte parecido ({denominador.get('pares_incluidos')} "
+                "pares incluídos de "
+                f"{denominador.get('pares_tentados')} tentados), a "
+                "mediana foi: " + "; ".join(partes)
+                + ". Mediana não é ranking de gestão."
+            )
+        else:
+            linhas.append(
+                "- Mediana de pares indisponível ou recusada neste "
+                "recorte: "
+                + "; ".join(comparacao.get("motivos_recusa") or [])
+                + "."
+            )
+
+    roteiro = resposta["roteiro_controle_social_bimestral"]
+    linhas += ["", "### Roteiro bimestral de controle social", ""]
+    for passo in roteiro["passos"]:
+        linhas.append(f"- {passo}")
+    if roteiro["perguntas_sugeridas"]:
+        linhas += ["", "**Perguntas para levar à gestão** "
+                   "(ponto a esclarecer, sem acusação):", ""]
+        for pergunta in roteiro["perguntas_sugeridas"]:
+            linhas.append(
+                f"{pergunta['ordem']}. {pergunta['pergunta']} "
+                f"Documento a pedir: {pergunta['documento_a_pedir']}"
+            )
+    linhas += [
+        "",
+        "> Fonte: SICONFI (Secretaria do Tesouro Nacional), dados "
+        "autodeclarados pelo ente; não é auditoria. Percentual de "
+        "mínimo em bimestre intermediário é acompanhamento, não "
+        "fechamento do ano. Comparação com o ano anterior é em "
+        "valores nominais, sem correção monetária.",
+        "",
+        f"Página dos projetos: <{LINK_VITRINE}>",
+        f"Projeto: <{LINK_PROJETO}>",
+    ]
+    markdown = "\n".join(linhas) + "\n"
+
+    cartao_linhas = [
+        titulo,
+        f"Bimestres: {atual['rotulo']} × {anterior['rotulo']} × "
+        f"{ano_anterior['rotulo']}.",
+    ]
+    if not resposta["entregue"]:
+        cartao_linhas.append(
+            f"O RREO do {atual['rotulo']} ainda não consta "
+            "entregue no extrato do SICONFI: sem número do "
+            "bimestre, e ausência não é 'sem mudança'."
+        )
+    else:
+        destaques = [
+            item
+            for item in resposta["maiores_variacoes"]
+            if item["comparacao"] == "mesmo_bimestre_ano_anterior"
+        ][:3] or resposta["maiores_variacoes"][:3]
+        if destaques:
+            cartao_linhas += [
+                f"- {_texto_variacao(item)}." for item in destaques
+            ]
+        else:
+            cartao_linhas.append(
+                "Nenhuma variação percentual calculável neste "
+                "recorte; isso não é 'sem mudança'."
+            )
+        eventos_destaque = [
+            evento
+            for evento in resposta["eventos_do_periodo"]
+            if evento["tipo_evento"]
+            in ("retificacao", "ausencia_apos_prazo_referencia")
+            or (evento.get("atraso_dias") or 0) > 0
+        ]
+        if eventos_destaque:
+            cartao_linhas.append(
+                "Entregas: " + eventos_destaque[-1]["leitura"]
+            )
+    cartao_linhas += [
+        "Fonte: SICONFI (Tesouro Nacional), dado autodeclarado "
+        "pelo ente; não é auditoria. Variação é fato a perguntar, "
+        "não conclusão.",
+        f"Página dos projetos: {LINK_VITRINE}",
+        f"Projeto aberto: {LINK_PROJETO}",
+    ]
+    cartao = "\n".join(cartao_linhas)
+
+    saida = io.StringIO()
+    escritor = csv.writer(saida, lineterminator="\n")
+    escritor.writerow(
+        [
+            "indicador", "comparacao", "valor_atual", "valor_base",
+            "base_exercicio", "base_bimestre_ou_periodo",
+            "diferenca_absoluta", "diferenca_percentual",
+            "diferenca_pontos_percentuais", "comparavel",
+            "motivos_recusa_ou_omissao", "fonte",
+        ]
+    )
+
+    def linha_csv(nome: str, variacao: dict[str, Any], fonte: str) -> None:
+        base = variacao.get("base") or {}
+        escritor.writerow(
+            [
+                nome,
+                variacao["comparacao"],
+                "" if variacao.get("valor_atual") is None else variacao["valor_atual"],
+                "" if variacao.get("valor_base") is None else variacao["valor_base"],
+                base.get("exercicio", ""),
+                base.get("bimestre", base.get("periodo", "")),
+                variacao.get("diferenca_absoluta", ""),
+                variacao.get("diferenca_percentual", ""),
+                variacao.get("diferenca_pontos_percentuais", ""),
+                "true" if variacao["comparavel"] else "false",
+                "; ".join(
+                    variacao.get("motivos_recusa")
+                    or (
+                        [variacao["percentual_omitido_motivo"]]
+                        if variacao.get("percentual_omitido_motivo")
+                        else []
+                    )
+                ),
+                fonte,
+            ]
+        )
+
+    for indicador in resposta["indicadores"]:
+        for chave in (
+            "vs_bimestre_anterior",
+            "vs_mesmo_bimestre_ano_anterior",
+        ):
+            linha_csv(
+                indicador["indicador_nome"],
+                indicador[chave],
+                indicador["fonte_anexo"],
+            )
+    for funcao in resposta["despesa_por_funcao"]:
+        for chave in (
+            "vs_bimestre_anterior",
+            "vs_mesmo_bimestre_ano_anterior",
+        ):
+            linha_csv(
+                f"Despesa liquidada — {funcao['funcao']}",
+                funcao[chave],
+                "SICONFI, RREO Anexo 02",
+            )
+    for minimo in resposta["minimos_educacao_saude"]:
+        for chave in (
+            "vs_bimestre_anterior",
+            "vs_mesmo_bimestre_ano_anterior",
+        ):
+            linha_csv(
+                f"Mínimo de {minimo['atual']['minimo']} (% aplicado)",
+                minimo[chave],
+                "SICONFI, RREO Anexo 14",
+            )
+    for nome_limite, rotulo_limite in (
+        ("pessoal", "Pessoal/RCL (%)"),
+        ("divida", "Dívida/RCL (%)"),
+    ):
+        for chave in ("vs_periodo_anterior", "vs_mesmo_periodo_ano_anterior"):
+            linha_csv(
+                rotulo_limite,
+                resposta["limites_lrf"][nome_limite][chave],
+                "SICONFI, RGF Anexo 06",
+            )
+    return markdown, cartao, saida.getvalue()
+
+
+def o_que_mudou_no_bimestre(
+    codigo_ibge: str = "",
+    nome: str = "",
+    uf: str = "",
+    ano: int = 0,
+    bimestre: int = 0,
+    incluir_pares: bool = True,
+    abrangencia: str = "uf",
+    limite_pares: int = 10,
+    *,
+    cliente: ClienteSiconfi | None = None,
+    hoje: dt.date | None = None,
+) -> dict[str, Any]:
+    """O que mudou no bimestre: linha do tempo fiscal citável.
+
+    Compara o bimestre entregue (o mais recente, sem ano/bimestre)
+    com o bimestre anterior e com o mesmo bimestre do ano anterior:
+    receita e despesa acumuladas, despesa por função, saúde e
+    educação por habitante, mínimos só do Anexo 14 e limites da LRF
+    do RGF mais recente encerrado até o fim do bimestre, com os
+    eventos de entrega/atraso/retificação do extrato, a mediana de
+    cidades do mesmo porte no bimestre atual (``incluir_pares``,
+    custo declarado), linha do tempo em Markdown, cartão
+    compartilhável e roteiro bimestral de controle social ligado à
+    pauta de audiência. Ausência nunca vira zero nem "sem mudança";
+    percentual omitido com base zero, negativa ou não comparável;
+    nenhuma afirmação de irregularidade.
+    """
+    cliente = cliente or cliente_padrao()
+    hoje = hoje or _hoje()
+    cliente.limpar_trilha()
+    if bimestre and not 1 <= bimestre <= 6:
+        return {
+            "erro": "Bimestre fora do intervalo: use de 1 a 6 (ou 0 para o último entregue).",
+            "fonte": montar_fonte(),
+        }
+    if ano and ano > hoje.year:
+        return {
+            "erro": f"Exercício {ano} ainda não começou; o ano corrente é {hoje.year}.",
+            "fonte": montar_fonte(),
+        }
+    if incluir_pares and not 1 <= int(limite_pares) <= 20:
+        return {
+            "erro": "Limite de pares fora do intervalo: use de 1 a 20 (padrão 10).",
+            "fonte": montar_fonte(),
+        }
+    ente, erro = _resolver_ente(cliente, codigo_ibge, nome, uf)
+    if erro:
+        return erro
+    prep = _preparar_rreo(cliente, ente, ano, bimestre, hoje)
+    ano_atual = prep["ano"]
+    bimestre_atual = prep["bimestre"]
+    ano_ant, bimestre_ant = _bimestre_anterior(ano_atual, bimestre_atual)
+    entregue = bool(prep["situacao"]["entregue"])
+    falhas: list[str] = []
+
+    entregas_por_ano: dict[int, list[dict[str, Any]]] = {}
+    for ano_extrato in (ano_atual, ano_atual - 1, ano_atual - 2):
+        try:
+            entregas_por_ano[ano_extrato] = _entregas_executivo(
+                cliente, ente, ano_extrato
+            )
+        except ErroFonte as exc:
+            entregas_por_ano[ano_extrato] = []
+            falhas.append(
+                f"Extrato de entregas de {ano_extrato} indisponível: {exc}"
+            )
+
+    foto_atual = _foto_bimestre(
+        cliente, ente, ano_atual, bimestre_atual,
+        entregas_por_ano[ano_atual], hoje, falhas,
+        coletar_numeros=entregue,
+    )
+    foto_anterior = _foto_bimestre(
+        cliente, ente, ano_ant, bimestre_ant,
+        entregas_por_ano[ano_ant], hoje, falhas,
+        coletar_numeros=entregue,
+    )
+    foto_ano_anterior = _foto_bimestre(
+        cliente, ente, ano_atual - 1, bimestre_atual,
+        entregas_por_ano[ano_atual - 1], hoje, falhas,
+        coletar_numeros=entregue,
+    )
+
+    # ---- eventos: RREO do mesmo bimestre do ano anterior até o atual,
+    # mais os períodos do RGF usados nos limites.
+    eventos: list[dict[str, Any]] = []
+    sequencia: list[tuple[int, int]] = []
+    ano_seq, bim_seq = ano_atual - 1, bimestre_atual
+    while (ano_seq, bim_seq) != (ano_atual, bimestre_atual):
+        sequencia.append((ano_seq, bim_seq))
+        ano_seq, bim_seq = (
+            (ano_seq, bim_seq + 1) if bim_seq < 6 else (ano_seq + 1, 1)
+        )
+    sequencia.append((ano_atual, bimestre_atual))
+    for ano_ev, bim_ev in sequencia:
+        eventos.append(
+            _evento_entrega(
+                "RREO", ano_ev, bim_ev, "B",
+                entregas_por_ano[ano_ev], hoje,
+            )
+        )
+
+    # ---- limites da LRF: RGF mais recente encerrado até o fim do
+    # bimestre, o período anterior a ele e o mesmo período do ano
+    # anterior a ele. Simplificado/semestral vem do extrato.
+    fim_bimestre = _fim_do_periodo(ano_atual, "B", bimestre_atual)
+    candidatos_rgf: list[tuple[dt.date, int, int, str]] = []
+    for ano_rgf in (ano_atual, ano_atual - 1):
+        _tipo_rgf, periodicidade_rgf, periodos_rgf = _tipo_e_periodos(
+            entregas_por_ano[ano_rgf], "RGF"
+        )
+        for periodo_rgf in periodos_rgf:
+            fim_rgf = _fim_do_periodo(ano_rgf, periodicidade_rgf, periodo_rgf)
+            if fim_rgf <= fim_bimestre:
+                candidatos_rgf.append(
+                    (fim_rgf, ano_rgf, periodo_rgf, periodicidade_rgf)
+                )
+    foto_rgf_atual = foto_rgf_anterior = foto_rgf_ano_anterior = None
+    if candidatos_rgf:
+        _fim, ano_rgf_atual, periodo_rgf_atual, periodicidade_atual = max(
+            candidatos_rgf
+        )
+        foto_rgf_atual = _foto_rgf(
+            cliente, ente, ano_rgf_atual, periodo_rgf_atual,
+            periodicidade_atual, entregas_por_ano[ano_rgf_atual],
+            hoje, falhas, coletar_numeros=entregue,
+        )
+        max_periodo = 2 if periodicidade_atual == "S" else 3
+        if periodo_rgf_atual > 1:
+            ano_prev, periodo_prev = ano_rgf_atual, periodo_rgf_atual - 1
+        else:
+            ano_prev, periodo_prev = ano_rgf_atual - 1, max_periodo
+        foto_rgf_anterior = _foto_rgf(
+            cliente, ente, ano_prev, periodo_prev,
+            periodicidade_atual, entregas_por_ano[ano_prev],
+            hoje, falhas, coletar_numeros=entregue,
+        )
+        foto_rgf_ano_anterior = _foto_rgf(
+            cliente, ente, ano_rgf_atual - 1, periodo_rgf_atual,
+            periodicidade_atual,
+            entregas_por_ano[ano_rgf_atual - 1],
+            hoje, falhas, coletar_numeros=entregue,
+        )
+        vistos_rgf: set[tuple[int, int]] = set()
+        for foto_rgf in (
+            foto_rgf_ano_anterior,
+            foto_rgf_anterior,
+            foto_rgf_atual,
+        ):
+            chave_rgf = (foto_rgf["exercicio"], foto_rgf["periodo"])
+            if chave_rgf in vistos_rgf:
+                continue
+            vistos_rgf.add(chave_rgf)
+            eventos.append(
+                _evento_entrega(
+                    "RGF", foto_rgf["exercicio"], foto_rgf["periodo"],
+                    foto_rgf["periodicidade"],
+                    entregas_por_ano[foto_rgf["exercicio"]], hoje,
+                )
+            )
+    eventos.sort(
+        key=lambda e: (e["fim_do_periodo"], 0 if e["relatorio"] == "RREO" else 1)
+    )
+
+    def foto_publica(foto: dict[str, Any]) -> dict[str, Any]:
+        return {
+            chave: foto[chave]
+            for chave in (
+                "exercicio", "bimestre", "rotulo", "periodo",
+                "entregue", "situacao", "data_entrega",
+                "prazo_referencia", "atraso_dias",
+                "tipo_demonstrativo", "simplificado", "populacao",
+                "populacao_origem",
+            )
+        }
+
+    def foto_rgf_publica(
+        foto: dict[str, Any] | None,
+    ) -> dict[str, Any] | None:
+        if foto is None:
+            return None
+        return {
+            chave: foto.get(chave)
+            for chave in (
+                "exercicio", "periodo", "periodicidade", "rotulo",
+                "entregue", "situacao", "data_entrega",
+                "prazo_referencia", "atraso_dias",
+                "tipo_demonstrativo", "simplificado",
+                "pessoal_percentual_rcl",
+                "pessoal_limite_maximo_percentual",
+                "pessoal_limite_prudencial_percentual",
+                "pessoal_limite_alerta_percentual",
+                "pessoal_situacao", "divida_percentual_rcl",
+                "divida_limite_percentual", "divida_situacao",
+                "motivo_indisponivel",
+            )
+        }
+
+    # ---- indicadores principais
+    def por_habitante(
+        foto: dict[str, Any], funcao: str
+    ) -> float | None:
+        return _per_capita(
+            foto["funcoes_liquidadas"].get(funcao), foto["populacao"]
+        )
+
+    especificacoes = [
+        (
+            "receita_arrecadada",
+            "Receita arrecadada acumulada",
+            "R$ acumulados de janeiro até o bimestre",
+            "SICONFI, RREO Anexo 01",
+            lambda f: f["receita_arrecadada"],
+            True,
+        ),
+        (
+            "despesa_liquidada",
+            "Despesa liquidada acumulada",
+            "R$ acumulados de janeiro até o bimestre (gasto "
+            "reconhecido; liquidado não é pago)",
+            "SICONFI, RREO Anexo 01",
+            lambda f: f["despesa_liquidada"],
+            True,
+        ),
+        (
+            "saude_por_habitante",
+            "Saúde liquidada por habitante",
+            "R$ por habitante acumulados de janeiro até o "
+            "bimestre (população do próprio relatório)",
+            "SICONFI, RREO Anexo 02",
+            lambda f: por_habitante(f, "Saúde"),
+            False,
+        ),
+        (
+            "educacao_por_habitante",
+            "Educação liquidada por habitante",
+            "R$ por habitante acumulados de janeiro até o "
+            "bimestre (população do próprio relatório)",
+            "SICONFI, RREO Anexo 02",
+            lambda f: por_habitante(f, "Educação"),
+            False,
+        ),
+    ]
+    indicadores: list[dict[str, Any]] = []
+    for chave, nome_ind, unidade, fonte_anexo, extrair, com_incremento in (
+        especificacoes
+    ):
+        valor_atual = extrair(foto_atual) if entregue else None
+        indicador: dict[str, Any] = {
+            "chave": chave,
+            "indicador_nome": nome_ind,
+            "unidade": unidade,
+            "fonte_anexo": fonte_anexo,
+            "valor_atual": valor_atual,
+            "vs_bimestre_anterior": _variacao_bimestre(
+                valor_atual, foto_atual,
+                extrair(foto_anterior) if entregue else None,
+                foto_anterior, comparacao="bimestre_anterior",
+            ),
+            "vs_mesmo_bimestre_ano_anterior": _variacao_bimestre(
+                valor_atual, foto_atual,
+                extrair(foto_ano_anterior) if entregue else None,
+                foto_ano_anterior,
+                comparacao="mesmo_bimestre_ano_anterior",
+            ),
+        }
+        if chave.endswith("por_habitante"):
+            indicador["populacao_atual"] = foto_atual["populacao"]
+            indicador["populacao_origem"] = foto_atual["populacao_origem"]
+            if entregue and valor_atual is None:
+                indicador["motivo_indisponivel"] = (
+                    foto_atual["motivos_indisponivel"].get("funcoes")
+                    or "função sem valor liquidado ou sem população "
+                    "confiável do exercício: por habitante recusado, "
+                    "nunca estimado nem zero"
+                )
+        if com_incremento:
+            indicador["incremento_no_bimestre"] = _incremento_no_bimestre(
+                valor_atual, foto_atual,
+                extrair(foto_anterior) if entregue else None,
+                foto_anterior,
+            )
+        indicadores.append(indicador)
+
+    # ---- despesa por função (todas as presentes em algum período)
+    nomes_funcoes: list[str] = []
+    for foto in (foto_atual, foto_anterior, foto_ano_anterior):
+        for nome_funcao in foto["funcoes_liquidadas"]:
+            if nome_funcao not in nomes_funcoes:
+                nomes_funcoes.append(nome_funcao)
+    despesa_por_funcao: list[dict[str, Any]] = []
+    for nome_funcao in nomes_funcoes:
+        valor_atual_f = (
+            foto_atual["funcoes_liquidadas"].get(nome_funcao)
+            if entregue
+            else None
+        )
+        despesa_por_funcao.append(
+            {
+                "codigo": anexos.CODIGO_FUNCAO.get(nome_funcao),
+                "funcao": nome_funcao,
+                "liquidada_atual": valor_atual_f,
+                "liquidada_por_habitante_atual": _per_capita(
+                    valor_atual_f, foto_atual["populacao"]
+                ),
+                "vs_bimestre_anterior": _variacao_bimestre(
+                    valor_atual_f, foto_atual,
+                    foto_anterior["funcoes_liquidadas"].get(nome_funcao)
+                    if entregue
+                    else None,
+                    foto_anterior, comparacao="bimestre_anterior",
+                ),
+                "vs_mesmo_bimestre_ano_anterior": _variacao_bimestre(
+                    valor_atual_f, foto_atual,
+                    foto_ano_anterior["funcoes_liquidadas"].get(nome_funcao)
+                    if entregue
+                    else None,
+                    foto_ano_anterior,
+                    comparacao="mesmo_bimestre_ano_anterior",
+                ),
+                "incremento_no_bimestre": _incremento_no_bimestre(
+                    valor_atual_f, foto_atual,
+                    foto_anterior["funcoes_liquidadas"].get(nome_funcao)
+                    if entregue
+                    else None,
+                    foto_anterior,
+                ),
+            }
+        )
+    despesa_por_funcao.sort(
+        key=lambda f: (
+            f["liquidada_atual"] if f["liquidada_atual"] is not None else -1
+        ),
+        reverse=True,
+    )
+    funcoes_sem_registro = [
+        nome
+        for _codigo, nome in anexos.FUNCOES
+        if nome not in nomes_funcoes
+    ]
+
+    # ---- maiores variações percentuais, base sempre explícita
+    candidatas: list[dict[str, Any]] = []
+    for indicador in indicadores:
+        for chave_comp in (
+            "vs_bimestre_anterior",
+            "vs_mesmo_bimestre_ano_anterior",
+        ):
+            variacao = indicador[chave_comp]
+            if "diferenca_percentual" in variacao:
+                candidatas.append(
+                    {
+                        "indicador": indicador["chave"],
+                        "indicador_nome": indicador["indicador_nome"],
+                        "unidade": indicador["unidade"],
+                        **variacao,
+                    }
+                )
+    for funcao in despesa_por_funcao:
+        for chave_comp in (
+            "vs_bimestre_anterior",
+            "vs_mesmo_bimestre_ano_anterior",
+        ):
+            variacao = funcao[chave_comp]
+            if "diferenca_percentual" in variacao:
+                candidatas.append(
+                    {
+                        "indicador": f"funcao_{_normalizar(funcao['funcao']).replace(' ', '_')}",
+                        "indicador_nome": (
+                            f"Despesa liquidada — {funcao['funcao']}"
+                        ),
+                        "unidade": "R$ acumulados de janeiro até o bimestre",
+                        **variacao,
+                    }
+                )
+    # Maiores variações preferem a comparação de acumulados do mesmo
+    # tamanho (mesmo bimestre do ano anterior): contra o bimestre
+    # anterior, o percentual do acumulado carrega o efeito mecânico
+    # de dois meses a mais. Sem base do ano anterior comparável, vale
+    # a comparação com o bimestre anterior, declarada em cada item.
+    candidatas_ano_anterior = [
+        v for v in candidatas
+        if v["comparacao"] == "mesmo_bimestre_ano_anterior"
+    ]
+    candidatas = candidatas_ano_anterior or candidatas
+    candidatas.sort(key=lambda v: -abs(v["diferenca_percentual"]))
+    maiores_variacoes = candidatas[:5]
+    for item in maiores_variacoes:
+        item["leitura"] = (
+            item["leitura"]
+            + " Base pequena infla percentual: confira o valor "
+            "da base e a diferença absoluta antes de citar."
+        )
+
+    # ---- mínimos só do Anexo 14, variação em pontos percentuais
+    minimos_saida: list[dict[str, Any]] = []
+    for indice, minimo_atual in enumerate(foto_atual["minimos"]):
+        minimo_anterior = foto_anterior["minimos"][indice]
+        minimo_ano_anterior = foto_ano_anterior["minimos"][indice]
+        minimos_saida.append(
+            {
+                "chave": minimo_atual["chave"],
+                "atual": minimo_atual,
+                "vs_bimestre_anterior": _variacao_bimestre(
+                    minimo_atual.get("percentual_aplicado_ate_bimestre")
+                    if entregue
+                    else None,
+                    foto_atual,
+                    minimo_anterior.get("percentual_aplicado_ate_bimestre")
+                    if entregue
+                    else None,
+                    foto_anterior,
+                    comparacao="bimestre_anterior",
+                    em_pontos_percentuais=True,
+                ),
+                "vs_mesmo_bimestre_ano_anterior": _variacao_bimestre(
+                    minimo_atual.get("percentual_aplicado_ate_bimestre")
+                    if entregue
+                    else None,
+                    foto_atual,
+                    minimo_ano_anterior.get(
+                        "percentual_aplicado_ate_bimestre"
+                    )
+                    if entregue
+                    else None,
+                    foto_ano_anterior,
+                    comparacao="mesmo_bimestre_ano_anterior",
+                    em_pontos_percentuais=True,
+                ),
+                "leitura_fechamento": (
+                    "Mínimo é do exercício inteiro e só consta no "
+                    "RREO Anexo 14: percentual de bimestre "
+                    "intermediário é acompanhamento, nunca "
+                    "fechamento do ano."
+                    if bimestre_atual < 6
+                    else "No 6º bimestre o percentual do Anexo 14 "
+                    "é o do exercício fechado, segundo o relatório "
+                    "vigente."
+                ),
+            }
+        )
+
+    limites_saida: dict[str, Any] = {
+        "atual": foto_rgf_publica(foto_rgf_atual),
+        "periodo_anterior": foto_rgf_publica(foto_rgf_anterior),
+        "mesmo_periodo_ano_anterior": foto_rgf_publica(
+            foto_rgf_ano_anterior
+        ),
+        "pessoal": {
+            "vs_periodo_anterior": _variacao_rgf(
+                foto_rgf_atual["pessoal_percentual_rcl"]
+                if foto_rgf_atual and entregue
+                else None,
+                foto_rgf_atual if entregue else None,
+                foto_rgf_anterior["pessoal_percentual_rcl"]
+                if foto_rgf_anterior and entregue
+                else None,
+                foto_rgf_anterior,
+                comparacao="periodo_anterior",
+            ),
+            "vs_mesmo_periodo_ano_anterior": _variacao_rgf(
+                foto_rgf_atual["pessoal_percentual_rcl"]
+                if foto_rgf_atual and entregue
+                else None,
+                foto_rgf_atual if entregue else None,
+                foto_rgf_ano_anterior["pessoal_percentual_rcl"]
+                if foto_rgf_ano_anterior and entregue
+                else None,
+                foto_rgf_ano_anterior,
+                comparacao="mesmo_periodo_ano_anterior",
+            ),
+        },
+        "divida": {
+            "vs_periodo_anterior": _variacao_rgf(
+                foto_rgf_atual["divida_percentual_rcl"]
+                if foto_rgf_atual and entregue
+                else None,
+                foto_rgf_atual if entregue else None,
+                foto_rgf_anterior["divida_percentual_rcl"]
+                if foto_rgf_anterior and entregue
+                else None,
+                foto_rgf_anterior,
+                comparacao="periodo_anterior",
+            ),
+            "vs_mesmo_periodo_ano_anterior": _variacao_rgf(
+                foto_rgf_atual["divida_percentual_rcl"]
+                if foto_rgf_atual and entregue
+                else None,
+                foto_rgf_atual if entregue else None,
+                foto_rgf_ano_anterior["divida_percentual_rcl"]
+                if foto_rgf_ano_anterior and entregue
+                else None,
+                foto_rgf_ano_anterior,
+                comparacao="mesmo_periodo_ano_anterior",
+            ),
+        },
+        "leitura": (
+            "Limites do RGF Anexo 06 mais recente encerrado até o "
+            "fim do bimestre (quadrimestral; semestral no "
+            "demonstrativo simplificado de município pequeno), "
+            "percentuais sobre a RCL ajustada calculados pela "
+            "fonte. Percentual no meio do exercício não é o "
+            "resultado final do ano."
+        ),
+    }
+    if foto_rgf_atual is None:
+        limites_saida["motivo_indisponivel"] = (
+            "nenhum RGF entregue encerrado até o fim do bimestre "
+            "consta no extrato dos exercícios consultados: "
+            "percentual de limite indisponível, nunca zero"
+        )
+
+    # ---- mediana de pares no bimestre atual (base do cartão)
+    if not entregue:
+        comparacao_pares: dict[str, Any] = {
+            "comparavel": False,
+            "motivos_recusa": [
+                "bimestre atual não entregue pelo ente: sem número "
+                "da cidade, nenhuma mediana é calculada"
+            ],
+        }
+    elif incluir_pares:
+        comparacao_pares = _comparacao_cartao(
+            cliente, ente, ano_atual, bimestre_atual, abrangencia,
+            int(limite_pares), hoje, falhas,
+        )
+    else:
+        comparacao_pares = {
+            "comparavel": False,
+            "motivos_recusa": [
+                "comparação com cidades parecidas não pedida "
+                "(incluir_pares=false); nenhuma mediana é apresentada"
+            ],
+        }
+
+    # ---- roteiro bimestral de controle social, ligado à pauta
+    orgao = "a prefeitura" if ente["esfera"] == "M" else "o governo"
+    perguntas: list[dict[str, Any]] = []
+
+    def sugerir(tema: str, pergunta: str, por_que: str, documento: str) -> None:
+        if len(perguntas) < 5:
+            perguntas.append(
+                {
+                    "ordem": len(perguntas) + 1,
+                    "tema": tema,
+                    "pergunta": pergunta,
+                    "por_que_perguntar": por_que,
+                    "documento_a_pedir": documento,
+                    "ligacao_pauta_audiencia": (
+                        "Levar para a pauta_audiencia_publica do "
+                        "mesmo ente e bimestre: lá a pergunta ganha "
+                        "evidência, comparação justa e documento a "
+                        "pedir no formato de audiência."
+                    ),
+                    "ponto_a_esclarecer": True,
+                }
+            )
+
+    for evento in eventos:
+        if evento["tipo_evento"] == "ausencia_apos_prazo_referencia":
+            sugerir(
+                "entregas_e_transparencia",
+                f"Quando {orgao} vai entregar e publicar o "
+                f"{evento['relatorio']} do {evento['rotulo']}, e "
+                "qual é o cronograma até lá?",
+                "Sem a entrega, não há número oficial do período "
+                "para acompanhar; ausência não é zero.",
+                "Extrato de entregas atualizado, cronograma de "
+                "entrega/publicação e justificativa do atraso, se "
+                "houver.",
+            )
+            break
+    for evento in eventos:
+        if evento["tipo_evento"] == "retificacao":
+            sugerir(
+                "entregas_e_transparencia",
+                f"O que mudou na retificação do {evento['relatorio']} "
+                f"do {evento['rotulo']}, e quais números a "
+                "população deve usar agora?",
+                "Retificação muda o número vigente; quem "
+                "acompanhou a versão anterior precisa saber o que "
+                "foi corrigido.",
+                "Relatório retificado com o demonstrativo das "
+                "contas alteradas e a justificativa da retificação.",
+            )
+            break
+    for item in maiores_variacoes[:2]:
+        sugerir(
+            "maior_variacao",
+            f"O que explica a variação de "
+            f"{item['indicador_nome'].lower()} no "
+            f"{foto_atual['rotulo']} contra o "
+            f"{item['base']['rotulo']} "
+            f"({_texto_variacao(item)})?",
+            "Variação é fato a perguntar, não conclusão: pode "
+            "ser calendário de repasses, obra concentrada, "
+            "retificação ou mudança de política pública.",
+            "Relatório de execução do bimestre com a memória de "
+            "cálculo da conta e os empenhos/liquidações que "
+            "compõem a variação.",
+        )
+    for minimo in minimos_saida:
+        atual_minimo = minimo["atual"]
+        aplicado = atual_minimo.get("percentual_aplicado_ate_bimestre")
+        minimo_pct = atual_minimo.get("percentual_minimo_exercicio")
+        if (
+            atual_minimo["disponivel"]
+            and aplicado is not None
+            and minimo_pct is not None
+            and aplicado < minimo_pct
+        ):
+            if bimestre_atual == 6:
+                pergunta_minimo = (
+                    f"Por que o mínimo de "
+                    f"{atual_minimo['minimo'].lower()} fechou o "
+                    f"exercício em {_percentual_texto(aplicado)} "
+                    f"aplicado no Anexo 14, abaixo dos "
+                    f"{_percentual_texto(minimo_pct)} do ano, e "
+                    "qual é o plano de correção para o próximo "
+                    "exercício?"
+                )
+                por_que_minimo = (
+                    "No 6º bimestre o percentual do Anexo 14 é o "
+                    "do exercício fechado, segundo o relatório "
+                    "vigente; a pergunta pede a explicação e o "
+                    "plano, sem concluir irregularidade."
+                )
+            else:
+                pergunta_minimo = (
+                    f"Como {orgao} pretende alcançar o mínimo de "
+                    f"{atual_minimo['minimo'].lower()} do exercício "
+                    f"({_percentual_texto(minimo_pct)}), se até o "
+                    f"{foto_atual['rotulo']} o Anexo 14 registra "
+                    f"{_percentual_texto(aplicado)} aplicado?"
+                )
+                por_que_minimo = (
+                    "O mínimo é do exercício inteiro: o número do "
+                    "bimestre é acompanhamento e pede o plano de "
+                    "fechamento, sem concluir descumprimento."
+                )
+            sugerir(
+                "minimos_educacao_saude",
+                pergunta_minimo,
+                por_que_minimo,
+                "Demonstrativo do mínimo (Anexo 14) com a base de "
+                "cálculo e o plano de aplicação até dezembro.",
+            )
+            break
+    if (
+        foto_rgf_atual
+        and foto_rgf_atual["entregue"]
+        and foto_rgf_atual.get("pessoal_situacao")
+        in (
+            "na_faixa_de_alerta",
+            "acima_do_limite_prudencial",
+            "acima_do_limite_maximo",
+        )
+    ):
+        fechamento_rgf = (
+            foto_rgf_atual["periodo"]
+            == (2 if foto_rgf_atual["periodicidade"] == "S" else 3)
+        )
+        sugerir(
+            "limites_lrf",
+            "Qual é a trajetória prevista da despesa com pessoal "
+            f"({_percentual_texto(foto_rgf_atual['pessoal_percentual_rcl'])} "
+            "da RCL ajustada no "
+            f"{foto_rgf_atual['rotulo']}) "
+            + (
+                "e quais medidas estão previstas para o próximo "
+                "exercício?"
+                if fechamento_rgf
+                else "até o fechamento do exercício?"
+            ),
+            "Faixa de alerta e prudencial são marcos de "
+            "acompanhamento da LRF, não acusação; a pergunta é "
+            "pela trajetória e pelas medidas previstas.",
+            "RGF Anexo 06 do período e relatório de medidas de "
+            "adequação, se houver.",
+        )
+    if not entregue and not perguntas:
+        sugerir(
+            "entregas_e_transparencia",
+            f"Quando {orgao} vai entregar o RREO do "
+            f"{foto_atual['rotulo']} e publicar os números do "
+            "bimestre?",
+            "Sem entrega registrada no extrato, nenhum número "
+            "do bimestre pode ser acompanhado.",
+            "Extrato de entregas atualizado e cronograma de "
+            "entrega/publicação.",
+        )
+
+    roteiro = {
+        "passos": [
+            "A cada bimestre, confira primeiro o extrato de "
+            "entregas (eventos_do_periodo): entrega, atraso frente "
+            "ao prazo de referência e retificação decidem se há "
+            "número para acompanhar.",
+            "Compare o acumulado do bimestre com o anterior "
+            "(incremento dos dois meses) e com o mesmo bimestre "
+            "do ano anterior (acumulados do mesmo tamanho, "
+            "valores nominais), sempre com a base explícita.",
+            "Escolha até duas maiores variações e transforme em "
+            "pergunta com documento a pedir; variação é fato a "
+            "perguntar, nunca conclusão de irregularidade.",
+            "Leve as perguntas para a pauta_audiencia_publica do "
+            "mesmo ente e bimestre antes da audiência, sessão da "
+            "Câmara ou reunião de conselho, e guarde a "
+            "linha_do_tempo_markdown como registro citável do "
+            "bimestre.",
+            "Repita no próximo bimestre e confira se a resposta "
+            "da gestão se confirmou nos números seguintes; "
+            "retificação muda o número vigente e deve ser "
+            "registrada.",
+        ],
+        "perguntas_sugeridas": perguntas,
+        "leitura": (
+            "Roteiro de acompanhamento recorrente: as perguntas "
+            "são pontos a esclarecer, sem acusação. Sem sinal "
+            "relevante neste recorte, a lista de perguntas vem "
+            "vazia e declarada — isso não prova que está tudo "
+            "certo."
+            if not perguntas
+            else "Roteiro de acompanhamento recorrente: as "
+            "perguntas são pontos a esclarecer, sem acusação, "
+            "ligadas à pauta de audiência do mesmo bimestre."
+        ),
+    }
+
+    demonstrativo = {
+        "rreo_tipo": foto_atual["tipo_demonstrativo"],
+        "rgf_tipo": (
+            foto_rgf_atual["tipo_demonstrativo"] if foto_rgf_atual else None
+        ),
+        "rgf_periodicidade": (
+            foto_rgf_atual["periodicidade"] if foto_rgf_atual else None
+        ),
+        "simplificado": bool(
+            foto_atual["simplificado"]
+            or (foto_rgf_atual and foto_rgf_atual["simplificado"])
+        ),
+        "leitura": (
+            "Tipo e periodicidade vêm do extrato de entregas; "
+            "município pequeno entrega demonstrativo "
+            "simplificado, com RGF semestral e menos anexos — no "
+            "simplificado o Anexo 14 pode voltar vazio e os "
+            "mínimos ficam indisponíveis declarados, nunca zero."
+        ),
+    }
+
+    alertas: list[str] = [
+        "Valores acumulados de janeiro até cada bimestre, "
+        "autodeclarados pelo ente ao SICONFI; não é auditoria "
+        "nem tempo real.",
+        "Variação é fato a perguntar, não conclusão de "
+        "irregularidade; ausência de entrega ou de dado nunca "
+        "vira zero nem 'sem mudança'.",
+    ]
+    if not entregue:
+        alertas.append(
+            f"RREO do {foto_atual['rotulo']} sem entrega "
+            "registrada no extrato "
+            f"({foto_atual['situacao']}): nenhum número fiscal "
+            "do bimestre é apresentado."
+        )
+    if foto_atual["situacao"] == "retificado":
+        alertas.append(
+            "O RREO do bimestre atual foi retificado em "
+            f"{foto_atual['data_entrega']}; os valores são os da "
+            "versão vigente na fonte."
+        )
+    if demonstrativo["simplificado"]:
+        alertas.append(
+            "Demonstrativo simplificado (município pequeno): "
+            "RGF semestral e Anexo 14 podendo voltar vazio; "
+            "comparação com ente de demonstrativo padrão "
+            "precisa declarar essa diferença."
+        )
+    if ano_atual == hoje.year and bimestre_atual < 6:
+        alertas.append(
+            "Exercício em andamento: percentuais de mínimo e de "
+            "limite até este bimestre são acompanhamento, não o "
+            "fechamento do ano."
+        )
+
+    metodo = (
+        "Extrato de entregas decide o estado de cada período "
+        "antes de qualquer número. RREO Anexos 01 (receita e "
+        "despesa acumuladas), 02 (despesa por função e saúde/"
+        "educação por habitante, população do próprio relatório) "
+        "e 14 (mínimos de educação/FUNDEB/saúde, só dele) do "
+        "bimestre atual, do anterior e do mesmo bimestre do ano "
+        "anterior; RGF Anexo 06 mais recente encerrado até o fim "
+        "do bimestre, o anterior a ele e o mesmo período do ano "
+        "anterior. Percentual só com base positiva e recorte "
+        "comparável; indicador percentual varia em pontos. "
+        "Mediana de cidades do mesmo porte só no bimestre atual, "
+        "quando pedida. Nenhum servidor irmão é chamado; o "
+        "cruzamento com Portal, Escola e Preço na Bomba é "
+        "sugerido pelo código IBGE."
+    )
+    resposta: dict[str, Any] = {
+        "ente": ente,
+        "exercicio": ano_atual,
+        "bimestre": bimestre_atual,
+        "periodo": _periodo_comum(ano_atual, bimestre_atual),
+        "entregue": entregue,
+        "titulo": f"O que mudou no bimestre — {ente['nome']}",
+        "populacao": foto_atual["populacao"],
+        "populacao_origem": foto_atual["populacao_origem"],
+        "demonstrativo": demonstrativo,
+        "periodos_comparados": {
+            "atual": foto_publica(foto_atual),
+            "bimestre_anterior": foto_publica(foto_anterior),
+            "mesmo_bimestre_ano_anterior": foto_publica(foto_ano_anterior),
+        },
+        "eventos_do_periodo": eventos,
+        "indicadores": indicadores,
+        "despesa_por_funcao": despesa_por_funcao,
+        "funcoes_sem_registro_nos_periodos": funcoes_sem_registro,
+        "maiores_variacoes": maiores_variacoes,
+        "criterio_maiores_variacoes": (
+            "Cinco maiores variações percentuais em módulo contra "
+            "o mesmo bimestre do ano anterior (acumulados do mesmo "
+            "tamanho, valores nominais); sem essa base comparável, "
+            "contra o bimestre anterior, com a comparação "
+            "declarada em cada item. Base e denominador sempre "
+            "explícitos; base pequena infla percentual."
+        ),
+        "minimos_educacao_saude": minimos_saida,
+        "limites_lrf": limites_saida,
+        "comparacao_cidades_mesmo_porte": comparacao_pares,
+        "roteiro_controle_social_bimestral": roteiro,
+        "custo_de_chamadas": {
+            "sem_pares": (
+                "Extrato de entregas de três exercícios e, com o "
+                "bimestre atual entregue, até 9 leituras de anexo "
+                "do RREO (3 bimestres × Anexos 01, 02 e 14) e até "
+                "3 do RGF Anexo 06, com cache longo no processo; "
+                "sem entrega do bimestre atual, nenhum anexo é "
+                "consultado."
+            ),
+            "com_pares": (
+                "incluir_pares=true soma a coleta de cidades do "
+                "mesmo porte no bimestre atual: lista de entes "
+                "(cache de 24 horas), a cidade e até "
+                f"{int(limite_pares) + 10} pares tentados "
+                f"(limite_pares={int(limite_pares)}, teto de 20 "
+                "incluídos), cada um com até 4 consultas "
+                "(extrato, Anexos 01 e 02 do RREO e RGF Anexo "
+                "06), concorrência limitada e cache longo. "
+                "incluir_pares=false pula essa coleta."
+            ),
+        },
+        "alertas": alertas,
+        "fonte": montar_fonte(
+            exercicio=ano_atual,
+            periodo=(
+                f"{foto_atual['rotulo']} comparado com "
+                f"{foto_anterior['rotulo']} e "
+                f"{foto_ano_anterior['rotulo']}"
+            ),
+            metodo=metodo,
+            consultas=list(
+                {
+                    str(sorted(consulta.items()))
+                    if isinstance(consulta, dict)
+                    else str(consulta): consulta
+                    for consulta in cliente.trilha
+                }.values()
+            ),
+            entrega=(
+                {
+                    "relatorio": foto_atual["entrega"].get("entregavel"),
+                    "instituicao": foto_atual["entrega"].get("instituicao"),
+                    "status": foto_atual["entrega"].get("status"),
+                    "data_status": foto_atual["entrega"].get("data_status"),
+                    "tipo_relatorio": foto_atual["entrega"].get(
+                        "tipo_relatorio"
+                    ),
+                }
+                if foto_atual.get("entrega")
+                else None
+            ),
+            falhas=falhas or None,
+        ),
+    }
+    if not entregue:
+        resposta["situacao"] = foto_atual["situacao"]
+        resposta["periodos_entregues"] = foto_atual[
+            "periodos_entregues_no_exercicio"
+        ]
+    if len(ente["codigo_ibge"]) == 7:
+        resposta["cruzamento_sugerido"] = cruzamento_sugerido(
+            ente["codigo_ibge"]
+        )
+
+    motivos_parcial: list[str] = list(falhas)
+    if entregue:
+        if not foto_anterior["entregue"]:
+            motivos_parcial.append(
+                f"bimestre anterior ({foto_anterior['rotulo']}) "
+                "sem entrega registrada: comparação recusada"
+            )
+        if not foto_ano_anterior["entregue"]:
+            motivos_parcial.append(
+                "mesmo bimestre do ano anterior "
+                f"({foto_ano_anterior['rotulo']}) sem entrega "
+                "registrada: comparação recusada"
+            )
+        for minimo in minimos_saida:
+            if not minimo["atual"]["disponivel"]:
+                motivos_parcial.append(
+                    f"mínimo de {minimo['atual']['minimo']} "
+                    "indisponível no Anexo 14 do bimestre atual"
+                )
+        if foto_rgf_atual is None or not foto_rgf_atual["entregue"]:
+            motivos_parcial.append(
+                "limites da LRF indisponíveis: sem RGF entregue "
+                "encerrado até o fim do bimestre"
+            )
+        if (
+            incluir_pares
+            and ente["esfera"] == "M"
+            and not comparacao_pares.get("comparavel")
+        ):
+            motivos_parcial.append(
+                "comparação com cidades do mesmo porte recusada "
+                "ou indisponível"
+            )
+    motivos_parcial = list(dict.fromkeys(motivos_parcial))
+    if motivos_parcial:
+        resposta["parcial"] = True
+        resposta["parcial_motivos"] = motivos_parcial
+    if falhas:
+        resposta["falhas_parciais"] = falhas
+
+    markdown, cartao, csv_variacoes = _textos_bimestre(resposta)
+    resposta["linha_do_tempo_markdown"] = markdown
+    resposta["cartao_compartilhavel"] = cartao
+    resposta["variacoes_csv"] = csv_variacoes
+    resposta["ressalvas"] = [
+        "Linha do tempo descritiva para controle social, não "
+        "denúncia nem peça jurídica: variação é fato a "
+        "perguntar.",
+        "Dado autodeclarado pelo ente ao SICONFI; não é "
+        "auditoria nem tempo real, e retificação pode mudar o "
+        "número.",
+        "Valores acumulados até o bimestre; mínimo e limite em "
+        "bimestre intermediário são acompanhamento, não "
+        "fechamento do ano.",
+        "Comparação com o ano anterior em valores nominais, sem "
+        "correção monetária; base pequena infla percentual.",
+        "Mediana de pares pareia só por população, no mesmo "
+        "exercício e bimestre; não é ranking de gestão.",
+        "Prazo de entrega é referência declarada (30 dias após "
+        "o período); a linha do tempo não promete prazo legal "
+        "exato além do que a fonte sustenta.",
+    ]
+    return resposta
+
+
 def cobertura_e_metodologia() -> dict[str, Any]:
     """O que a fonte cobre, o frescor de cada relatório e os limites honestos."""
     return {
         "estado_do_projeto": (
             "Versão 0.12.0 (30/12/2026), publicada no PyPI e no registro "
-            "MCP com dezoito ferramentas: "
+            "MCP com dezoito ferramentas; na main, ainda não lançada, "
+            "o_que_mudou_no_bimestre (issue #14) é a décima nona: "
             "pauta_audiencia_publica (issue #13), conferida contra a "
             "API real, somada a para_onde_foi_meu_iptu (issue #12), "
             "conferida contra a "
@@ -8854,6 +10803,7 @@ def cobertura_e_metodologia() -> dict[str, Any]:
             "cartao_do_cidadao",
             "para_onde_foi_meu_iptu",
             "pauta_audiencia_publica",
+            "o_que_mudou_no_bimestre",
             "cobertura_e_metodologia",
         ],
         "fonte": montar_fonte(
@@ -8920,6 +10870,7 @@ def cobertura_e_metodologia() -> dict[str, Any]:
             "Cartão do cidadão compõe, numa resposta só e em português comum, arrecadação (Anexo 01), saúde e educação liquidadas por habitante (Anexo 02, população do próprio relatório), mínimos de educação/FUNDEB/saúde (Anexo 14) e mediana de cidades do mesmo porte no mesmo exercício e bimestre, com denominadores declarados e cartão curto compartilhável com link do projeto. Sem posição nem ranking de gestão; período não entregue e número ausente nunca viram zero, e mínimo em bimestre intermediário é acompanhamento, não fechamento do exercício.",
             "Para onde foi meu IPTU é estimativa proporcional declarada, nunca rastreio: valor informado ou média per capita declarada (IPTU líquido de 12 meses do Anexo 03 sobre a população do relatório, média por habitante e não por imóvel) repartido na proporção da despesa liquidada exceto intra-orçamentárias do exercício e bimestre, em duas leituras que somam 100% cada uma e não se somam entre si — por área (Anexo 02: saúde, educação, encargos especiais incluindo a dívida, outras áreas) e por tipo (Anexo 01: pessoal, dívida como juros mais amortização, outras despesas). Pessoal já está dentro de saúde/educação; categoria ausente nunca vira zero e resíduo só sai com total e componentes presentes.",
             "Pauta de audiência pública compõe os sinais já calculáveis (extrato de entregas, mínimos do Anexo 14, limites da LRF, dependência de transferências, saúde/educação por habitante contra a mediana de pares do mesmo porte, projeção de fechamento e credibilidade da LOA) em até cinco perguntas para ler em público, cada uma com evidência, comparação justa só quando comparável (porte, período e denominador declarados; sem comparabilidade, nenhum campo de diferença), fonte, exercício/período, limite do dado autodeclarado e documento a pedir, mais pauta em Markdown, cartão compartilhável e CSV das evidências. Nenhuma pergunta afirma irregularidade; ausência vira pergunta de transparência/prazo, nunca zero; sem sinal nos limiares declarados, a pauta vem vazia e declarada.",
+            "O que mudou no bimestre compara o bimestre entregue com o anterior e com o mesmo bimestre do ano anterior (RREO Anexos 01, 02 e 14; RGF Anexo 06 mais recente encerrado até o fim do bimestre), com os eventos de entrega, atraso frente ao prazo de referência declarado e retificação do extrato decidindo o estado antes de qualquer número. Valores acumulados de janeiro até o bimestre; incremento dos dois meses só dentro do mesmo exercício; no 1º bimestre a comparação com o fechamento do ano anterior é recusada por recorte não comparável. Percentual omitido com base zero, negativa ou ausente; mínimos (só Anexo 14) e limites variam em pontos percentuais; comparação com o ano anterior em valores nominais. Mediana de cidades do mesmo porte só no bimestre atual, com custo de chamadas declarado e sem ranking. Linha do tempo em Markdown citável, cartão compartilhável com fonte autodeclarada e links da vitrine e do projeto, e roteiro bimestral de controle social ligado à pauta de audiência; variação é fato a perguntar, ausência nunca vira zero nem 'sem mudança'.",
             "Cache longo por endpoint (dado bimestral), erro e vazio nunca cacheados; SICONFI_CACHE_SEGUNDOS=0 desliga.",
         ],
         "limitacoes": [
