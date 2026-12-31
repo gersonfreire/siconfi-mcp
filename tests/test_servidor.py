@@ -12,7 +12,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 
 
 def test_versao() -> None:
-    assert __version__ == "0.14.0"
+    assert __version__ == "0.15.0"
 
 
 def test_cobertura_tem_fonte_e_limites() -> None:
@@ -20,7 +20,7 @@ def test_cobertura_tem_fonte_e_limites() -> None:
     assert resposta["fonte"]["fonte_oficial"].startswith("Secretaria do Tesouro Nacional")
     assert resposta["fonte"]["limitacoes"]
     assert resposta["limitacoes"]
-    assert "0.14.0" in resposta["estado_do_projeto"]
+    assert "0.15.0" in resposta["estado_do_projeto"]
     # A décima terceira ferramenta saiu na 0.7.0; projeção (#9) e
     # credibilidade (#10) saíram na 0.9.0, o cartão (#11) na 0.10.0 e
     # a calculadora do IPTU (#12) na 0.11.0 e a pauta de audiência
@@ -49,6 +49,10 @@ def test_cobertura_tem_fonte_e_limites() -> None:
     assert "vigésima" in resposta["estado_do_projeto"]
     assert "simulador_orcamento_cidadao" in resposta["ferramentas"]
     assert len(resposta["ferramentas"]) == 20
+    # Modo demonstração somente leitura (#17) na 0.15.0, sem
+    # ferramenta nova e nada hospedado ainda:
+    assert "demonstração" in resposta["estado_do_projeto"]
+    assert "nada hospedado ainda" in resposta["estado_do_projeto"]
     assert "Codex" in resposta["estado_do_projeto"]
     assert "Cursor" in resposta["estado_do_projeto"]
 

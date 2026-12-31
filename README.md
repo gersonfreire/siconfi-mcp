@@ -41,8 +41,9 @@ não apoiar, e a estrela acima segue sendo a forma imediata de ajudar.
 
 ## Estado do projeto e validação
 
-**Versão 0.14.0 (31/12/2026)**, publicada no PyPI e no registro MCP com vinte
-ferramentas: as oito iniciais do MVP (0.1.0),
+**Versão 0.15.0 (31/12/2026)**, com vinte ferramentas e o modo
+demonstração hospedado somente leitura (issue #17), código pronto e
+nada hospedado ainda: as oito iniciais do MVP (0.1.0),
 `comparar_cidades` (0.2.0), `dependencia_transferencias` (0.3.0),
 `ranking_municipios_uf` (0.4.0), `dinheiro_federal_na_cidade` (0.5.0),
 `cidades_do_mesmo_porte` (0.7.0), `projecao_fechamento_exercicio`
@@ -66,7 +67,12 @@ pendente. `simulador_orcamento_cidadao` (issue #15), da 0.14.0, é
 a vigésima ferramenta — simulação hipotética de remanejamento
 entre áreas em pontos percentuais, dentro dos mínimos do Anexo
 14, coberta por testes offline; conferência contra a API real
-ainda pendente. O spike de validação da fonte foi concluído em 25/12/2026 com consultas reais sem chave: endpoints,
+ainda pendente. A 0.15.0 não traz ferramenta nova: traz o modo
+demonstração somente leitura (issue #17) no HTTP, com limite de
+taxa e tetos de requisições, chamadas à fonte e custo mensal
+declarado — código pronto, nenhum endpoint hospedado ainda e
+nenhum provedor contratado (detalhes em
+[docs/demonstracao-hospedada.md](docs/demonstracao-hospedada.md)). O spike de validação da fonte foi concluído em 25/12/2026 com consultas reais sem chave: endpoints,
 mapa anexo × pergunta, população para o per capita, retificação e ausência
 provados em [docs/validacao-fonte-siconfi.md](docs/validacao-fonte-siconfi.md).
 As ferramentas estão implementadas e as oito iniciais conferidas contra a API
@@ -157,7 +163,8 @@ real nem num cliente MCP fazendo o fluxo completo.
 
 ## Ferramentas
 
-Vinte ferramentas publicadas na 0.14.0
+Vinte ferramentas na 0.15.0 (o modo demonstração somente leitura,
+issue #17, da 0.15.0, não é ferramenta nova)
 (as oito do MVP, `comparar_cidades`, da
 0.2.0, `dependencia_transferencias`, da 0.3.0,
 `ranking_municipios_uf`, da 0.4.0, `dinheiro_federal_na_cidade`, da

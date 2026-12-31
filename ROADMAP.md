@@ -15,11 +15,13 @@ por último, com o modo local gratuito e completo.
 Fila vazia: os itens 11 (OAuth), 13 (projeção do fechamento), 14
 (credibilidade do orçamento), 15 (cartão do cidadão, issue #11),
 16 (para onde foi meu IPTU, issue #12), 17 (pauta de audiência
-pública, issue #13), 18 (o que mudou no bimestre, issue #14) e 19
-(simulador cidadão do orçamento, issue #15) foram implementados e
-publicados — ver "Já feito" (13 e 14 na 0.9.0, 15 na 0.10.0 e 16
-na 0.11.0, 29/12/2026; 17 na 0.12.0 e 18 na 0.13.0, 30/12/2026;
-19 na 0.14.0, 31/12/2026). Recurso pago, se um dia
+pública, issue #13), 18 (o que mudou no bimestre, issue #14), 19
+(simulador cidadão do orçamento, issue #15) e 20 (endpoint
+hospedado de demonstração somente leitura, issue #17) foram
+implementados — ver "Já feito" (13 e 14 na 0.9.0, 15 na 0.10.0 e
+16 na 0.11.0, 29/12/2026; 17 na 0.12.0 e 18 na 0.13.0,
+30/12/2026; 19 na 0.14.0 e 20 na 0.15.0, 31/12/2026, este com
+código pronto e nada hospedado ainda). Recurso pago, se um dia
 existir, é decisão nova e entra aqui como item próprio; o modo
 local/stdio segue gratuito e completo.
 
@@ -281,7 +283,8 @@ local/stdio segue gratuito e completo.
   Valor 5/5, complexidade 4/5.
 - **20. Endpoint hospedado de demonstração somente leitura**
   ([#17](https://github.com/gersonfreire/siconfi-mcp/issues/17)) —
-  código pronto, **nada hospedado ainda**: modo demonstração opt-in no
+  na 0.15.0 (31/12/2026), código pronto, **nada hospedado
+  ainda**: modo demonstração opt-in no
   HTTP (`MCP_MODO_DEMONSTRACAO=1` ou `--demonstracao`), público e sem
   chave, só métodos e ferramentas de leitura (`ranking_municipios_uf`
   fora pelo custo da varredura; pares/anos com teto menor), limite de

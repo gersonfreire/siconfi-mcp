@@ -7,6 +7,8 @@ novo sobe a minor, correção e documentação sobem a patch.
 
 ## [Não lançado]
 
+## [0.15.0] - 2026-12-31
+
 ### Adicionado
 
 - Modo demonstração hospedado somente leitura (issue #17), código
@@ -491,6 +493,7 @@ novo sobe a minor, correção e documentação sobem a patch.
   no GHCR (stdio, usuário não-root, sem base local), com actions fixadas
   por SHA de commit e Dependabot semanal.
 
+[0.15.0]: https://github.com/gersonfreire/siconfi-mcp/releases/tag/v0.15.0
 [0.14.0]: https://github.com/gersonfreire/siconfi-mcp/releases/tag/v0.14.0
 [0.13.0]: https://github.com/gersonfreire/siconfi-mcp/releases/tag/v0.13.0
 [0.12.0]: https://github.com/gersonfreire/siconfi-mcp/releases/tag/v0.12.0

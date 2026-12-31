@@ -40,8 +40,9 @@ and the star above remains the immediate way to help.
 
 ## Project status and validation
 
-**Version 0.14.0 (2026-12-31)**, published on PyPI and the MCP registry
-with twenty tools: the eight initial MVP tools (0.1.0) plus
+**Version 0.15.0 (2026-12-31)**, with twenty tools and the hosted
+read-only demonstration mode (issue #17), code ready and nothing
+hosted yet: the eight initial MVP tools (0.1.0) plus
 `comparar_cidades` (0.2.0), `dependencia_transferencias` (0.3.0),
 `ranking_municipios_uf` (0.4.0), `dinheiro_federal_na_cidade` (0.5.0),
 `cidades_do_mesmo_porte` (0.7.0), `projecao_fechamento_exercicio`
@@ -65,6 +66,13 @@ checking it against the real API is still pending.
 twentieth tool — a hypothetical simulation of moving percentage
 points between areas within the Annex 14 minimums, covered by
 offline tests; checking it against the real API is still pending.
+Version 0.15.0 adds no new tool: it brings the read-only
+demonstration mode (issue #17) to HTTP mode, with rate limits and
+caps on requests, source calls and declared monthly cost — code
+ready, no demonstration endpoint hosted yet and no provider
+contracted (details in
+[docs/demonstracao-hospedada.md](docs/demonstracao-hospedada.md),
+in Portuguese).
 The source-validation spike was completed on 2026-12-25 with real keyless queries: endpoints,
 annex-to-question mapping, population for per capita figures, rectification
 and missing-delivery behaviour are documented in
@@ -158,7 +166,8 @@ provider or in an MCP client running the full flow yet.
 
 ## Tools
 
-Twenty tools released in 0.14.0
+Twenty tools in 0.15.0 (the read-only demonstration mode, issue
+#17, from 0.15.0, is not a new tool)
 (the eight MVP tools plus `comparar_cidades`, from
 0.2.0, `dependencia_transferencias`, from 0.3.0,
 `ranking_municipios_uf`, from 0.4.0, `dinheiro_federal_na_cidade`,
