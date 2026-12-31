@@ -12,7 +12,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 
 
 def test_versao() -> None:
-    assert __version__ == "0.12.0"
+    assert __version__ == "0.13.0"
 
 
 def test_cobertura_tem_fonte_e_limites() -> None:
@@ -20,13 +20,14 @@ def test_cobertura_tem_fonte_e_limites() -> None:
     assert resposta["fonte"]["fonte_oficial"].startswith("Secretaria do Tesouro Nacional")
     assert resposta["fonte"]["limitacoes"]
     assert resposta["limitacoes"]
-    assert "0.12.0" in resposta["estado_do_projeto"]
+    assert "0.13.0" in resposta["estado_do_projeto"]
     # A décima terceira ferramenta saiu na 0.7.0; projeção (#9) e
     # credibilidade (#10) saíram na 0.9.0, o cartão (#11) na 0.10.0 e
     # a calculadora do IPTU (#12) na 0.11.0 e a pauta de audiência
-    # pública (#13) na 0.12.0:
+    # pública (#13) na 0.12.0 e o que mudou no bimestre (#14) na
+    # 0.13.0:
     assert "cidades_do_mesmo_porte" in resposta["estado_do_projeto"]
-    assert "dezoito" in resposta["estado_do_projeto"]
+    assert "dezenove" in resposta["estado_do_projeto"]
     assert "para_onde_foi_meu_iptu" in resposta["estado_do_projeto"]
     assert "cartao_do_cidadao" in resposta["estado_do_projeto"]
     assert "projecao_fechamento_exercicio" in resposta["estado_do_projeto"]
@@ -36,13 +37,12 @@ def test_cobertura_tem_fonte_e_limites() -> None:
     assert "credibilidade_do_orcamento" in resposta["ferramentas"]
     assert "cartao_do_cidadao" in resposta["ferramentas"]
     assert "para_onde_foi_meu_iptu" in resposta["ferramentas"]
-    # Pauta (#13) publicada na 0.12.0: dezoito ferramentas.
+    # Pauta (#13) publicada na 0.12.0.
     assert "pauta_audiencia_publica" in resposta["estado_do_projeto"]
     assert "pauta_audiencia_publica" in resposta["ferramentas"]
-    # O que mudou no bimestre (#14) na main, ainda não lançada:
-    # décima nona ferramenta, sem bump de versão.
+    # O que mudou no bimestre (#14) publicado na 0.13.0:
+    # dezenove ferramentas.
     assert "o_que_mudou_no_bimestre" in resposta["estado_do_projeto"]
-    assert "ainda não lançada" in resposta["estado_do_projeto"]
     assert "o_que_mudou_no_bimestre" in resposta["ferramentas"]
     assert len(resposta["ferramentas"]) == 19
     assert "Codex" in resposta["estado_do_projeto"]
