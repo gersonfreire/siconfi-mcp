@@ -41,7 +41,7 @@ não apoiar, e a estrela acima segue sendo a forma imediata de ajudar.
 
 ## Estado do projeto e validação
 
-**Versão 0.15.0 (31/12/2026)**, com vinte ferramentas e o modo
+**Versão 0.16.0 (01/01/2027)**, com vinte e uma ferramentas e o modo
 demonstração hospedado somente leitura (issue #17), código pronto e
 nada hospedado ainda: as oito iniciais do MVP (0.1.0),
 `comparar_cidades` (0.2.0), `dependencia_transferencias` (0.3.0),
@@ -52,7 +52,8 @@ nada hospedado ainda: as oito iniciais do MVP (0.1.0),
 `para_onde_foi_meu_iptu` (issue #12), da 0.11.0, e
 `pauta_audiencia_publica` (issue #13), da 0.12.0, e
 `o_que_mudou_no_bimestre` (issue #14), da 0.13.0, e
-`simulador_orcamento_cidadao` (issue #15), da 0.14.0, com o HTTP protegido
+`simulador_orcamento_cidadao` (issue #15), da 0.14.0, e
+`de_onde_vem_cada_real` (issue #19), da 0.16.0, com o HTTP protegido
 e os testes de clientes da 0.6.0, o apoio pelo Patreon da 0.6.1 e a
 autenticação OAuth 2.1 no HTTP hospedado da 0.8.0. O cartão foi
 conferido contra a API real em 29/12/2026 (Vitória/ES, 2025/6º
@@ -67,13 +68,13 @@ pendente. `simulador_orcamento_cidadao` (issue #15), da 0.14.0, é
 a vigésima ferramenta — simulação hipotética de remanejamento
 entre áreas em pontos percentuais, dentro dos mínimos do Anexo
 14, coberta por testes offline; conferência contra a API real
-ainda pendente. A 0.15.0 não traz ferramenta nova: traz o modo
+ainda pendente. A 0.15.0 não trouxe ferramenta nova: trouxe o modo
 demonstração somente leitura (issue #17) no HTTP, com limite de
 taxa e tetos de requisições, chamadas à fonte e custo mensal
 declarado — código pronto, nenhum endpoint hospedado ainda e
 nenhum provedor contratado (detalhes em
 [docs/demonstracao-hospedada.md](docs/demonstracao-hospedada.md)).
-Na `main`, ainda não lançado, `de_onde_vem_cada_real` (issue #19) é
+`de_onde_vem_cada_real` (issue #19), da 0.16.0, é
 a vigésima primeira ferramenta: de cada R$ 100 de receita exceto
 intra-orçamentárias do bimestre entregue, quanto é receita própria
 e quanto é transferência, por habitante, com detalhe de 12 meses
@@ -176,10 +177,8 @@ real nem num cliente MCP fazendo o fluxo completo.
 
 ## Ferramentas
 
-Vinte ferramentas na 0.15.0 (o modo demonstração somente leitura,
-issue #17, da 0.15.0, não é ferramenta nova) e uma vigésima
-primeira na `main`, ainda não lançada (`de_onde_vem_cada_real`,
-issue #19)
+Vinte e uma ferramentas na 0.16.0 (o modo demonstração somente
+leitura, issue #17, da 0.15.0, não é ferramenta nova)
 (as oito do MVP, `comparar_cidades`, da
 0.2.0, `dependencia_transferencias`, da 0.3.0,
 `ranking_municipios_uf`, da 0.4.0, `dinheiro_federal_na_cidade`, da
@@ -190,7 +189,7 @@ issue #19)
 `pauta_audiencia_publica`, issue #13, da 0.12.0, e
 `o_que_mudou_no_bimestre`, issue #14, da 0.13.0, e
 `simulador_orcamento_cidadao`, issue #15, da 0.14.0, e
-`de_onde_vem_cada_real`, issue #19, na main),
+`de_onde_vem_cada_real`, issue #19, da 0.16.0),
 no padrão dos projetos
 irmãos:
 bloco `fonte` em toda resposta (inclusive erro), `formato` Markdown/CSV, falha parcial declarada,
@@ -217,7 +216,7 @@ período e população declarados, descrições ricas com teto testado.
 | `pauta_audiencia_publica` | Pauta de audiência pública: até cinco perguntas para ler em audiência, sessão da Câmara ou reunião de conselho, selecionadas por limiares declarados de entregas/prazos, mínimos de educação/FUNDEB/saúde do Anexo 14, limites da LRF, dependência de transferências, saúde/educação por habitante contra a mediana de cidades do mesmo porte, projeção de fechamento e credibilidade da LOA — cada uma com evidência numérica, comparação justa só quando comparável (porte, período e denominador; sem comparabilidade, nenhum campo de diferença), fonte, exercício/período, limite do dado autodeclarado e documento a pedir, mais pauta completa em Markdown, cartão compartilhável e CSV das evidências; nenhuma pergunta afirma irregularidade, ausência vira pergunta de transparência/prazo e nunca zero, e sem sinal relevante a pauta vem vazia e declarada | disponível |
 | `o_que_mudou_no_bimestre` | O que mudou no bimestre: linha do tempo fiscal citável do bimestre entregue contra o anterior e o mesmo bimestre do ano anterior — receita e despesa acumuladas, despesa por função, saúde/educação por habitante, mínimos só do Anexo 14, limites da LRF do RGF mais recente encerrado até o fim do bimestre e eventos de entrega/atraso (prazo de referência declarado)/retificação do extrato, com maiores variações de base e denominador explícitos (percentual omitido com base zero, negativa ou não comparável; no 1º bimestre, acumulado de dois meses contra o fechamento do ano anterior é recusado), mediana de cidades do mesmo porte só no bimestre atual (custo de chamadas declarado; `incluir_pares=false` pula a coleta), linha do tempo em Markdown, cartão compartilhável com fonte autodeclarada e links da vitrine/projeto, CSV das variações e roteiro bimestral de controle social ligado à pauta de audiência; ausência nunca vira zero nem “sem mudança”, mínimo intermediário não é fechamento do ano e variação é fato a perguntar, sem afirmação de irregularidade | disponível |
 | `simulador_orcamento_cidadao` | Simulador cidadão do orçamento: mover pontos percentuais entre áreas (ex.: `["Saúde:+2", "Urbanismo:-2"]`, somando zero) sobre a despesa liquidada exceto intra-orçamentárias do bimestre entregue (RREO Anexo 02, extrato decidindo; base, período e população declarados), com envelope em reais e por habitante e total constante; mínimos de educação/saúde só do Anexo 14, com efeito estimado sobre a base implícita do anexo na premissa declarada de que cada real movido na função conta integralmente para o mínimo — hipótese que fecha o exercício abaixo do mínimo é recusada com motivo, sem número maquiado, e bimestre intermediário é acompanhamento com compensação estimada; FUNDEB não verificável a partir da função; limites da LRF do RGF Anexo 06 mais recente encerrado até o fim do bimestre, com efeito indeterminado declarado; base não comparável recusa sem número no lugar, ausência nunca vira zero; cartão compartilhável rotulado como simulação hipotética sobre dado autodeclarado, roteiro para audiência pública, CSV dos movimentos e exportação Markdown/CSV; não é proposta oficial, previsão de arrecadação nem recomendação de gestão ou voto | disponível |
-| `de_onde_vem_cada_real` | De onde vem cada real da minha cidade: de cada R$ 100 de receita exceto intra-orçamentárias do bimestre entregue (RREO Anexo 01, extrato decidindo; denominador e fórmula declarados), quanto é receita própria e outras correntes, transferências correntes, transferências de capital e demais receitas de capital, sem dupla contagem e com resíduo para fechar 100 declarado sem dono quando há grupo sem registro ou divergência, em valor absoluto e por habitante (população do próprio relatório); origem das transferências correntes e detalhe de 12 meses de IPTU, ISS, ITBI e IRRF contra FPM, ICMS, IPVA e FUNDEB (Anexo 03, base separada; FUNDEB é origem mista vinculada à educação e transferência de saúde não é detalhada nas linhas provadas), evolução no mesmo bimestre dos exercícios anteriores em pontos percentuais com quebra populacional sinalizada e mediana de cidades do mesmo porte sem ranking, cartão compartilhável de até 700 caracteres, roteiro de perguntas para audiência pública, CSV das fatias e exportação Markdown/CSV; ausência nunca vira zero e dependência de transferências é fato estrutural, não acusação | na main, não lançado |
+| `de_onde_vem_cada_real` | De onde vem cada real da minha cidade: de cada R$ 100 de receita exceto intra-orçamentárias do bimestre entregue (RREO Anexo 01, extrato decidindo; denominador e fórmula declarados), quanto é receita própria e outras correntes, transferências correntes, transferências de capital e demais receitas de capital, sem dupla contagem e com resíduo para fechar 100 declarado sem dono quando há grupo sem registro ou divergência, em valor absoluto e por habitante (população do próprio relatório); origem das transferências correntes e detalhe de 12 meses de IPTU, ISS, ITBI e IRRF contra FPM, ICMS, IPVA e FUNDEB (Anexo 03, base separada; FUNDEB é origem mista vinculada à educação e transferência de saúde não é detalhada nas linhas provadas), evolução no mesmo bimestre dos exercícios anteriores em pontos percentuais com quebra populacional sinalizada e mediana de cidades do mesmo porte sem ranking, cartão compartilhável de até 700 caracteres, roteiro de perguntas para audiência pública, CSV das fatias e exportação Markdown/CSV; ausência nunca vira zero e dependência de transferências é fato estrutural, não acusação | disponível |
 | `cobertura_e_metodologia` | O que a fonte cobre, frescor, limites honestos e link oficial | **disponível** |
 
 ## Limites honestos

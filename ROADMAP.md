@@ -9,23 +9,21 @@ por último, com o modo local gratuito e completo.
 
 ## Fila
 
-| Prioridade | Item | Tipo | Valor | Complexidade |
-|---|---|---|---|---|
-| 21 | De onde vem cada real da minha cidade (`de_onde_vem_cada_real`, issue #19) — implementado na main, aguardando a próxima release semanal; issue segue aberta até lá | ferramenta | 5 | 3 |
-
-Fora o item 21 acima (na main, não lançado), a fila de itens por implementar está vazia: os itens 11 (OAuth), 13 (projeção do fechamento), 14
+A fila de itens por implementar está vazia: os itens 11 (OAuth),
+13 (projeção do fechamento), 14
 (credibilidade do orçamento), 15 (cartão do cidadão, issue #11),
 16 (para onde foi meu IPTU, issue #12), 17 (pauta de audiência
 pública, issue #13), 18 (o que mudou no bimestre, issue #14), 19
-(simulador cidadão do orçamento, issue #15) e 20 (endpoint
-hospedado de demonstração somente leitura, issue #17) foram
+(simulador cidadão do orçamento, issue #15), 20 (endpoint
+hospedado de demonstração somente leitura, issue #17) e 21 (de
+onde vem cada real da minha cidade, issue #19) foram
 implementados — ver "Já feito" (13 e 14 na 0.9.0, 15 na 0.10.0 e
 16 na 0.11.0, 29/12/2026; 17 na 0.12.0 e 18 na 0.13.0,
 30/12/2026; 19 na 0.14.0 e 20 na 0.15.0, 31/12/2026, este com
-código pronto e nada hospedado ainda). Recurso pago, se um dia
+código pronto e nada hospedado ainda; 21 na 0.16.0,
+01/01/2027). Recurso pago, se um dia
 existir, é decisão nova e entra aqui como item próprio; o modo
 local/stdio segue gratuito e completo.
-
 
 ## Já feito
 
@@ -303,6 +301,29 @@ local/stdio segue gratuito e completo.
   gratuito e completo. Testes offline em `tests/test_demonstracao.py`;
   endpoint no ar e cliente real ainda não provados.
   Valor 5/5, complexidade 4/5 (decisão e operação, não só código).
+- **21. De onde vem cada real da minha cidade**
+  ([#19](https://github.com/gersonfreire/siconfi-mcp/issues/19)) —
+  na 0.16.0 (01/01/2027): `de_onde_vem_cada_real` reparte cada
+  R$ 100 de receita exceto intra-orçamentárias do bimestre
+  entregue (RREO Anexo 01, extrato decidindo; denominador e
+  fórmula declarados) entre receita própria e outras correntes,
+  transferências correntes, transferências de capital e demais
+  receitas de capital, sem dupla contagem, em valor absoluto e
+  por habitante; grupo sem registro recusa a fatia afetada e o
+  resíduo para fechar 100 é declarado sem dono. Origem das
+  transferências correntes e detalhe de 12 meses de IPTU, ISS,
+  ITBI e IRRF contra FPM, ICMS, IPVA e FUNDEB (Anexo 03, base
+  separada), evolução no mesmo bimestre dos exercícios
+  anteriores e mediana de cidades do mesmo porte sem ranking,
+  cartão compartilhável de até 700 caracteres, roteiro de
+  perguntas para audiência pública, CSV das fatias e exportação
+  Markdown/CSV; liberada também no modo demonstração somente
+  leitura, com teto de anos de evolução. Ausência nunca vira
+  zero e dependência de transferências é fato estrutural, não
+  acusação. Testes offline de entrega ausente, receita parcial
+  e sem denominador; conferida contra a API real em 01/01/2027
+  (Vitória/ES e Serra da Saudade/MG, 2026/5º bimestre, sem
+  pares). Valor 5/5, complexidade 3/5.
 - **Estrutura inicial do repositório** — READMEs PT/EN com pedido de estrela e
   seção “Projetos irmãos” citando os quatro projetos, este roadmap, changelog,
   segurança, suporte, licença MIT, `pyproject.toml`, `server.json`, servidor

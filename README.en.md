@@ -40,7 +40,7 @@ and the star above remains the immediate way to help.
 
 ## Project status and validation
 
-**Version 0.15.0 (2026-12-31)**, with twenty tools and the hosted
+**Version 0.16.0 (2027-01-01)**, with twenty-one tools and the hosted
 read-only demonstration mode (issue #17), code ready and nothing
 hosted yet: the eight initial MVP tools (0.1.0) plus
 `comparar_cidades` (0.2.0), `dependencia_transferencias` (0.3.0),
@@ -51,7 +51,8 @@ hosted yet: the eight initial MVP tools (0.1.0) plus
 `para_onde_foi_meu_iptu` (issue #12), from 0.11.0, and
 `pauta_audiencia_publica` (issue #13), from 0.12.0, and
 `o_que_mudou_no_bimestre` (issue #14), from 0.13.0, and
-`simulador_orcamento_cidadao` (issue #15), from 0.14.0, with protected
+`simulador_orcamento_cidadao` (issue #15), from 0.14.0, and
+`de_onde_vem_cada_real` (issue #19), from 0.16.0, with protected
 HTTP and the client tests from 0.6.0, Patreon support from 0.6.1 and
 OAuth 2.1 authentication for hosted HTTP from 0.8.0. The citizen card
 was checked against the real API on 2026-12-29 (Vitória/ES, 2025/6th
@@ -66,14 +67,14 @@ checking it against the real API is still pending.
 twentieth tool — a hypothetical simulation of moving percentage
 points between areas within the Annex 14 minimums, covered by
 offline tests; checking it against the real API is still pending.
-Version 0.15.0 adds no new tool: it brings the read-only
+Version 0.15.0 added no new tool: it brought the read-only
 demonstration mode (issue #17) to HTTP mode, with rate limits and
 caps on requests, source calls and declared monthly cost — code
 ready, no demonstration endpoint hosted yet and no provider
 contracted (details in
 [docs/demonstracao-hospedada.md](docs/demonstracao-hospedada.md),
-in Portuguese). On `main`, not yet released,
-`de_onde_vem_cada_real` (issue #19) is the twenty-first tool: of
+in Portuguese). `de_onde_vem_cada_real` (issue #19), from
+0.16.0, is the twenty-first tool: of
 each R$ 100 of revenue except intra-budgetary items in the filed
 bimester, how much is own revenue and how much is transfers, per
 inhabitant, with a 12-month detail on a separate basis, evolution
@@ -180,9 +181,8 @@ provider or in an MCP client running the full flow yet.
 
 ## Tools
 
-Twenty tools in 0.15.0 (the read-only demonstration mode, issue
-#17, from 0.15.0, is not a new tool) and a twenty-first on
-`main`, not yet released (`de_onde_vem_cada_real`, issue #19)
+Twenty-one tools in 0.16.0 (the read-only demonstration mode,
+issue #17, from 0.15.0, is not a new tool)
 (the eight MVP tools plus `comparar_cidades`, from
 0.2.0, `dependencia_transferencias`, from 0.3.0,
 `ranking_municipios_uf`, from 0.4.0, `dinheiro_federal_na_cidade`,
@@ -193,7 +193,7 @@ from 0.5.0, `cidades_do_mesmo_porte`, from 0.7.0,
 `pauta_audiencia_publica`, issue #13, from 0.12.0, and
 `o_que_mudou_no_bimestre`, issue #14, from 0.13.0, and
 `simulador_orcamento_cidadao`, issue #15, from 0.14.0, and
-`de_onde_vem_cada_real`, issue #19, on main),
+`de_onde_vem_cada_real`, issue #19, from 0.16.0),
 following the
 sibling projects' conventions: a `fonte` (source) block in every response including errors, Markdown/CSV `formato`, declared
 partial failure, declared period and population, rich descriptions with a
@@ -220,7 +220,7 @@ tested cap.
 | `pauta_audiencia_publica` | Public-hearing agenda: up to five questions to read at a hearing, council session or board meeting, selected by declared thresholds from filings/deadlines, education/FUNDEB/health minimums from Annex 14, LRF limits, transfer dependence, health/education per inhabitant against the median of similar-sized cities, closing projection and budget credibility — each with numeric evidence, a fair comparison only when comparable (size, period and denominator; without comparability, no difference field), source, fiscal year/period, the self-declared data limit and the document to request, plus a full Markdown agenda, a shareable card and an evidence CSV; no question asserts wrongdoing, missing data becomes a transparency/deadline question and never zero, and with no relevant signal the agenda comes back empty and declared | available |
 | `o_que_mudou_no_bimestre` | What changed in the bimester: a citable fiscal timeline of the filed bimester against the previous one and the same bimester last year — accumulated revenue and spending, spending by function, health/education per inhabitant, minimums only from Annex 14, LRF limits from the most recent RGF closed by the bimester's end, and filing/delay (declared reference deadline)/rectification events from the delivery extract, with the largest variations carrying explicit base and denominator (percentage omitted on a zero, negative or non-comparable base; in the 1st bimester, a two-month accumulation against last year's closing is refused), the median of similar-sized cities only in the current bimester (call cost declared; `incluir_pares=false` skips that collection), a Markdown timeline, a shareable card with the self-declared source and showcase/project links, a variations CSV and a bimonthly social-control routine linked to the public-hearing agenda; missing data never becomes zero or “no change”, an intermediate-bimester minimum is not the year-end closing, and a variation is a fact to ask about, never a claim of wrongdoing | available |
 | `simulador_orcamento_cidadao` | Citizen budget simulator: move percentage points between areas (e.g. `["Saúde:+2", "Urbanismo:-2"]`, summing to zero) over the filed bimester's liquidated spending except intra-budgetary items (RREO Annex 02, delivery extract deciding; base, period and population declared), with an envelope in reais and per inhabitant and a constant total; education/health minimums only from Annex 14, with the effect estimated on the annex's implicit base under the declared assumption that each real moved in the function counts in full toward the minimum — a hypothesis that closes the fiscal year below the minimum is refused with a reason, with no dressed-up number, and an intermediate bimester is monitoring with an estimated compensation; FUNDEB is not verifiable from the function; LRF limits from the most recent RGF Annex 06 closed by the bimester's end, with a declared indeterminate effect; a non-comparable base refuses with no number in its place, missing data never becomes zero; shareable card labelled as a hypothetical simulation over self-declared data, public-hearing routine, movements CSV and Markdown/CSV export; not an official proposal, revenue forecast or management/vote recommendation | available |
-| `de_onde_vem_cada_real` | Where does each real of my city come from: of each R$ 100 of revenue except intra-budgetary items in the filed bimester (RREO Annex 01, delivery extract deciding; declared denominator and formula), how much is own revenue and other current revenue, current transfers, capital transfers and other capital revenue, with no double counting and the residual to close 100 declared ownerless when a group is missing or divergent, in absolute value and per inhabitant (population from the report itself); origin of current transfers and a 12-month detail of IPTU, ISS, ITBI and IRRF against FPM, ICMS, IPVA and FUNDEB (Annex 03, separate basis; FUNDEB is mixed-origin and tied to education, and health transfers are not detailed in the proven lines), evolution in the same bimester of previous fiscal years in percentage points with population breaks flagged, and the median of similar-sized cities with no ranking, a shareable card of up to 700 characters, public-hearing questions, a slices CSV and Markdown/CSV export; missing data never becomes zero and transfer dependence is structural, not an accusation | on main, unreleased |
+| `de_onde_vem_cada_real` | Where does each real of my city come from: of each R$ 100 of revenue except intra-budgetary items in the filed bimester (RREO Annex 01, delivery extract deciding; declared denominator and formula), how much is own revenue and other current revenue, current transfers, capital transfers and other capital revenue, with no double counting and the residual to close 100 declared ownerless when a group is missing or divergent, in absolute value and per inhabitant (population from the report itself); origin of current transfers and a 12-month detail of IPTU, ISS, ITBI and IRRF against FPM, ICMS, IPVA and FUNDEB (Annex 03, separate basis; FUNDEB is mixed-origin and tied to education, and health transfers are not detailed in the proven lines), evolution in the same bimester of previous fiscal years in percentage points with population breaks flagged, and the median of similar-sized cities with no ranking, a shareable card of up to 700 characters, public-hearing questions, a slices CSV and Markdown/CSV export; missing data never becomes zero and transfer dependence is structural, not an accusation | available |
 | `cobertura_e_metodologia` | What the source covers, freshness, honest limits and official link | **available** |
 
 ## Honest limits
