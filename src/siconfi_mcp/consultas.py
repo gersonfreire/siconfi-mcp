@@ -7,7 +7,8 @@ Oito ferramentas do MVP sobre o mapa anexo × pergunta provado no spike
 `projecao_fechamento_exercicio`, `credibilidade_do_orcamento`,
 `cartao_do_cidadao`, `para_onde_foi_meu_iptu`,
 `pauta_audiencia_publica`, `o_que_mudou_no_bimestre`,
-`simulador_orcamento_cidadao` e `de_onde_vem_cada_real`:
+`simulador_orcamento_cidadao`, `de_onde_vem_cada_real` e
+`custo_da_camara_cidade`:
 comparação lado a lado, quanto da receita vem de transferências, o
 ranking dos municípios de uma UF com denominador declarado, o dinheiro
 federal declarado pelo ente, os pares automáticos de população próxima
@@ -19,7 +20,8 @@ declarada, nunca rastreio do imposto), a pauta de audiência pública,
 a linha do tempo fiscal bimestral e o simulador cidadão do
 orçamento (hipótese de remanejamento entre funções, com recusa
 quando fecha o exercício abaixo do mínimo do Anexo 14) e a
-composição de cada R$ 100 de receita, sempre com percentual, diferença, distância a
+composição de cada R$ 100 de receita e o custo da função Legislativa
+(Câmara) por habitante, sempre com percentual, diferença, distância a
 limite ou posição só quando os recortes são comparáveis — e, na
 projeção e na credibilidade, sem misturar bases (previsão/dotação
 inicial da LOA nunca se mistura com a atualizada).
@@ -2790,6 +2792,13 @@ def _funcao_por_habitante(cidade: dict[str, Any], nome_funcao: str) -> float | N
     return None
 
 
+def _funcao_percentual(cidade: dict[str, Any], nome_funcao: str) -> float | None:
+    for funcao in cidade.get("funcoes") or []:
+        if funcao["funcao"] == nome_funcao:
+            return funcao["percentual_do_total"]
+    return None
+
+
 def comparar_cidades(
     cidades: list[str] | str,
     ano: int = 0,
@@ -3836,6 +3845,16 @@ _INDICADORES_PORTE = {
     "despesa_liquidada_por_habitante": ("Despesa liquidada por habitante", "R$/habitante", "per_capita"),
     "saude_por_habitante": ("Despesa liquidada em saúde por habitante", "R$/habitante", "per_capita"),
     "educacao_por_habitante": ("Despesa liquidada em educação por habitante", "R$/habitante", "per_capita"),
+    "legislativa_por_habitante": (
+        "Despesa liquidada na função Legislativa (Câmara) por habitante",
+        "R$/habitante",
+        "per_capita",
+    ),
+    "legislativa_percentual_despesa": (
+        "Função Legislativa (Câmara) na despesa liquidada",
+        "% da despesa liquidada exceto intra-orçamentárias",
+        "percentual",
+    ),
     "dependencia_transferencias_percentual": (
         "Dependência de transferências",
         "% da receita exceto intra-orçamentárias",
@@ -3891,6 +3910,7 @@ def _valor_indicador_porte(
         "despesa_liquidada_por_habitante",
         "saude_por_habitante",
         "educacao_por_habitante",
+        "legislativa_por_habitante",
     ):
         if not cidade.get("populacao"):
             return None, "sem_populacao_confiavel", (
@@ -3903,12 +3923,24 @@ def _valor_indicador_porte(
             valor = cidade.get("despesa_liquidada_por_habitante")
         elif indicador == "saude_por_habitante":
             valor = _funcao_por_habitante(cidade, "Saúde")
-        else:
+        elif indicador == "educacao_por_habitante":
             valor = _funcao_por_habitante(cidade, "Educação")
+        else:
+            valor = _funcao_por_habitante(cidade, "Legislativa")
         if valor is None:
             return None, "conta_ausente", (
                 "conta do indicador ausente no anexo entregue: "
                 "ausência nunca vira zero"
+            )
+        return valor, None, None
+    if indicador == "legislativa_percentual_despesa":
+        valor = _funcao_percentual(cidade, "Legislativa")
+        if valor is None:
+            return None, "conta_ausente", (
+                "função Legislativa ou total liquidado exceto "
+                "intra-orçamentárias ausentes no Anexo 02 do "
+                "bimestre: participação recusada, sem tratar "
+                "ausência como zero"
             )
         return valor, None, None
     if indicador == "dependencia_transferencias_percentual":
@@ -4059,6 +4091,8 @@ def _resumo_cidade_porte(
         ),
         "saude_por_habitante": _funcao_por_habitante(cidade, "Saúde"),
         "educacao_por_habitante": _funcao_por_habitante(cidade, "Educação"),
+        "legislativa_por_habitante": _funcao_por_habitante(cidade, "Legislativa"),
+        "legislativa_percentual_despesa": _funcao_percentual(cidade, "Legislativa"),
         "dependencia_transferencias_percentual": cidade.get(
             "dependencia_transferencias_percentual"
         ),
@@ -7251,6 +7285,1057 @@ def de_onde_vem_cada_real(
     resposta["cartao_compartilhavel"] = compartilhável
     resposta["composicao_markdown"] = markdown
     resposta["fatias_csv"] = csv_texto
+    return resposta
+
+
+# ------------------------------------------------- quanto custa a Câmara
+#
+# Despesa da função Legislativa (issue #16): quanto custa a Câmara da
+# cidade por habitante e que fatia ela ocupa da despesa liquidada
+# exceto intra-orçamentárias, no RREO Anexo 02 do bimestre confirmado
+# no extrato de entregas. Função é classificação do gasto, não órgão
+# isolado nem salário individual: o valor liquidado da função não é o
+# repasse (duodécimo) do período, não separa vereador, gabinete ou
+# servidor e não é comparado com o teto constitucional da Câmara,
+# cuja base (receita tributária e transferências do exercício
+# anterior) não é o recorte provado aqui. Sem ranking de Câmaras e
+# sem juízo de gasto excessivo: mediana de cidades do mesmo porte,
+# evolução nominal declarada e perguntas para a audiência.
+
+
+def _nome_poder_legislativo(ente: dict[str, Any]) -> str:
+    if ente.get("esfera") == "E":
+        return "Assembleia Legislativa"
+    if ente.get("esfera") == "D":
+        return "Câmara Legislativa"
+    return "Câmara Municipal"
+
+
+def _extrair_legislativa(
+    linhas: list[dict[str, Any]], populacao: int | None
+) -> dict[str, Any]:
+    """Função Legislativa do Anexo 02, sem somar subfunção com função."""
+    base: dict[str, Any] = {
+        "funcao": "Legislativa",
+        "codigo_funcao": anexos.CODIGO_FUNCAO["Legislativa"],
+        "fonte_anexo": "RREO Anexo 02 (despesa por função)",
+        "etapa": (
+            "despesa liquidada: gasto reconhecido depois da entrega "
+            "do bem ou serviço (ou da etapa cumprida); empenhado é "
+            "reserva de dotação e não é chamado de pago"
+        ),
+        "o_que_e": (
+            "Despesa classificada na função Legislativa do ente "
+            "consolidado, como declarada no relatório. Não separa "
+            "salário de vereador, gabinete ou servidor, não é o "
+            "repasse (duodécimo) do período e não mede qualidade "
+            "do trabalho legislativo."
+        ),
+    }
+    if not linhas:
+        return {
+            **base,
+            "disponivel": False,
+            "liquidada": None,
+            "por_habitante": None,
+            "percentual_do_total_liquidada_exceto_intra": None,
+            "motivo_indisponivel": (
+                "o extrato registra a entrega, mas o Anexo 02 "
+                "voltou vazio ou indisponível na API: nenhum custo "
+                "é apresentado e ausência nunca vira zero"
+            ),
+            "motivo_curto": "anexo de funções indisponível",
+            "subfuncoes": [],
+        }
+    funcoes, total, _sem_registro = _funcoes_do_anexo02(linhas)
+    legislativa = funcoes.get("Legislativa")
+    if legislativa is None or legislativa.get("liquidada") is None:
+        return {
+            **base,
+            "disponivel": False,
+            "liquidada": None,
+            "empenhada": (
+                legislativa.get("empenhada") if legislativa else None
+            ),
+            "por_habitante": None,
+            "percentual_do_total_liquidada_exceto_intra": None,
+            "total_liquidada_exceto_intra": total,
+            "motivo_indisponivel": (
+                "função Legislativa sem valor liquidado no Anexo 02 "
+                "entregue: ausência nunca vira zero nem custo "
+                "estimado"
+            ),
+            "motivo_curto": "sem valor no relatório entregue",
+            "subfuncoes": [],
+        }
+    liquidada = legislativa["liquidada"]
+    percentual = (
+        _percentual(liquidada, total)
+        if total is not None and total > 0
+        else None
+    )
+    por_habitante = _per_capita(liquidada, populacao)
+    custo: dict[str, Any] = {
+        **base,
+        "disponivel": True,
+        "liquidada": liquidada,
+        "empenhada": legislativa.get("empenhada"),
+        "dotacao_inicial": legislativa.get("dotacao_inicial"),
+        "dotacao_atualizada": legislativa.get("dotacao_atualizada"),
+        "por_habitante": por_habitante,
+        "percentual_do_total_liquidada_exceto_intra": percentual,
+        "denominador_percentual": (
+            "despesa liquidada total exceto intra-orçamentárias "
+            "do mesmo Anexo 02 e bimestre"
+        ),
+        "total_liquidada_exceto_intra": total,
+        "total_liquidada_por_habitante": _per_capita(total, populacao),
+        "subfuncoes": [
+            {
+                "subfuncao": sub["subfuncao"],
+                "liquidada": sub.get("liquidada"),
+                "empenhada": sub.get("empenhada"),
+                "por_habitante": _per_capita(
+                    sub.get("liquidada"), populacao
+                ),
+                "percentual_da_funcao_legislativa": (
+                    _percentual(sub.get("liquidada"), liquidada)
+                    if liquidada
+                    else None
+                ),
+            }
+            for sub in legislativa.get("subfuncoes") or []
+        ],
+        "leitura_subfuncoes": (
+            "Subfunções detalham a função Legislativa e já estão "
+            "dentro dela: somar função e subfunções conta o mesmo "
+            "gasto duas vezes."
+        ),
+    }
+    if percentual is None:
+        custo["motivo_percentual_indisponivel"] = (
+            "total liquidado exceto intra-orçamentárias ausente "
+            "ou não positivo no Anexo 02: participação recusada, "
+            "sem denominador inventado"
+        )
+    if por_habitante is None:
+        custo["motivo_por_habitante_indisponivel"] = (
+            "sem população confiável do exercício na fonte: "
+            "valor por habitante recusado, nunca estimado"
+        )
+    return custo
+
+
+def _comparacao_camara(
+    cliente: ClienteSiconfi,
+    ente: dict[str, Any],
+    ano: int,
+    bimestre: int,
+    abrangencia: str,
+    limite_pares: int,
+    hoje: dt.date,
+    falhas: list[str],
+) -> dict[str, Any]:
+    """Mediana dos pares na função Legislativa, sem ranking."""
+    leitura = (
+        "Mediana das cidades de porte parecido que entregaram o "
+        "mesmo exercício e bimestre: metade dos pares ficou abaixo "
+        "dela e metade acima. É retrato de comparação, não ranking "
+        "de Câmaras nem juízo de gasto excessivo; população é o "
+        "único critério de pareamento e custo fixo de estrutura "
+        "pesa mais em cidade pequena."
+    )
+    if ente["esfera"] != "M":
+        return {
+            "comparavel": False,
+            "motivos_recusa": [
+                "comparação com cidades do mesmo porte é de "
+                f"município; o ente é {ente['esfera_nome']}, "
+                "então a resposta sai sem pares"
+            ],
+            "leitura": leitura,
+        }
+    trilha_antes = list(cliente.trilha)
+    try:
+        pares = cidades_do_mesmo_porte(
+            codigo_ibge=ente["codigo_ibge"],
+            ano=ano,
+            bimestre=bimestre,
+            abrangencia=abrangencia,
+            limite_pares=limite_pares,
+            cliente=cliente,
+            hoje=hoje,
+        )
+    except ErroFonte as exc:
+        cliente.trilha = trilha_antes
+        falhas.append(
+            f"Comparação com cidades do mesmo porte indisponível: {exc}"
+        )
+        return {
+            "comparavel": False,
+            "motivos_recusa": [
+                f"falha na fonte ao coletar os pares ({exc}): "
+                "resposta entregue sem a comparação, nenhum "
+                "número estimado"
+            ],
+            "leitura": leitura,
+        }
+    cliente.trilha = trilha_antes + cliente.trilha
+    if "erro" in pares:
+        falhas.append(
+            "Comparação com cidades do mesmo porte indisponível: "
+            + str(pares["erro"])
+        )
+        return {
+            "comparavel": False,
+            "motivos_recusa": [str(pares["erro"])],
+            "leitura": leitura,
+        }
+    denominador = pares.get("denominador") or {}
+    selecao = pares.get("selecao") or {}
+    indicadores = []
+    for linha in pares.get("posicao_por_indicador") or []:
+        if linha["indicador"] not in (
+            "legislativa_por_habitante",
+            "legislativa_percentual_despesa",
+        ):
+            continue
+        item: dict[str, Any] = {
+            "indicador": linha["indicador"],
+            "indicador_nome": linha["indicador_nome"],
+            "unidade": linha["unidade"],
+            "valor_cidade": linha.get("valor_cidade"),
+            "pares_incluidos_no_indicador": linha.get(
+                "pares_incluidos_no_indicador"
+            ),
+            "pares_excluidos_no_indicador": linha.get(
+                "pares_excluidos_no_indicador"
+            ),
+        }
+        if linha.get("posicao_recusada"):
+            item["mediana_recusada"] = True
+            item["motivos_recusa"] = linha.get("motivos_recusa") or []
+        else:
+            item["mediana_recusada"] = False
+            item["mediana_pares"] = linha.get("mediana_pares")
+            if linha["indicador"] == "legislativa_percentual_despesa":
+                item["diferenca_pontos_percentuais_vs_mediana"] = (
+                    linha.get(
+                        "diferenca_pontos_percentuais_vs_mediana"
+                    )
+                )
+            else:
+                item["diferenca_percentual_vs_mediana"] = linha.get(
+                    "diferenca_percentual_vs_mediana"
+                )
+        indicadores.append(item)
+    comparavel = bool(pares.get("entregue")) and any(
+        not item["mediana_recusada"] for item in indicadores
+    )
+    motivos: list[str] = []
+    if not pares.get("entregue"):
+        motivos.append(
+            "a cidade não consta entregue no recorte dos pares: "
+            "nenhuma mediana é calculada"
+        )
+    elif not comparavel:
+        motivos.append(
+            "menos de três pares comparáveis nos indicadores da "
+            "função Legislativa: mediana recusada, com o "
+            "denominador declarado"
+        )
+    return {
+        "comparavel": comparavel,
+        "motivos_recusa": motivos,
+        "abrangencia": selecao.get("abrangencia"),
+        "abrangencia_descricao": selecao.get("abrangencia_descricao"),
+        "faixa_populacao": selecao.get("faixa_populacao"),
+        "criterio_pareamento": selecao.get("criterio"),
+        "denominador": {
+            "candidatos_na_faixa": denominador.get(
+                "candidatos_na_faixa"
+            ),
+            "pares_tentados": denominador.get("pares_tentados"),
+            "pares_incluidos": denominador.get("pares_incluidos"),
+            "pares_excluidos_na_coleta": denominador.get(
+                "pares_excluidos_na_coleta"
+            ),
+            "leitura": denominador.get("leitura"),
+        },
+        "indicadores": indicadores,
+        "pares_excluidos_nomeados": pares.get("excluidos") or [],
+        "custo_consultas": pares.get("custo_consultas"),
+        "leitura": leitura,
+    }
+
+
+def _textos_camara(
+    resposta: dict[str, Any],
+) -> tuple[list[str], str, str, str]:
+    """Resumo em frases, cartão de até 700 caracteres, Markdown e CSV."""
+    ente = resposta["ente"]
+    onde = (
+        f"{ente['nome']}/{ente['uf']}" if ente.get("uf") else str(ente["nome"])
+    )
+    poder = resposta.get("poder_legislativo") or "Câmara Municipal"
+    periodo = _periodo_comum(resposta["exercicio"], resposta["bimestre"])
+    titulo = f"Quanto custa a {poder} de {onde}"
+    frases: list[str] = []
+    linhas: list[str] = [titulo, f"Período: {periodo}."]
+    if not resposta.get("entregue"):
+        frase = (
+            f"{onde} ainda não tem os números deste período no "
+            "SICONFI: sem entrega registrada no extrato, nenhum "
+            "custo da função Legislativa é apresentado — ausência "
+            "não é zero."
+        )
+        frases.append(frase)
+        linhas.append(frase)
+    else:
+        custo = resposta["custo_legislativa"]
+        if custo["disponivel"]:
+            partes = [
+                f"a função Legislativa liquidou "
+                f"{_reais(custo['liquidada'])} no período"
+            ]
+            if custo.get("por_habitante") is not None:
+                partes.append(
+                    f"{_reais(custo['por_habitante'])} por habitante "
+                    f"(população de "
+                    f"{_inteiro_texto(resposta.get('populacao'))} "
+                    "declarada no relatório)"
+                )
+            if (
+                custo.get(
+                    "percentual_do_total_liquidada_exceto_intra"
+                )
+                is not None
+            ):
+                partes.append(
+                    _percentual_texto(
+                        custo[
+                            "percentual_do_total_liquidada_exceto_intra"
+                        ]
+                    )
+                    + " da despesa liquidada exceto "
+                    "intra-orçamentárias"
+                )
+            frase = f"Em {onde}, " + "; ".join(partes) + "."
+            frases.append(frase)
+            # Linha do cartão mais curta que a frase completa,
+            # para mediana, leitura e fonte caberem no teto.
+            linha_cartao = (
+                f"{poder}: {_reais(custo['liquidada'])} liquidados"
+            )
+            if custo.get("por_habitante") is not None:
+                linha_cartao += (
+                    f", {_reais(custo['por_habitante'])} por habitante"
+                )
+            if (
+                custo.get(
+                    "percentual_do_total_liquidada_exceto_intra"
+                )
+                is not None
+            ):
+                linha_cartao += (
+                    " ("
+                    + _percentual_texto(
+                        custo[
+                            "percentual_do_total_liquidada_exceto_intra"
+                        ]
+                    )
+                    + " da despesa liquidada)"
+                )
+            linhas.append(linha_cartao + ".")
+            if custo.get("por_habitante") is None:
+                frase_pop = (
+                    "Sem população confiável do exercício, o valor "
+                    "por habitante não é calculado."
+                )
+                frases.append(frase_pop)
+                linhas.append(frase_pop)
+        else:
+            frase = (
+                "Custo da função Legislativa indisponível neste "
+                f"recorte ({custo['motivo_curto']}); ausência não "
+                "é zero."
+            )
+            frases.append(frase)
+            linhas.append(frase)
+        comparacao = resposta.get("comparacao_cidades_mesmo_porte") or {}
+        mediana = next(
+            (
+                item
+                for item in comparacao.get("indicadores") or []
+                if item["indicador"] == "legislativa_por_habitante"
+                and not item["mediana_recusada"]
+            ),
+            None,
+        )
+        if mediana:
+            denominador = comparacao.get("denominador") or {}
+            frase_med = (
+                "Entre cidades de porte parecido "
+                f"({denominador.get('pares_incluidos')} pares "
+                "incluídos no mesmo período), a mediana da função "
+                f"Legislativa foi {_reais(mediana['mediana_pares'])} "
+                "por habitante; mediana não é ranking de Câmaras."
+            )
+            frases.append(frase_med)
+            linhas.append(frase_med)
+        elif comparacao.get("motivos_recusa") and (
+            "não pedida" not in comparacao["motivos_recusa"][0]
+        ):
+            frase_med = (
+                "Comparação com cidades parecidas indisponível: "
+                + comparacao["motivos_recusa"][0]
+                + "."
+            )
+            frases.append(frase_med)
+            linhas.append(frase_med)
+        leitura = (
+            "Função Legislativa não é salário individual de "
+            "vereador nem o repasse do período: é o gasto "
+            "classificado nessa função, declarado pelo ente."
+        )
+        frases.append(leitura)
+        linhas.append(leitura)
+    ressalva = (
+        "Fonte: SICONFI (Tesouro Nacional), RREO Anexo 02 do "
+        f"{resposta['bimestre']}º bimestre de {resposta['exercicio']}, "
+        "dados declarados pelo próprio ente; não é auditoria."
+    )
+    linhas.append(ressalva)
+    linhas.append(f"Projeto aberto: {LINK_PROJETO}")
+    compartilhável = "\n".join(linhas)
+    # Cartão curto, no mesmo teto das ferramentas irmãs: se
+    # estourar, saem primeiro a leitura e a mediana, nunca a
+    # fonte nem o custo.
+    if len(compartilhável) > 700:
+        enxutas = [
+            linha
+            for linha in linhas
+            if not linha.startswith("Função Legislativa não é salário")
+            and "mediana" not in linha
+            and "Comparação com cidades" not in linha
+        ]
+        compartilhável = "\n".join(enxutas)
+    if len(compartilhável) > 700:
+        enxutas = [
+            linha
+            for linha in enxutas
+            if not linha.startswith("Período:")
+        ]
+        compartilhável = "\n".join(enxutas)
+    markdown_linhas = [f"## {titulo}", "", f"**Período:** {periodo}.", ""]
+    markdown_linhas += [f"- {linha}" for linha in linhas[2:-2]]
+    markdown_linhas += ["", f"> {ressalva}", "", f"Projeto: <{LINK_PROJETO}>"]
+
+    saida_csv = io.StringIO()
+    escritor = csv.writer(saida_csv, lineterminator="\n")
+    escritor.writerow([
+        "exercicio", "bimestre", "entregue", "situacao",
+        "liquidada", "por_habitante",
+        "percentual_do_total_liquidada_exceto_intra", "populacao",
+    ])
+    for ponto in resposta.get("evolucao") or []:
+        escritor.writerow([
+            ponto.get("exercicio"), ponto.get("bimestre"),
+            str(bool(ponto.get("entregue"))).lower(),
+            ponto.get("situacao"), ponto.get("liquidada"),
+            ponto.get("por_habitante"),
+            ponto.get("percentual_do_total_liquidada_exceto_intra"),
+            ponto.get("populacao"),
+        ])
+    return (
+        frases,
+        compartilhável,
+        "\n".join(markdown_linhas) + "\n",
+        saida_csv.getvalue(),
+    )
+
+
+def custo_da_camara_cidade(
+    codigo_ibge: str = "",
+    nome: str = "",
+    uf: str = "",
+    ano: int = 0,
+    bimestre: int = 0,
+    anos_evolucao: int = 5,
+    incluir_pares: bool = True,
+    abrangencia: str = "uf",
+    limite_pares: int = 10,
+    *,
+    cliente: ClienteSiconfi | None = None,
+    hoje: dt.date | None = None,
+) -> dict[str, Any]:
+    """Quanto custa a Câmara: função Legislativa por habitante.
+
+    Despesa liquidada da função Legislativa do RREO Anexo 02 do
+    bimestre entregue (extrato decidindo), em valor absoluto, por
+    habitante com a população do próprio relatório e participação
+    na despesa liquidada exceto intra-orçamentárias do mesmo
+    recorte, com subfunções sem dupla contagem, evolução nos
+    bimestres do exercício e no mesmo bimestre dos exercícios
+    anteriores (valores nominais declarados) e mediana de cidades
+    do mesmo porte sem ranking. Ausência nunca vira zero; sem
+    salário individual, sem juízo de gasto excessivo e sem
+    comparação com limite que a fonte não sustente.
+    """
+    cliente = cliente or cliente_padrao()
+    hoje = hoje or _hoje()
+    cliente.limpar_trilha()
+    if bimestre and not 1 <= bimestre <= 6:
+        return {
+            "erro": "Bimestre fora do intervalo: use de 1 a 6 (ou 0 para o último entregue).",
+            "fonte": montar_fonte(),
+        }
+    if ano and ano > hoje.year:
+        return {
+            "erro": f"Exercício {ano} ainda não começou; o ano corrente é {hoje.year}.",
+            "fonte": montar_fonte(),
+        }
+    if not 1 <= int(anos_evolucao) <= 6:
+        return {
+            "erro": "Anos de evolução fora do intervalo: use de 1 a 6 (padrão 5).",
+            "fonte": montar_fonte(),
+        }
+    anos_evolucao = int(anos_evolucao)
+    if incluir_pares and not 1 <= int(limite_pares) <= 20:
+        return {
+            "erro": "Limite de pares fora do intervalo: use de 1 a 20 (padrão 10).",
+            "fonte": montar_fonte(),
+        }
+    if incluir_pares and _normalizar(abrangencia).replace(" ", "_") not in _ABRANGENCIAS_PORTE:
+        return {
+            "erro": (
+                "Abrangência desconhecida: use 'uf' (mesma UF, padrão), "
+                "'regiao' (mesma região) ou 'brasil' (faixa nacional)."
+            ),
+            "fonte": montar_fonte(),
+        }
+    ente, erro = _resolver_ente(cliente, codigo_ibge, nome, uf)
+    if erro:
+        return erro
+    poder = _nome_poder_legislativo(ente)
+    prep = _preparar_rreo(cliente, ente, ano, bimestre, hoje)
+    metodo = (
+        "Despesa da função Legislativa do RREO Anexo 02 "
+        "(acumulado até o bimestre, exceto intra-orçamentárias) "
+        "do período confirmado no extrato de entregas: liquidada "
+        "em valor absoluto, por habitante com a população do "
+        "próprio relatório e participação sobre a despesa "
+        "liquidada total exceto intra-orçamentárias do mesmo "
+        "anexo e bimestre, sem somar subfunções à função. "
+        "Evolução nos bimestres entregues do exercício "
+        "(acumulados, com incremento dos dois meses só entre "
+        "bimestres consecutivos entregues) e no mesmo bimestre "
+        "dos exercícios anteriores, extrato decidindo ano a ano, "
+        "valores nominais e quebra populacional sinalizada. "
+        "Mediana de cidades do mesmo porte no mesmo exercício e "
+        "bimestre, sem ranking. Função Legislativa não é salário "
+        "individual nem o repasse (duodécimo) do período, e não "
+        "é comparada com o teto constitucional da Câmara, cuja "
+        "base não é este recorte. Mínimos de educação/saúde não "
+        "são citados aqui; quando citados, são só do Anexo 14."
+    )
+    roteiro = [
+        {
+            "ordem": 1,
+            "pergunta": (
+                f"Quanto a função Legislativa liquidou no período, "
+                "por habitante e como fatia da despesa total — e "
+                "o que compõe esse gasto por subfunção?"
+            ),
+            "por_que_perguntar": (
+                "Custo por habitante e participação dão a escala "
+                "antes de qualquer juízo; subfunção mostra onde o "
+                "gasto está classificado, sem dupla contagem."
+            ),
+            "documento_a_pedir": (
+                "RREO Anexo 02 do bimestre e demonstrativo de "
+                "execução da Câmara por natureza de despesa."
+            ),
+            "ponto_a_esclarecer": True,
+        },
+        {
+            "ordem": 2,
+            "pergunta": (
+                "Como esse custo evoluiu nos bimestres do "
+                "exercício e no mesmo bimestre dos anos "
+                "anteriores, em valores nominais — e o que explica "
+                "a variação?"
+            ),
+            "por_que_perguntar": (
+                "Mesmo bimestre separa tendência de sazonalidade; "
+                "valor nominal não desconta inflação e população "
+                "que muda de patamar distorce o por habitante."
+            ),
+            "documento_a_pedir": (
+                "RREO Anexo 02 dos períodos comparados e LOA "
+                "vigente com a dotação da Câmara."
+            ),
+            "ponto_a_esclarecer": True,
+        },
+        {
+            "ordem": 3,
+            "pergunta": (
+                "Comparada a cidades de porte parecido, a função "
+                "Legislativa da cidade está perto da mediana por "
+                "habitante — e que diferenças locais (número de "
+                "vereadores, estrutura, controle externo) explicam "
+                "a distância?"
+            ),
+            "por_que_perguntar": (
+                "Mediana de pares é retrato de comparação com "
+                "denominador declarado, não ranking de Câmaras "
+                "nem prova de gasto excessivo."
+            ),
+            "documento_a_pedir": (
+                "Nota da Câmara sobre estrutura, quadro de pessoal "
+                "e repasses recebidos no período."
+            ),
+            "ponto_a_esclarecer": True,
+        },
+    ]
+    if not prep["situacao"]["entregue"]:
+        resposta = _resposta_nao_entregue(
+            ente, prep, "RREO", cliente, metodo
+        )
+        resposta["titulo"] = f"Quanto custa a {poder} de {ente['nome']}"
+        resposta["poder_legislativo"] = poder
+        resposta["periodo"] = _periodo_comum(prep["ano"], prep["bimestre"])
+        resposta["evolucao"] = []
+        resposta["evolucao_bimestres_do_exercicio"] = []
+        resposta["comparacao_cidades_mesmo_porte"] = {
+            "comparavel": False,
+            "motivos_recusa": [
+                "período não entregue pelo ente: sem número da "
+                "cidade, nenhuma comparação é calculada"
+            ],
+        }
+        resposta["roteiro_audiencia_publica"] = [
+            {
+                "ordem": 1,
+                "pergunta": (
+                    "Quando o relatório deste bimestre será "
+                    "entregue e publicado, para a população saber "
+                    "quanto custa a função Legislativa?"
+                ),
+                "por_que_perguntar": (
+                    "Sem a entrega, não há número oficial do "
+                    "período; ausência não é zero."
+                ),
+                "documento_a_pedir": (
+                    "Extrato de entregas atualizado e cronograma "
+                    "de entrega/publicação do RREO."
+                ),
+                "ponto_a_esclarecer": True,
+            }
+        ]
+        frases, compartilhável, markdown, csv_texto = _textos_camara(
+            resposta
+        )
+        resposta["resumo_em_portugues_comum"] = frases
+        resposta["cartao_compartilhavel"] = compartilhável
+        resposta["custo_markdown"] = markdown
+        resposta["evolucao_csv"] = csv_texto
+        resposta["ressalvas"] = [
+            "Sem entrega registrada no extrato, nenhum número "
+            "fiscal é apresentado; ausência não é zero.",
+            "Dado autodeclarado pelo ente ao SICONFI; não é auditoria.",
+        ]
+        return resposta
+
+    codigo = int(ente["codigo_ibge"])
+    falhas: list[str] = []
+    try:
+        linhas_atual = cliente.rreo(
+            codigo, prep["ano"], prep["bimestre"],
+            prep["tipo_demonstrativo"], anexos.ANEXO_RREO_FUNCAO,
+        )
+    except ErroFonte as exc:
+        linhas_atual = []
+        falhas.append(f"Anexo 02 (função Legislativa) indisponível: {exc}")
+
+    # Evolução anual: mesmo bimestre, exercícios anteriores,
+    # extrato decidindo ano a ano.
+    evolucao: list[dict[str, Any]] = []
+    for ano_evo in range(prep["ano"] - anos_evolucao + 1, prep["ano"] + 1):
+        if ano_evo == prep["ano"]:
+            prep_evo = prep
+            linhas_evo = linhas_atual
+        else:
+            try:
+                prep_evo = _preparar_rreo(
+                    cliente, ente, ano_evo, prep["bimestre"], hoje
+                )
+            except ErroFonte as exc:
+                evolucao.append({
+                    "exercicio": ano_evo,
+                    "bimestre": prep["bimestre"],
+                    "entregue": False,
+                    "situacao": "extrato_indisponivel",
+                    "motivo": f"extrato de entregas indisponível ({exc})",
+                })
+                falhas.append(
+                    f"Evolução de {ano_evo}: extrato indisponível ({exc})."
+                )
+                continue
+            if not prep_evo["situacao"]["entregue"]:
+                evolucao.append({
+                    "exercicio": ano_evo,
+                    "bimestre": prep["bimestre"],
+                    "entregue": False,
+                    "situacao": prep_evo["situacao"]["situacao"],
+                    "tipo_demonstrativo": prep_evo["tipo_demonstrativo"],
+                    "motivo": (
+                        "RREO deste bimestre não consta no extrato "
+                        "de entregas: ausência não é zero e o ponto "
+                        "fica fora da série"
+                    ),
+                })
+                continue
+            try:
+                linhas_evo = cliente.rreo(
+                    codigo, ano_evo, prep["bimestre"],
+                    prep_evo["tipo_demonstrativo"],
+                    anexos.ANEXO_RREO_FUNCAO,
+                )
+            except ErroFonte as exc:
+                evolucao.append({
+                    "exercicio": ano_evo,
+                    "bimestre": prep["bimestre"],
+                    "entregue": True,
+                    "situacao": prep_evo["situacao"]["situacao"],
+                    "motivo": f"Anexo 02 indisponível na fonte ({exc})",
+                })
+                falhas.append(
+                    f"Evolução de {ano_evo}: Anexo 02 indisponível ({exc})."
+                )
+                continue
+        alertas_pop: list[str] = []
+        pop_evo, _origem_evo = _populacao_das_linhas(
+            linhas_evo, ente, ano_evo, alertas_pop
+        )
+        custo_evo = _extrair_legislativa(linhas_evo, pop_evo)
+        ponto: dict[str, Any] = {
+            "exercicio": ano_evo,
+            "bimestre": prep["bimestre"],
+            "entregue": True,
+            "situacao": prep_evo["situacao"]["situacao"],
+            "tipo_demonstrativo": prep_evo["tipo_demonstrativo"],
+            "simplificado": prep_evo["simplificado"],
+            "populacao": pop_evo,
+            "disponivel": custo_evo["disponivel"],
+            "liquidada": custo_evo.get("liquidada"),
+            "por_habitante": custo_evo.get("por_habitante"),
+            "percentual_do_total_liquidada_exceto_intra": custo_evo.get(
+                "percentual_do_total_liquidada_exceto_intra"
+            ),
+            "total_liquidada_exceto_intra": custo_evo.get(
+                "total_liquidada_exceto_intra"
+            ),
+        }
+        if not custo_evo["disponivel"]:
+            ponto["motivo"] = custo_evo["motivo_indisponivel"]
+        evolucao.append(ponto)
+    anterior: dict[str, Any] | None = None
+    for ponto in evolucao:
+        if not ponto.get("entregue") or not ponto.get("disponivel"):
+            continue
+        if anterior is not None:
+            ponto["exercicio_anterior_comparado"] = anterior["exercicio"]
+            ponto["variacao_liquidada_percentual_nominal_vs_anterior"] = (
+                _diferenca_percentual(
+                    ponto.get("liquidada"), anterior.get("liquidada")
+                )
+            )
+            ponto["variacao_por_habitante_percentual_vs_anterior"] = (
+                _diferenca_percentual(
+                    ponto.get("por_habitante"),
+                    anterior.get("por_habitante"),
+                )
+            )
+            atual_pct = ponto.get(
+                "percentual_do_total_liquidada_exceto_intra"
+            )
+            anterior_pct = anterior.get(
+                "percentual_do_total_liquidada_exceto_intra"
+            )
+            ponto["variacao_participacao_pontos_percentuais_vs_anterior"] = (
+                round(atual_pct - anterior_pct, 2)
+                if atual_pct is not None and anterior_pct is not None
+                else None
+            )
+            pop_atual, pop_anterior = (
+                ponto.get("populacao"),
+                anterior.get("populacao"),
+            )
+            if pop_atual and pop_anterior:
+                mudanca = round(
+                    100.0 * (pop_atual - pop_anterior) / pop_anterior, 2
+                )
+                ponto["variacao_populacao_percentual_vs_anterior"] = mudanca
+                if abs(mudanca) > 5:
+                    ponto["quebra_populacional_suspeita"] = True
+        anterior = ponto
+
+    # Evolução dentro do exercício: acumulados até cada bimestre
+    # entregue, incremento só entre consecutivos entregues.
+    bimestres: list[dict[str, Any]] = []
+    for bimestre_b in range(1, prep["bimestre"] + 1):
+        if bimestre_b == prep["bimestre"]:
+            linhas_b = linhas_atual
+            entregue_b = True
+            situacao_b = prep["situacao"]["situacao"]
+        elif bimestre_b in prep["periodos_entregues"]:
+            entregue_b = True
+            situacao_b = "entregue"
+            try:
+                linhas_b = cliente.rreo(
+                    codigo, prep["ano"], bimestre_b,
+                    prep["tipo_demonstrativo"],
+                    anexos.ANEXO_RREO_FUNCAO,
+                )
+            except ErroFonte as exc:
+                linhas_b = []
+                falhas.append(
+                    f"Bimestre {bimestre_b} do exercício: Anexo 02 "
+                    f"indisponível ({exc})."
+                )
+        else:
+            bimestres.append({
+                "exercicio": prep["ano"],
+                "bimestre": bimestre_b,
+                "entregue": False,
+                "situacao": _situacao_periodo(
+                    None, prep["ano"], "B", bimestre_b, "RREO", hoje
+                )["situacao"],
+                "motivo": (
+                    "RREO deste bimestre não consta no extrato de "
+                    "entregas: ausência não é zero e nenhum "
+                    "incremento é calculado sobre ele"
+                ),
+            })
+            continue
+        alertas_pop_b: list[str] = []
+        pop_b, _origem_b = _populacao_das_linhas(
+            linhas_b, ente, prep["ano"], alertas_pop_b
+        )
+        custo_b = _extrair_legislativa(linhas_b, pop_b)
+        ponto_b: dict[str, Any] = {
+            "exercicio": prep["ano"],
+            "bimestre": bimestre_b,
+            "entregue": entregue_b,
+            "situacao": situacao_b,
+            "acumulado": (
+                "acumulado de janeiro até este bimestre, não o "
+                "gasto isolado dos dois meses"
+            ),
+            "populacao": pop_b,
+            "disponivel": custo_b["disponivel"],
+            "liquidada_acumulada": custo_b.get("liquidada"),
+            "por_habitante_acumulado": custo_b.get("por_habitante"),
+            "percentual_do_total_liquidada_exceto_intra": custo_b.get(
+                "percentual_do_total_liquidada_exceto_intra"
+            ),
+        }
+        if not custo_b["disponivel"]:
+            ponto_b["motivo"] = custo_b["motivo_indisponivel"]
+        bimestres.append(ponto_b)
+    for indice, ponto_b in enumerate(bimestres):
+        if indice == 0:
+            ponto_b["incremento_liquidada_no_bimestre"] = None
+            ponto_b["motivo_incremento_indisponivel"] = (
+                "no 1º bimestre o acumulado já é o fluxo de "
+                "janeiro a fevereiro"
+            )
+            continue
+        anterior_b = bimestres[indice - 1]
+        if (
+            ponto_b.get("entregue")
+            and ponto_b.get("disponivel")
+            and anterior_b.get("entregue")
+            and anterior_b.get("disponivel")
+            and anterior_b.get("bimestre") == ponto_b["bimestre"] - 1
+        ):
+            ponto_b["incremento_liquidada_no_bimestre"] = round(
+                ponto_b["liquidada_acumulada"]
+                - anterior_b["liquidada_acumulada"],
+                2,
+            )
+            ponto_b["leitura_incremento"] = (
+                "Acumulado até este bimestre menos acumulado até "
+                "o anterior, no mesmo exercício: fluxo dos dois "
+                "meses segundo os relatórios vigentes; "
+                "retificação de qualquer um dos dois muda este "
+                "número e incremento negativo pode ser ajuste, "
+                "não devolução."
+            )
+        else:
+            ponto_b["incremento_liquidada_no_bimestre"] = None
+            ponto_b["motivo_incremento_indisponivel"] = (
+                "incremento exige os dois bimestres consecutivos "
+                "entregues e com a função presente; ausência "
+                "nunca vira zero"
+            )
+
+    comparacao: dict[str, Any]
+    if incluir_pares:
+        comparacao = _comparacao_camara(
+            cliente, ente, prep["ano"], prep["bimestre"],
+            abrangencia, int(limite_pares), hoje, falhas,
+        )
+    else:
+        comparacao = {
+            "comparavel": False,
+            "motivos_recusa": [
+                "comparação com cidades parecidas não pedida "
+                "(incluir_pares=False)"
+            ],
+        }
+
+    periodo_nome = f"{prep['bimestre']}º bimestre de {prep['ano']}"
+    resposta = _base_resposta(
+        ente, prep, cliente, metodo, periodo_nome, falhas
+    )
+    alertas: list[str] = resposta["alertas"]
+    resposta["bimestre"] = prep["bimestre"]
+    resposta["periodo"] = _periodo_comum(prep["ano"], prep["bimestre"])
+    resposta["tipo_demonstrativo"] = prep["tipo_demonstrativo"]
+    resposta["titulo"] = f"Quanto custa a {poder} de {ente['nome']}"
+    resposta["poder_legislativo"] = poder
+    resposta["execucao_em_andamento"] = (
+        prep["ano"] == hoje.year and prep["bimestre"] < 6
+    )
+    if resposta["execucao_em_andamento"]:
+        alertas.append(
+            "Exercício em andamento: valores acumulados até o "
+            "bimestre, não o custo final do ano."
+        )
+    populacao, populacao_origem = _populacao_das_linhas(
+        linhas_atual, ente, prep["ano"], alertas
+    )
+    resposta["populacao"] = populacao
+    resposta["populacao_origem"] = populacao_origem
+    custo = _extrair_legislativa(linhas_atual, populacao)
+    resposta["custo_legislativa"] = custo
+    resposta["base"] = (
+        f"acumulado até o {prep['bimestre']}º bimestre de "
+        f"{prep['ano']}, exceto despesas intra-orçamentárias "
+        "(RREO Anexo 02)"
+    )
+    resposta["denominador"] = {
+        "populacao": populacao,
+        "populacao_origem": populacao_origem,
+        "total_liquidada_exceto_intra": custo.get(
+            "total_liquidada_exceto_intra"
+        ),
+        "formula": (
+            "por_habitante = liquidada da função Legislativa ÷ "
+            "população do próprio relatório; percentual = 100 × "
+            "liquidada da função ÷ despesa liquidada total "
+            "exceto intra-orçamentárias do mesmo Anexo 02"
+        ),
+    }
+    resposta["resumo"] = {
+        "liquidada": custo.get("liquidada"),
+        "por_habitante": custo.get("por_habitante"),
+        "percentual_do_total_liquidada_exceto_intra": custo.get(
+            "percentual_do_total_liquidada_exceto_intra"
+        ),
+        "total_liquidada_exceto_intra": custo.get(
+            "total_liquidada_exceto_intra"
+        ),
+        "total_liquidada_por_habitante": custo.get(
+            "total_liquidada_por_habitante"
+        ),
+    }
+    resposta["evolucao"] = evolucao
+    resposta["evolucao_bimestres_do_exercicio"] = bimestres
+    resposta["comparacao_cidades_mesmo_porte"] = comparacao
+    resposta["roteiro_audiencia_publica"] = roteiro
+    resposta["ressalvas"] = [
+        "Dado autodeclarado pelo ente ao SICONFI; não é "
+        "auditoria e divergência não é prova de irregularidade.",
+        "Função Legislativa é classificação do gasto do ente "
+        "consolidado: não é salário individual de vereador, não "
+        "separa gabinete e não é o repasse (duodécimo) do "
+        "período.",
+        "Não há comparação com o teto constitucional da Câmara "
+        "aqui: a base desse limite não é o recorte do Anexo 02 "
+        "e nenhum percentual de teto é inventado.",
+        "Valores acumulados até o bimestre e evolução em "
+        "valores nominais, sem correção monetária; custo por "
+        "habitante maior ou menor não mede qualidade do "
+        "trabalho legislativo e cidade pequena carrega custo "
+        "fixo de estrutura sobre menos habitantes.",
+        "Mediana de pares pareia só por população, no mesmo "
+        "exercício e bimestre; não é ranking de Câmaras.",
+    ]
+    if any(p.get("quebra_populacional_suspeita") for p in evolucao):
+        alertas.append(
+            "A população declarada muda de patamar entre "
+            "exercícios da série (efeito censo ou revisão): o "
+            "por habitante salta mesmo sem o gasto mudar; "
+            "compare com essa quebra declarada."
+        )
+    if not custo["disponivel"]:
+        alertas.append(
+            "Função Legislativa indisponível neste recorte: "
+            + custo["motivo_indisponivel"]
+            + "."
+        )
+    motivos_parcial: list[str] = list(falhas)
+    if not custo["disponivel"]:
+        motivos_parcial.append(
+            "custo da função Legislativa indisponível no recorte"
+        )
+    else:
+        if custo.get("por_habitante") is None:
+            motivos_parcial.append(
+                "custo por habitante recusado sem população confiável"
+            )
+        if (
+            custo.get("percentual_do_total_liquidada_exceto_intra")
+            is None
+        ):
+            motivos_parcial.append(
+                "participação na despesa total recusada sem "
+                "denominador comparável"
+            )
+    if any(
+        not p.get("entregue") or not p.get("disponivel")
+        for p in evolucao
+    ):
+        motivos_parcial.append(
+            "evolução com exercício ausente ou indisponível"
+        )
+    if any(
+        not p.get("entregue") or not p.get("disponivel")
+        for p in bimestres
+    ):
+        motivos_parcial.append(
+            "evolução do exercício com bimestre ausente ou "
+            "função indisponível"
+        )
+    if incluir_pares and ente["esfera"] == "M" and not comparacao["comparavel"]:
+        motivos_parcial.append(
+            "comparação com cidades do mesmo porte recusada ou "
+            "indisponível"
+        )
+    motivos_parcial = list(dict.fromkeys(motivos_parcial))
+    if motivos_parcial:
+        resposta["parcial"] = True
+        resposta["parcial_motivos"] = motivos_parcial
+    if falhas:
+        resposta["falhas_parciais"] = falhas
+    frases, compartilhável, markdown, csv_texto = _textos_camara(resposta)
+    resposta["resumo_em_portugues_comum"] = frases
+    resposta["cartao_compartilhavel"] = compartilhável
+    resposta["custo_markdown"] = markdown
+    resposta["evolucao_csv"] = csv_texto
     return resposta
 
 
@@ -12923,7 +14008,14 @@ def cobertura_e_metodologia() -> dict[str, Any]:
     return {
         "estado_do_projeto": (
             "Versão 0.16.0 (01/01/2027) com vinte e uma "
-            "ferramentas: de_onde_vem_cada_real (issue #19), "
+            "ferramentas publicadas; na main, ainda sem release, "
+            "custo_da_camara_cidade (issue #16), vigésima segunda "
+            "ferramenta, e o painel visual da cidade (MCP App, "
+            "issue #18) para cartao_do_cidadao, "
+            "o_que_mudou_no_bimestre e custo_da_camara_cidade, "
+            "com fallback textual completo e limitação declarada "
+            "de ainda não provado em cliente MCP Apps real. "
+            "Publicadas: de_onde_vem_cada_real (issue #19), "
             "vigésima primeira ferramenta, coberta por testes "
             "offline e conferida contra a API real em 01/01/2027 "
             "(Vitória/ES e Serra da Saudade/MG, 2026/5º bimestre, "
@@ -12990,6 +14082,7 @@ def cobertura_e_metodologia() -> dict[str, Any]:
             "o_que_mudou_no_bimestre",
             "simulador_orcamento_cidadao",
             "de_onde_vem_cada_real",
+            "custo_da_camara_cidade",
             "cobertura_e_metodologia",
         ],
         "fonte": montar_fonte(
@@ -13059,6 +14152,8 @@ def cobertura_e_metodologia() -> dict[str, Any]:
             "O que mudou no bimestre compara o bimestre entregue com o anterior e com o mesmo bimestre do ano anterior (RREO Anexos 01, 02 e 14; RGF Anexo 06 mais recente encerrado até o fim do bimestre), com os eventos de entrega, atraso frente ao prazo de referência declarado e retificação do extrato decidindo o estado antes de qualquer número. Valores acumulados de janeiro até o bimestre; incremento dos dois meses só dentro do mesmo exercício; no 1º bimestre a comparação com o fechamento do ano anterior é recusada por recorte não comparável. Percentual omitido com base zero, negativa ou ausente; mínimos (só Anexo 14) e limites variam em pontos percentuais; comparação com o ano anterior em valores nominais. Mediana de cidades do mesmo porte só no bimestre atual, com custo de chamadas declarado e sem ranking. Linha do tempo em Markdown citável, cartão compartilhável com fonte autodeclarada e links da vitrine e do projeto, e roteiro bimestral de controle social ligado à pauta de audiência; variação é fato a perguntar, ausência nunca vira zero nem 'sem mudança'.",
             "Simulador cidadão do orçamento move pontos percentuais da participação de cada função na despesa liquidada exceto intra-orçamentárias do bimestre entregue (RREO Anexo 02, extrato decidindo), somando zero, e devolve envelope em reais e por habitante com população do próprio relatório. Mínimos de educação/saúde só do Anexo 14: efeito estimado sobre a base implícita do anexo (valor apurado sobre o percentual aplicado declarado) na premissa declarada de que cada real movido na função conta integralmente para o mínimo — conservadora na redução, teto otimista no reforço; hipótese que fecha o exercício (6º bimestre) abaixo do mínimo é recusada com motivo, sem número maquiado, e em bimestre intermediário sai como acompanhamento com compensação estimada sobre a base atual. FUNDEB não é verificável a partir da função Educação. Limites da LRF do RGF Anexo 06 mais recente encerrado até o fim do bimestre, com efeito indeterminado declarado (função não determina natureza da despesa). Base não comparável (Anexo 02 vazio, total ausente/não positivo, soma das funções divergindo do total, função pedida sem registro) recusa sem número no lugar; cartão compartilhável rotulado como simulação hipotética sobre dado autodeclarado, roteiro para audiência pública e exportação Markdown/CSV. Não é proposta oficial, previsão de arrecadação nem recomendação de gestão ou voto.",
             "De onde vem cada real compõe a receita do RREO Anexo 01 (acumulado até o bimestre, exceto intra-orçamentárias, extrato decidindo) em fatias de cada R$ 100 por natureza — receita própria e outras correntes, transferências correntes, transferências de capital e demais receitas de capital — sem dupla contagem, com denominador e fórmula declarados, resíduo para fechar 100 declarado sem dono quando há grupo sem registro ou divergência, e por habitante com a população do próprio relatório. Detalhe IPTU/ISS/ITBI/IRRF e FPM/ICMS/IPVA/FUNDEB dos últimos 12 meses (Anexo 03) em base separada; FUNDEB é origem mista vinculada à educação e transferência de saúde não é detalhada nas linhas provadas. Evolução no mesmo bimestre dos exercícios anteriores, extrato ano a ano, valores nominais, variação em pontos percentuais e quebra populacional sinalizada; mediana de cidades do mesmo porte no mesmo exercício e bimestre, sem ranking. Mínimos só do Anexo 14 quando citados.",
+            "Quanto custa a Câmara usa a função Legislativa do RREO Anexo 02 (acumulado até o bimestre, exceto intra-orçamentárias, extrato decidindo): liquidada por habitante com a população do próprio relatório, participação na despesa liquidada total exceto intra do mesmo recorte, subfunções sem somar à função, evolução nos bimestres do exercício e no mesmo bimestre dos exercícios anteriores em valores nominais, e mediana de cidades do mesmo porte sem ranking. Não é salário individual de vereador, não é o repasse (duodécimo) do período e não é comparado com o teto constitucional da Câmara, cuja base não é este recorte; ausência nunca vira zero.",
+            "Painel visual da cidade (MCP App) é recurso ui:// autocontido ligado a cartao_do_cidadao, o_que_mudou_no_bimestre e custo_da_camara_cidade: exibe os mesmos campos da resposta textual, com fonte, período, denominadores, mínimos só do Anexo 14, parcialidade e estado vazio honesto, sem cálculo novo, sem recurso externo e sem rastreamento; sem suporte a MCP Apps, a resposta textual continua completa. Ainda não provado em cliente MCP Apps real.",
             "Cache longo por endpoint (dado bimestral), erro e vazio nunca cacheados; SICONFI_CACHE_SEGUNDOS=0 desliga.",
         ],
         "limitacoes": [

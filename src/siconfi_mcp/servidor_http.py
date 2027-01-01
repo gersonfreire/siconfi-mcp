@@ -482,6 +482,7 @@ FERRAMENTAS_DEMONSTRACAO = frozenset(
         "o_que_mudou_no_bimestre",
         "simulador_orcamento_cidadao",
         "de_onde_vem_cada_real",
+        "custo_da_camara_cidade",
         "cobertura_e_metodologia",
     }
 )

@@ -5,6 +5,52 @@ segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o
 versionamento é o [SemVer](https://semver.org/lang/pt-BR/): recurso visível
 novo sobe a minor, correção e documentação sobem a patch.
 
+## [Não lançado]
+
+### Adicionado
+
+- `custo_da_camara_cidade` (issue #16): quanto custa a Câmara da
+  minha cidade — despesa liquidada da função Legislativa do
+  bimestre entregue (RREO Anexo 02, extrato de entregas decidindo)
+  por habitante (população do próprio relatório) e como fatia da
+  despesa liquidada exceto intra-orçamentárias do mesmo recorte,
+  com subfunções sem dupla contagem, evolução nos bimestres do
+  exercício (acumulados, incremento só entre consecutivos
+  entregues) e no mesmo bimestre dos exercícios anteriores
+  (valores nominais, quebra populacional sinalizada) e mediana de
+  cidades do mesmo porte sem ranking (novos indicadores
+  `legislativa_por_habitante` e `legislativa_percentual_despesa`
+  em `cidades_do_mesmo_porte`, com denominador declarado e
+  excluídos nomeados). Cartão compartilhável de até 700
+  caracteres, roteiro de perguntas para audiência/Câmara com
+  documento a pedir, CSV da evolução, exportação Markdown/CSV e o
+  roteiro `quanto_custa_a_camara_da_minha_cidade`; liberada também
+  no modo demonstração somente leitura, com teto de anos de
+  evolução e de pares. Ausência nunca vira zero, simplificado e
+  retificação declarados, mínimos só do Anexo 14 quando citados;
+  sem salário individual de vereador, sem ranking de Câmaras, sem
+  juízo de gasto excessivo e sem comparação com o teto
+  constitucional da Câmara, cuja base não é este recorte. Testes
+  offline de entrega ausente, função ausente, sem denominador e
+  sem população; conferida contra a API real em 01/01/2027
+  (Vitória/ES e Serra da Saudade/MG no simplificado, 2026/5º
+  bimestre, sem pares, e Vitória com 5 pares do mesmo porte).
+- Painel visual da cidade (MCP App, issue #18): recurso `ui://`
+  autocontido, sem recurso externo nem rastreamento, ligado a
+  `cartao_do_cidadao`, `o_que_mudou_no_bimestre` e
+  `custo_da_camara_cidade` por `_meta.ui.resourceUri`, replicando
+  o padrão do Preço na Bomba. Seletores de cidade/UF, ano e
+  bimestre chamam as próprias ferramentas; o painel exibe os
+  mesmos campos da resposta textual (receita, saúde/educação por
+  habitante, mínimos só do Anexo 14, mediana de pares com
+  denominador, função Legislativa por habitante), com fonte,
+  período, população, parcialidade, estado vazio honesto para
+  período não entregue, acessível e com copiar do cartão textual
+  exato. Fallback textual completo: sem suporte a MCP Apps, a
+  resposta em texto continua íntegra e testada. Testes offline de
+  registro, documento e renderização; ainda não provado em
+  cliente MCP Apps real.
+
 ## [0.16.0] - 2027-01-01
 
 ### Adicionado

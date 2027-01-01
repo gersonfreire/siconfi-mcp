@@ -21,7 +21,9 @@ implementados — ver "Já feito" (13 e 14 na 0.9.0, 15 na 0.10.0 e
 16 na 0.11.0, 29/12/2026; 17 na 0.12.0 e 18 na 0.13.0,
 30/12/2026; 19 na 0.14.0 e 20 na 0.15.0, 31/12/2026, este com
 código pronto e nada hospedado ainda; 21 na 0.16.0,
-01/01/2027). Recurso pago, se um dia
+01/01/2027). Na main, ainda sem release: 22 (quanto custa a
+Câmara da minha cidade, issue #16) e 23 (painel visual da cidade
+MCP App, issue #18) — ver "Já feito". Recurso pago, se um dia
 existir, é decisão nova e entra aqui como item próprio; o modo
 local/stdio segue gratuito e completo.
 
@@ -324,6 +326,35 @@ local/stdio segue gratuito e completo.
   e sem denominador; conferida contra a API real em 01/01/2027
   (Vitória/ES e Serra da Saudade/MG, 2026/5º bimestre, sem
   pares). Valor 5/5, complexidade 3/5.
+- **22. Quanto custa a Câmara da minha cidade**
+  ([#16](https://github.com/gersonfreire/siconfi-mcp/issues/16)) —
+  na main, ainda sem release (01/01/2027):
+  `custo_da_camara_cidade` põe a despesa liquidada da função
+  Legislativa do bimestre entregue (RREO Anexo 02, extrato
+  decidindo) por habitante e como fatia da despesa liquidada
+  exceto intra-orçamentárias, com subfunções sem dupla contagem,
+  evolução nos bimestres do exercício e no mesmo bimestre dos
+  exercícios anteriores em valores nominais, e mediana de cidades
+  do mesmo porte sem ranking (indicadores novos em
+  `cidades_do_mesmo_porte`), cartão de até 700 caracteres,
+  roteiro para audiência/Câmara e exportação Markdown/CSV.
+  Ausência nunca vira zero; sem salário individual, sem ranking
+  de Câmaras e sem comparação com teto constitucional que a
+  fonte não sustenta. Testes offline e conferência contra a API
+  real em 01/01/2027 (Vitória/ES e Serra da Saudade/MG,
+  2026/5º bimestre). Valor 5/5, complexidade 3/5.
+- **23. Painel visual da cidade (MCP App) com fallback textual**
+  ([#18](https://github.com/gersonfreire/siconfi-mcp/issues/18)) —
+  na main, ainda sem release (01/01/2027): recurso `ui://`
+  autocontido, sem recurso externo nem rastreamento, ligado a
+  `cartao_do_cidadao`, `o_que_mudou_no_bimestre` e
+  `custo_da_camara_cidade`, replicando o padrão do Preço na
+  Bomba. Seletores de cidade/UF, ano e bimestre; mesmos números
+  da resposta textual, com fonte, período, denominadores,
+  mínimos só do Anexo 14, parcialidade, estado vazio honesto e
+  copiar do cartão textual exato. Fallback textual completo e
+  testado; ainda não provado em cliente MCP Apps real.
+  Valor 4/5, complexidade 3/5.
 - **Estrutura inicial do repositório** — READMEs PT/EN com pedido de estrela e
   seção “Projetos irmãos” citando os quatro projetos, este roadmap, changelog,
   segurança, suporte, licença MIT, `pyproject.toml`, `server.json`, servidor

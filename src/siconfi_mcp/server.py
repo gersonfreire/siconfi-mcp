@@ -7,7 +7,9 @@ validação da fonte, mais `comparar_cidades`,
 `projecao_fechamento_exercicio`, `credibilidade_do_orcamento`,
 `cartao_do_cidadao`, `para_onde_foi_meu_iptu`,
 `pauta_audiencia_publica`, `o_que_mudou_no_bimestre`,
-`simulador_orcamento_cidadao` e `de_onde_vem_cada_real`. A lógica vive em
+`simulador_orcamento_cidadao`, `de_onde_vem_cada_real` e
+`custo_da_camara_cidade`, com painel visual (MCP App) do cartão, do
+bimestre e da Câmara. A lógica vive em
 `consultas.py`; aqui ficam só as descrições, o envelope de
 exportação/pedido de estrela e os transportes: stdio (padrão, clientes
 locais) e HTTP protegido opcional (`servidor_http.py`, com token por
@@ -25,7 +27,7 @@ from typing import Any
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-from . import __version__, consultas, exportacao, servidor_http
+from . import __version__, consultas, exportacao, painel, servidor_http
 from .cliente import ErroFonte
 from .config import Config
 from .fonte import montar_fonte
@@ -162,6 +164,26 @@ Como usar:
   e o roteiro_audiencia_publica para levar as perguntas à
   audiência. Dependência de transferências é fato estrutural,
   não acusação.
+- Para "quanto custa a Câmara da minha cidade", use
+  custo_da_camara_cidade: função Legislativa liquidada por
+  habitante (população do próprio relatório) e como fatia da
+  despesa liquidada exceto intra-orçamentárias do mesmo Anexo 02,
+  com subfunções sem dupla contagem, evolução nos bimestres do
+  exercício e no mesmo bimestre de anos anteriores (valores
+  nominais) e mediana de cidades do mesmo porte sem ranking.
+  Apresente com fonte, período e denominadores, o
+  cartao_compartilhavel (até 700 caracteres) para divulgar e o
+  roteiro_audiencia_publica para as perguntas. Função Legislativa
+  não é salário individual de vereador nem o repasse do período, e
+  não é comparada com teto constitucional nesta ferramenta;
+  ausência nunca vira zero e mediana não é ranking de Câmaras.
+- cartao_do_cidadao, o_que_mudou_no_bimestre e
+  custo_da_camara_cidade mostram um painel visual interativo na
+  conversa (seletores de cidade/UF, ano e bimestre) em clientes
+  com suporte a MCP Apps, com os mesmos números, fonte, período,
+  denominadores e limites da resposta textual. Sem suporte ao
+  painel, a resposta textual continua completa; apresente-a como
+  sempre, sem prometer o painel.
 - O dado é autodeclarado pelo ente ao SICONFI, não auditoria. Empenhado,
   liquidado e pago são etapas distintas; empenhado nunca é chamado de pago.
   Superávit de execução não é lucro e divergência entre anexos não é prova
@@ -644,6 +666,7 @@ def credibilidade_do_orcamento(
 
 @mcp.tool(
     annotations=LEITURA,
+    meta=painel.META_FERRAMENTA_PAINEL,
     description=(
         "Cartão do cidadão: o orçamento em linguagem simples numa "
         "resposta só — quanto arrecadou, saúde e educação por "
@@ -719,6 +742,7 @@ def pauta_audiencia_publica(
 
 @mcp.tool(
     annotations=LEITURA,
+    meta=painel.META_FERRAMENTA_PAINEL,
     description=(
         "O que mudou no bimestre: linha do tempo fiscal citável do "
         "bimestre entregue contra o anterior e o mesmo bimestre do "
@@ -795,6 +819,34 @@ def de_onde_vem_cada_real(
 
 @mcp.tool(
     annotations=LEITURA,
+    meta=painel.META_FERRAMENTA_PAINEL,
+    description=(
+        "Quanto custa a Câmara da minha cidade: função Legislativa "
+        "liquidada por habitante e como fatia da despesa liquidada "
+        "exceto intra-orçamentárias do bimestre entregue (Anexo 02), "
+        "com subfunções, evolução por bimestre/ano e mediana de "
+        "cidades do mesmo porte sem ranking. Cartão de até 700 "
+        "caracteres e painel visual em clientes MCP Apps. Aceita "
+        "formato='markdown' ou 'csv'."
+    ),
+)
+@_com_formato("custo_da_camara_cidade")
+def custo_da_camara_cidade(
+    codigo_ibge: str = "", nome: str = "", uf: str = "",
+    ano: int = 0, bimestre: int = 0, anos_evolucao: int = 5,
+    incluir_pares: bool = True, abrangencia: str = "uf",
+    limite_pares: int = 10,
+) -> dict[str, Any]:
+    return consultas.custo_da_camara_cidade(
+        codigo_ibge=codigo_ibge, nome=nome, uf=uf, ano=ano,
+        bimestre=bimestre, anos_evolucao=anos_evolucao,
+        incluir_pares=incluir_pares, abrangencia=abrangencia,
+        limite_pares=limite_pares,
+    )
+
+
+@mcp.tool(
+    annotations=LEITURA,
     description=(
         "O que a fonte cobre e como este servidor trabalha: entes e relatórios "
         "do SICONFI (RREO, RGF, DCA, extrato de entregas), frescor, método do "
@@ -806,6 +858,30 @@ def de_onde_vem_cada_real(
 @_com_formato("cobertura_e_metodologia")
 def cobertura_e_metodologia() -> dict[str, Any]:
     return consultas.cobertura_e_metodologia()
+
+
+# ------------------------------------------------- painel visual (MCP App)
+
+
+@mcp.resource(
+    painel.URI_PAINEL,
+    name="cidade_fiscal_visual",
+    title="Painel visual da cidade fiscal",
+    description=(
+        "Painel interativo do cartão do cidadão, do que mudou no "
+        "bimestre e de quanto custa a Câmara (MCP Apps): seletores "
+        "de cidade/UF, ano e bimestre, receita, saúde/educação por "
+        "habitante, mínimos só do Anexo 14, mediana de pares e "
+        "função Legislativa por habitante, com fonte, período, "
+        "denominadores, parcialidade e botão de copiar o cartão "
+        "textual. Lê os mesmos números das ferramentas; sem "
+        "suporte ao painel, a resposta textual continua completa."
+    ),
+    mime_type=painel.MIME_PAINEL,
+    meta=painel.META_RECURSO_PAINEL,
+)
+def painel_cidade_fiscal() -> str:
+    return painel.html_painel(__version__)
 
 
 # ---------------------------------------------------------------- roteiros
@@ -1076,6 +1152,36 @@ def roteiro_cada_real(cidade: str, uf: str = "") -> str:
         "roteiro_audiencia_publica e a pauta_audiencia_publica do "
         "mesmo ente e bimestre. Dependência de transferências é "
         "fato estrutural, sem linguagem acusatória."
+    )
+
+
+@mcp.prompt(
+    name="quanto_custa_a_camara_da_minha_cidade",
+    title="Quanto custa a Câmara da minha cidade",
+    description="Função Legislativa por habitante, fatia da despesa, evolução e mediana de cidades parecidas, sem ranking.",
+)
+def roteiro_camara(cidade: str, uf: str = "") -> str:
+    onde = f"{cidade}, {uf}" if uf else cidade
+    return (
+        f"Para saber quanto custa a Câmara de {onde}: resolva o "
+        "ente com buscar_ente (ambíguo devolve candidatos, nunca "
+        "escolha sozinho) e chame custo_da_camara_cidade pelo "
+        "código IBGE, sem ano/bimestre para valer o último "
+        "período entregue. Apresente a função Legislativa "
+        "liquidada em valor, por habitante com a população do "
+        "relatório e como fatia da despesa liquidada exceto "
+        "intra-orçamentárias, as subfunções sem somá-las à "
+        "função, a evolução nos bimestres do exercício e no "
+        "mesmo bimestre de anos anteriores em valores nominais "
+        "e a mediana de cidades do mesmo porte com o "
+        "denominador — mediana não é ranking de Câmaras. "
+        "Função Legislativa não é salário individual de "
+        "vereador nem o repasse do período, e não é comparada "
+        "com teto constitucional nesta ferramenta; ausência "
+        "nunca vira zero. Para compartilhar, use o "
+        "cartao_compartilhavel como veio; para a audiência, o "
+        "roteiro_audiencia_publica e a pauta_audiencia_publica "
+        "do mesmo ente e bimestre, sem linguagem acusatória."
     )
 
 
