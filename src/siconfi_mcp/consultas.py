@@ -6,8 +6,8 @@ Oito ferramentas do MVP sobre o mapa anexo × pergunta provado no spike
 `dinheiro_federal_na_cidade`, `cidades_do_mesmo_porte`,
 `projecao_fechamento_exercicio`, `credibilidade_do_orcamento`,
 `cartao_do_cidadao`, `para_onde_foi_meu_iptu`,
-`pauta_audiencia_publica`, `o_que_mudou_no_bimestre` e
-`simulador_orcamento_cidadao`:
+`pauta_audiencia_publica`, `o_que_mudou_no_bimestre`,
+`simulador_orcamento_cidadao` e `de_onde_vem_cada_real`:
 comparação lado a lado, quanto da receita vem de transferências, o
 ranking dos municípios de uma UF com denominador declarado, o dinheiro
 federal declarado pelo ente, os pares automáticos de população próxima
@@ -18,7 +18,8 @@ resposta só, a calculadora estimada do IPTU (repartição proporcional
 declarada, nunca rastreio do imposto), a pauta de audiência pública,
 a linha do tempo fiscal bimestral e o simulador cidadão do
 orçamento (hipótese de remanejamento entre funções, com recusa
-quando fecha o exercício abaixo do mínimo do Anexo 14), sempre com percentual, diferença, distância a
+quando fecha o exercício abaixo do mínimo do Anexo 14) e a
+composição de cada R$ 100 de receita, sempre com percentual, diferença, distância a
 limite ou posição só quando os recortes são comparáveis — e, na
 projeção e na credibilidade, sem misturar bases (previsão/dotação
 inicial da LOA nunca se mistura com a atualizada).
@@ -6154,6 +6155,1105 @@ def credibilidade_do_orcamento(
     return resposta
 
 
+# --------------------------------------- de onde vem cada real da cidade
+#
+# Composição da receita em linguagem de bolso (issue #19): de cada
+# R$ 100 de receita exceto intra-orçamentárias, quanto a própria
+# cidade arrecadou e quanto veio de transferências, sem dupla
+# contagem — as fatias são os grupos do Anexo 01, que somam o
+# denominador quando todos constam; grupo sem registro recusa a
+# fatia afetada e o resíduo para fechar 100 é declarado sem dono,
+# nunca atribuído por chute. O detalhe IPTU/ISS/FPM/ICMS/FUNDEB é
+# dos últimos 12 meses (Anexo 03), base separada e declarada.
+# Evolução no mesmo bimestre de exercícios anteriores (extrato
+# decidindo ano a ano) e mediana de cidades do mesmo porte sem
+# ranking. Dependência de transferências é fato estrutural, não
+# acusação: FPM/ICMS são repartição constitucional e o FUNDEB é
+# redistribuição vinculada à educação.
+
+_FATIAS_CADA_REAL = [
+    ("receita_propria", "Receita própria e outras correntes", "propria"),
+    ("transferencias_correntes", "Transferências correntes", "transf_correntes"),
+    ("transferencias_de_capital", "Transferências de capital", "transf_capital"),
+    ("demais_receitas_de_capital", "Demais receitas de capital", "capital"),
+]
+
+
+def _composicao_cada_real(
+    balanco: list[dict[str, Any]], populacao: int | None
+) -> dict[str, Any]:
+    """Fatias de cada R$ 100 a partir dos grupos do Anexo 01."""
+    total = _valor(
+        balanco, anexos.CONTA_RECEITA_EXCETO_INTRA, anexos.COL_RECEITA_ATE_BIMESTRE
+    )
+    denominador_ok = total is not None and total > 0
+    valores: dict[str, float | None] = {}
+    grupos: list[dict[str, Any]] = []
+    sem_registro: list[str] = []
+    for conta, nome_grupo, grupo in anexos.GRUPOS_RECEITA:
+        valor = _valor(balanco, conta, anexos.COL_RECEITA_ATE_BIMESTRE)
+        valores[conta] = valor
+        if valor is None:
+            sem_registro.append(nome_grupo)
+        grupos.append(
+            {
+                "grupo": nome_grupo,
+                "classificacao": grupo,
+                "valor": valor,
+                "de_cada_100_reais": (
+                    _percentual(valor, total) if denominador_ok else None
+                ),
+                "por_habitante": _per_capita(valor, populacao),
+                "disponivel": valor is not None,
+            }
+        )
+
+    def soma_classificacao(classificacao: str) -> tuple[float | None, list[str]]:
+        contas = [
+            (conta, nome)
+            for conta, nome, grupo in anexos.GRUPOS_RECEITA
+            if grupo == classificacao
+        ]
+        ausentes = [nome for conta, nome in contas if valores[conta] is None]
+        if ausentes:
+            return None, ausentes
+        return round(sum(valores[conta] for conta, _n in contas), 2), []
+
+    fatias: list[dict[str, Any]] = []
+    motivos: list[str] = []
+    if total is None:
+        motivos.append(
+            "receita exceto intra-orçamentárias não consta no Anexo 01 "
+            "deste período: sem denominador do mesmo recorte, nenhuma "
+            "fatia de cada R$ 100 é calculada"
+        )
+    elif total <= 0:
+        motivos.append(
+            "receita exceto intra-orçamentárias não positiva no "
+            "período: fatia de cada R$ 100 não tem leitura, recusada"
+        )
+    for chave, nome_fatia, classificacao in _FATIAS_CADA_REAL:
+        if classificacao == "transf_correntes":
+            valor = valores.get("TransferenciasCorrentes")
+            ausentes = [] if valor is not None else ["Transferências correntes"]
+            componentes = ["Transferências correntes"]
+        elif classificacao == "transf_capital":
+            valor = valores.get("TransferenciasDeCapital")
+            ausentes = [] if valor is not None else ["Transferências de capital"]
+            componentes = ["Transferências de capital"]
+        else:
+            valor, ausentes = soma_classificacao(classificacao)
+            componentes = [
+                nome
+                for _conta, nome, grupo in anexos.GRUPOS_RECEITA
+                if grupo == classificacao
+            ]
+        fatia: dict[str, Any] = {
+            "fatia": chave,
+            "nome": nome_fatia,
+            "componentes": componentes,
+            "valor": valor,
+            "de_cada_100_reais": (
+                _percentual(valor, total) if denominador_ok else None
+            ),
+            "percentual_do_total_exceto_intra": (
+                _percentual(valor, total) if denominador_ok else None
+            ),
+            "por_habitante": _per_capita(valor, populacao),
+            "disponivel": valor is not None and denominador_ok,
+        }
+        if ausentes:
+            fatia["grupos_sem_registro"] = ausentes
+            fatia["motivo_indisponivel"] = (
+                "grupo(s) sem registro no Anexo 01 do período ("
+                + ", ".join(ausentes)
+                + "): fatia recusada, sem tratar ausência como zero"
+            )
+            motivos.append(fatia["motivo_indisponivel"])
+        elif not denominador_ok:
+            fatia["motivo_indisponivel"] = (
+                "sem denominador positivo do mesmo recorte: valor "
+                "absoluto mostrado, fatia de cada R$ 100 recusada"
+            )
+        fatias.append(fatia)
+
+    soma_fatias = round(
+        sum(f["de_cada_100_reais"] for f in fatias if f["de_cada_100_reais"] is not None),
+        2,
+    ) if any(f["de_cada_100_reais"] is not None for f in fatias) else None
+    residuo = round(100.0 - soma_fatias, 2) if soma_fatias is not None else None
+    soma_grupos_presentes = (
+        round(sum(v for v in valores.values() if v is not None), 2)
+        if any(v is not None for v in valores.values())
+        else None
+    )
+    conferencia = None
+    if total is not None and soma_grupos_presentes is not None:
+        conferencia = {
+            "conferencia": "soma dos grupos de receita × receita exceto intra (Anexo 01)",
+            "soma_dos_grupos_presentes": soma_grupos_presentes,
+            "receita_exceto_intra": total,
+            "diferenca": round(soma_grupos_presentes - total, 2),
+            "grupos_sem_registro": sem_registro,
+            "confere": (
+                not sem_registro
+                and abs(soma_grupos_presentes - total) <= 0.01
+            ),
+        }
+    return {
+        "total": total,
+        "denominador_ok": denominador_ok,
+        "grupos": grupos,
+        "grupos_sem_registro": sem_registro,
+        "fatias": fatias,
+        "soma_das_fatias_disponiveis": soma_fatias,
+        "residuo_para_100": residuo,
+        "conferencia": conferencia,
+        "motivos_recusa": motivos,
+    }
+
+
+def _comparacao_cada_real(
+    cliente: ClienteSiconfi,
+    ente: dict[str, Any],
+    ano: int,
+    bimestre: int,
+    abrangencia: str,
+    limite_pares: int,
+    hoje: dt.date,
+    falhas: list[str],
+) -> dict[str, Any]:
+    """Mediana dos pares na dependência de transferências, sem ranking."""
+    leitura = (
+        "Mediana das cidades de porte parecido que entregaram o "
+        "mesmo exercício e bimestre: metade dos pares ficou abaixo "
+        "dela e metade acima. É retrato de comparação, não ranking "
+        "de melhor ou pior gestão; população é o único critério de "
+        "pareamento."
+    )
+    if ente["esfera"] != "M":
+        return {
+            "comparavel": False,
+            "motivos_recusa": [
+                "comparação com cidades do mesmo porte é de município; "
+                f"o ente é {ente['esfera_nome']}, então a resposta sai "
+                "sem pares"
+            ],
+            "leitura": leitura,
+        }
+    trilha_antes = list(cliente.trilha)
+    try:
+        pares = cidades_do_mesmo_porte(
+            codigo_ibge=ente["codigo_ibge"],
+            ano=ano,
+            bimestre=bimestre,
+            abrangencia=abrangencia,
+            limite_pares=limite_pares,
+            cliente=cliente,
+            hoje=hoje,
+        )
+    except ErroFonte as exc:
+        cliente.trilha = trilha_antes
+        falhas.append(f"Comparação com cidades do mesmo porte indisponível: {exc}")
+        return {
+            "comparavel": False,
+            "motivos_recusa": [
+                f"falha na fonte ao coletar os pares ({exc}): resposta "
+                "entregue sem a comparação, nenhum número estimado"
+            ],
+            "leitura": leitura,
+        }
+    cliente.trilha = trilha_antes + cliente.trilha
+    if "erro" in pares:
+        falhas.append(
+            "Comparação com cidades do mesmo porte indisponível: "
+            + str(pares["erro"])
+        )
+        return {
+            "comparavel": False,
+            "motivos_recusa": [str(pares["erro"])],
+            "leitura": leitura,
+        }
+    denominador = pares.get("denominador") or {}
+    selecao = pares.get("selecao") or {}
+    indicadores = []
+    for linha in pares.get("posicao_por_indicador") or []:
+        if linha["indicador"] not in (
+            "dependencia_transferencias_percentual",
+            "receita_por_habitante",
+        ):
+            continue
+        item: dict[str, Any] = {
+            "indicador": linha["indicador"],
+            "indicador_nome": linha["indicador_nome"],
+            "unidade": linha["unidade"],
+            "valor_cidade": linha.get("valor_cidade"),
+            "pares_incluidos_no_indicador": linha.get(
+                "pares_incluidos_no_indicador"
+            ),
+            "pares_excluidos_no_indicador": linha.get(
+                "pares_excluidos_no_indicador"
+            ),
+        }
+        if linha.get("posicao_recusada"):
+            item["mediana_recusada"] = True
+            item["motivos_recusa"] = linha.get("motivos_recusa") or []
+        else:
+            item["mediana_recusada"] = False
+            item["mediana_pares"] = linha.get("mediana_pares")
+            if linha["indicador"] == "dependencia_transferencias_percentual":
+                item["diferenca_pontos_percentuais_vs_mediana"] = linha.get(
+                    "diferenca_pontos_percentuais_vs_mediana"
+                )
+            else:
+                item["diferenca_percentual_vs_mediana"] = linha.get(
+                    "diferenca_percentual_vs_mediana"
+                )
+        indicadores.append(item)
+    comparavel = bool(pares.get("entregue")) and any(
+        not item["mediana_recusada"] for item in indicadores
+    )
+    motivos: list[str] = []
+    if not pares.get("entregue"):
+        motivos.append(
+            "a cidade não consta entregue no recorte dos pares: "
+            "nenhuma mediana é calculada"
+        )
+    elif not comparavel:
+        motivos.append(
+            "menos de três pares comparáveis nos indicadores: "
+            "mediana recusada, com o denominador declarado"
+        )
+    return {
+        "comparavel": comparavel,
+        "motivos_recusa": motivos,
+        "abrangencia": selecao.get("abrangencia"),
+        "abrangencia_descricao": selecao.get("abrangencia_descricao"),
+        "faixa_populacao": selecao.get("faixa_populacao"),
+        "criterio_pareamento": selecao.get("criterio"),
+        "denominador": {
+            "candidatos_na_faixa": denominador.get("candidatos_na_faixa"),
+            "pares_tentados": denominador.get("pares_tentados"),
+            "pares_incluidos": denominador.get("pares_incluidos"),
+            "pares_excluidos_na_coleta": denominador.get(
+                "pares_excluidos_na_coleta"
+            ),
+            "leitura": denominador.get("leitura"),
+        },
+        "indicadores": indicadores,
+        "pares_excluidos_nomeados": pares.get("excluidos") or [],
+        "custo_consultas": pares.get("custo_consultas"),
+        "leitura": leitura,
+    }
+
+
+def _textos_cada_real(
+    resposta: dict[str, Any],
+) -> tuple[list[str], str, str, str]:
+    """Resumo em frases, cartão de até 700 caracteres, Markdown e CSV."""
+    ente = resposta["ente"]
+    onde = f"{ente['nome']}/{ente['uf']}" if ente.get("uf") else str(ente["nome"])
+    periodo = _periodo_comum(resposta["exercicio"], resposta["bimestre"])
+    titulo = f"De onde vem cada real de {onde}"
+    frases: list[str] = []
+    linhas: list[str] = [titulo, f"Período: {periodo}."]
+    if not resposta.get("entregue"):
+        frase = (
+            f"{onde} ainda não tem os números deste período no "
+            "SICONFI: sem entrega registrada no extrato, nenhuma "
+            "composição é apresentada — ausência não é zero."
+        )
+        frases.append(frase)
+        linhas.append(frase)
+    else:
+        fatias = {f["fatia"]: f for f in resposta["fatias_de_cada_100_reais"]}
+        propria = fatias["receita_propria"]
+        transf_corr = fatias["transferencias_correntes"]
+        transf_cap = fatias["transferencias_de_capital"]
+        demais = fatias["demais_receitas_de_capital"]
+        partes = []
+        for fatia, rotulo in (
+            (propria, "receita própria e outras correntes"),
+            (transf_corr, "transferências correntes"),
+            (transf_cap, "transferências de capital"),
+            (demais, "demais receitas de capital"),
+        ):
+            if fatia["de_cada_100_reais"] is not None:
+                partes.append(
+                    f"{_reais(fatia['de_cada_100_reais'])} de {rotulo}"
+                )
+            else:
+                partes.append(f"{rotulo} indisponível")
+        frase = (
+            f"De cada R$ 100 de receita de {onde} no período "
+            "(exceto intra-orçamentárias), vieram "
+            + "; ".join(partes)
+            + "."
+        )
+        if resposta.get("residuo_para_100") not in (None, 0, 0.0):
+            frase += (
+                f" O resíduo de {_reais(resposta['residuo_para_100'])} "
+                "para fechar R$ 100 é de grupos sem registro e/ou "
+                "divergência na fonte, declarado sem dono — não é "
+                "atribuído a nenhuma origem."
+            )
+        frases.append(frase)
+        linhas.append(frase)
+        total_hab = (resposta.get("resumo") or {}).get("receita_por_habitante")
+        if total_hab is not None:
+            frase_hab = (
+                f"No total, {_reais(total_hab)} por habitante "
+                f"(população de {_inteiro_texto(resposta.get('populacao'))} "
+                "declarada no relatório)."
+            )
+            frases.append(frase_hab)
+            linhas.append(frase_hab)
+        comparacao = resposta.get("comparacao_cidades_mesmo_porte") or {}
+        mediana = next(
+            (
+                item
+                for item in comparacao.get("indicadores") or []
+                if item["indicador"] == "dependencia_transferencias_percentual"
+                and not item["mediana_recusada"]
+            ),
+            None,
+        )
+        if mediana:
+            denominador = comparacao.get("denominador") or {}
+            frase_med = (
+                "Entre cidades de porte parecido "
+                f"({denominador.get('pares_incluidos')} pares incluídos "
+                "no mesmo período), a mediana da dependência de "
+                f"transferências foi {_percentual_texto(mediana['mediana_pares'])} "
+                "da receita; mediana não é ranking de gestão."
+            )
+            frases.append(frase_med)
+            linhas.append(frase_med)
+        elif comparacao.get("motivos_recusa"):
+            frase_med = (
+                "Comparação com cidades parecidas indisponível: "
+                + comparacao["motivos_recusa"][0]
+                + "."
+            )
+            frases.append(frase_med)
+            linhas.append(frase_med)
+        leitura = (
+            "Dependência de transferências é fato estrutural, "
+            "sobretudo de município pequeno, não acusação de má "
+            "gestão: FPM e cota-parte do ICMS são repartição "
+            "constitucional e o FUNDEB é redistribuição vinculada "
+            "à educação."
+        )
+        frases.append(leitura)
+        linhas.append(leitura)
+    ressalva = (
+        "Fonte: SICONFI (Tesouro Nacional), RREO Anexos 01 e 03 do "
+        f"{resposta['bimestre']}º bimestre de {resposta['exercicio']}, "
+        "dados declarados pelo próprio ente; não é auditoria."
+    )
+    linhas.append(ressalva)
+    linhas.append(f"Projeto aberto: {LINK_PROJETO}")
+    compartilhável = "\n".join(linhas)
+    # Cartão curto por contrato da issue: no máximo 700 caracteres.
+    # Se estourar, saem primeiro a leitura e a mediana, nunca a
+    # fonte nem as fatias.
+    if len(compartilhável) > 700:
+        enxutas = [
+            linha
+            for linha in linhas
+            if not linha.startswith("Dependência de transferências é fato")
+            and "mediana" not in linha
+            and "Comparação com cidades" not in linha
+        ]
+        compartilhável = "\n".join(enxutas)
+    if len(compartilhável) > 700:
+        enxutas = [
+            linha for linha in enxutas if "por habitante (população" not in linha
+        ]
+        compartilhável = "\n".join(enxutas)
+    if len(compartilhável) > 700:
+        # Último recurso: encurta a frase do resíduo e o período,
+        # mantendo fatias, fonte e link.
+        enxutas = [
+            linha.replace(
+                " O resíduo de ", " Resíduo de "
+            ).replace(
+                " para fechar R$ 100 é de grupos sem registro e/ou "
+                "divergência na fonte, declarado sem dono — não é "
+                "atribuído a nenhuma origem.",
+                " para fechar R$ 100, declarado sem dono.",
+            )
+            for linha in enxutas
+        ]
+        compartilhável = "\n".join(enxutas)
+    if len(compartilhável) > 700:
+        enxutas = [
+            linha
+            for linha in enxutas
+            if not linha.startswith("Período:")
+        ]
+        compartilhável = "\n".join(enxutas)
+    markdown_linhas = [f"## {titulo}", "", f"**Período:** {periodo}.", ""]
+    markdown_linhas += [f"- {linha}" for linha in linhas[2:-2]]
+    markdown_linhas += ["", f"> {ressalva}", "", f"Projeto: <{LINK_PROJETO}>"]
+
+    saida_csv = io.StringIO()
+    escritor = csv.writer(saida_csv, lineterminator="\n")
+    escritor.writerow([
+        "fatia", "nome", "valor", "de_cada_100_reais",
+        "por_habitante", "disponivel",
+    ])
+    for fatia in resposta.get("fatias_de_cada_100_reais") or []:
+        escritor.writerow([
+            fatia.get("fatia"), fatia.get("nome"), fatia.get("valor"),
+            fatia.get("de_cada_100_reais"), fatia.get("por_habitante"),
+            str(bool(fatia.get("disponivel"))).lower(),
+        ])
+    return frases, compartilhável, "\n".join(markdown_linhas) + "\n", saida_csv.getvalue()
+
+
+def de_onde_vem_cada_real(
+    codigo_ibge: str = "",
+    nome: str = "",
+    uf: str = "",
+    ano: int = 0,
+    bimestre: int = 0,
+    anos_evolucao: int = 5,
+    incluir_pares: bool = True,
+    abrangencia: str = "uf",
+    limite_pares: int = 10,
+    *,
+    cliente: ClienteSiconfi | None = None,
+    hoje: dt.date | None = None,
+) -> dict[str, Any]:
+    """De onde vem cada real: composição da receita de cada R$ 100.
+
+    Fatias do Anexo 01 (receita própria e outras correntes,
+    transferências correntes, transferências de capital e demais
+    receitas de capital) sobre a receita exceto intra-orçamentárias
+    do bimestre entregue, em reais de cada R$ 100, valor absoluto e
+    por habitante, sem dupla contagem e com resíduo declarado.
+    Detalhe IPTU/ISS/ITBI/IRRF e FPM/ICMS/IPVA/FUNDEB dos últimos
+    12 meses (Anexo 03) em base separada; evolução no mesmo
+    bimestre dos exercícios anteriores pedidos e mediana de
+    cidades do mesmo porte sem ranking. Ausência nunca vira zero.
+    """
+    cliente = cliente or cliente_padrao()
+    hoje = hoje or _hoje()
+    cliente.limpar_trilha()
+    if bimestre and not 1 <= bimestre <= 6:
+        return {
+            "erro": "Bimestre fora do intervalo: use de 1 a 6 (ou 0 para o último entregue).",
+            "fonte": montar_fonte(),
+        }
+    if ano and ano > hoje.year:
+        return {
+            "erro": f"Exercício {ano} ainda não começou; o ano corrente é {hoje.year}.",
+            "fonte": montar_fonte(),
+        }
+    if not 1 <= int(anos_evolucao) <= 6:
+        return {
+            "erro": "Anos de evolução fora do intervalo: use de 1 a 6 (padrão 5).",
+            "fonte": montar_fonte(),
+        }
+    anos_evolucao = int(anos_evolucao)
+    if incluir_pares and not 1 <= int(limite_pares) <= 20:
+        return {
+            "erro": "Limite de pares fora do intervalo: use de 1 a 20 (padrão 10).",
+            "fonte": montar_fonte(),
+        }
+    if incluir_pares and _normalizar(abrangencia).replace(" ", "_") not in _ABRANGENCIAS_PORTE:
+        return {
+            "erro": (
+                "Abrangência desconhecida: use 'uf' (mesma UF, padrão), "
+                "'regiao' (mesma região) ou 'brasil' (faixa nacional)."
+            ),
+            "fonte": montar_fonte(),
+        }
+    ente, erro = _resolver_ente(cliente, codigo_ibge, nome, uf)
+    if erro:
+        return erro
+    prep = _preparar_rreo(cliente, ente, ano, bimestre, hoje)
+    metodo = (
+        "Composição da receita do RREO Anexo 01 (acumulado até o "
+        "bimestre, exceto receitas intra-orçamentárias) do período "
+        "confirmado no extrato de entregas: as fatias de cada "
+        "R$ 100 são os grupos do anexo somados por natureza "
+        "(receita própria e outras correntes, transferências "
+        "correntes, transferências de capital e demais receitas de "
+        "capital) sobre a receita exceto intra do mesmo recorte, "
+        "sem dupla contagem; grupo sem registro recusa a fatia "
+        "afetada e o resíduo para fechar 100 é declarado sem dono. "
+        "Por habitante com a população do próprio relatório. "
+        "Detalhe IPTU/ISS/ITBI/IRRF e FPM/ICMS/IPVA/FUNDEB do "
+        "Anexo 03, últimos 12 meses, base separada e declarada, "
+        "com participação só entre as linhas detalhadas da mesma "
+        "natureza. Evolução no mesmo bimestre dos exercícios "
+        "anteriores, extrato decidindo ano a ano, valores nominais "
+        "e variação em pontos percentuais. Mediana de cidades do "
+        "mesmo porte no mesmo exercício e bimestre, sem ranking. "
+        "Mínimos de educação/saúde não são citados aqui; quando "
+        "citados, são só do Anexo 14."
+    )
+    roteiro = [
+        {
+            "ordem": 1,
+            "pergunta": (
+                "De cada R$ 100 de receita, quanto a cidade arrecada "
+                "por conta própria e quanto vem de transferências — "
+                "e o que explica essa composição?"
+            ),
+            "por_que_perguntar": (
+                "A composição mostra de onde o dinheiro vem antes de "
+                "discutir onde ele vai; dependência é fato "
+                "estrutural, não acusação."
+            ),
+            "documento_a_pedir": "RREO Anexo 01 do bimestre e a LOA vigente.",
+            "ponto_a_esclarecer": True,
+        },
+        {
+            "ordem": 2,
+            "pergunta": (
+                "Como essa composição mudou nos últimos exercícios, "
+                "no mesmo bimestre, e o que mudou na arrecadação "
+                "própria (IPTU, ISS) e nas transferências (FPM, ICMS)?"
+            ),
+            "por_que_perguntar": (
+                "Variação em pontos percentuais no mesmo bimestre "
+                "separa tendência de sazonalidade do ano."
+            ),
+            "documento_a_pedir": (
+                "RREO Anexos 01 e 03 dos exercícios comparados e "
+                "demonstrativos de transferências recebidas."
+            ),
+            "ponto_a_esclarecer": True,
+        },
+        {
+            "ordem": 3,
+            "pergunta": (
+                "Comparada a cidades de porte parecido, a dependência "
+                "de transferências da cidade está perto da mediana — "
+                "e que diferenças locais explicam a distância?"
+            ),
+            "por_que_perguntar": (
+                "Mediana de pares é retrato de comparação com "
+                "denominador declarado, não ranking de gestão."
+            ),
+            "documento_a_pedir": (
+                "Nota técnica da Secretaria de Fazenda sobre a "
+                "composição da receita e a base econômica local."
+            ),
+            "ponto_a_esclarecer": True,
+        },
+    ]
+    if not prep["situacao"]["entregue"]:
+        resposta = _resposta_nao_entregue(ente, prep, "RREO", cliente, metodo)
+        resposta["titulo"] = f"De onde vem cada real de {ente['nome']}"
+        resposta["periodo"] = _periodo_comum(prep["ano"], prep["bimestre"])
+        resposta["fatias_de_cada_100_reais"] = []
+        resposta["evolucao"] = []
+        resposta["comparacao_cidades_mesmo_porte"] = {
+            "comparavel": False,
+            "motivos_recusa": [
+                "período não entregue pelo ente: sem número da "
+                "cidade, nenhuma comparação é calculada"
+            ],
+        }
+        resposta["roteiro_audiencia_publica"] = [
+            {
+                "ordem": 1,
+                "pergunta": (
+                    "Quando o relatório deste bimestre será entregue "
+                    "e publicado, para a população saber de onde vem "
+                    "a receita da cidade?"
+                ),
+                "por_que_perguntar": (
+                    "Sem a entrega, não há número oficial do "
+                    "período; ausência não é zero."
+                ),
+                "documento_a_pedir": (
+                    "Extrato de entregas atualizado e cronograma de "
+                    "entrega/publicação do RREO."
+                ),
+                "ponto_a_esclarecer": True,
+            }
+        ]
+        frases, compartilhável, markdown, csv_texto = _textos_cada_real(resposta)
+        resposta["resumo_em_portugues_comum"] = frases
+        resposta["cartao_compartilhavel"] = compartilhável
+        resposta["composicao_markdown"] = markdown
+        resposta["fatias_csv"] = csv_texto
+        resposta["ressalvas"] = [
+            "Sem entrega registrada no extrato, nenhum número fiscal "
+            "é apresentado; ausência não é zero.",
+            "Dado autodeclarado pelo ente ao SICONFI; não é auditoria.",
+        ]
+        return resposta
+
+    codigo = int(ente["codigo_ibge"])
+    falhas: list[str] = []
+    try:
+        balanco = cliente.rreo(
+            codigo, prep["ano"], prep["bimestre"],
+            prep["tipo_demonstrativo"], anexos.ANEXO_RREO_BALANCO,
+        )
+    except ErroFonte as exc:
+        balanco = []
+        falhas.append(f"Anexo 01 (composição da receita) indisponível: {exc}")
+    try:
+        rcl_linhas = cliente.rreo(
+            codigo, prep["ano"], prep["bimestre"],
+            prep["tipo_demonstrativo"], anexos.ANEXO_RREO_RCL,
+        )
+    except ErroFonte as exc:
+        rcl_linhas = []
+        falhas.append(
+            f"Anexo 03 (detalhe FPM/ICMS/FUNDEB de 12 meses) indisponível: {exc}"
+        )
+
+    # Evolução: mesmo bimestre, exercícios anteriores, extrato ano a ano.
+    evolucao: list[dict[str, Any]] = []
+    for ano_evo in range(prep["ano"] - anos_evolucao + 1, prep["ano"] + 1):
+        if ano_evo == prep["ano"]:
+            prep_evo = prep
+            linhas_evo = balanco
+        else:
+            try:
+                prep_evo = _preparar_rreo(
+                    cliente, ente, ano_evo, prep["bimestre"], hoje
+                )
+            except ErroFonte as exc:
+                evolucao.append({
+                    "exercicio": ano_evo,
+                    "bimestre": prep["bimestre"],
+                    "entregue": False,
+                    "situacao": "extrato_indisponivel",
+                    "motivo": f"extrato de entregas indisponível ({exc})",
+                })
+                falhas.append(
+                    f"Evolução de {ano_evo}: extrato indisponível ({exc})."
+                )
+                continue
+            if not prep_evo["situacao"]["entregue"]:
+                evolucao.append({
+                    "exercicio": ano_evo,
+                    "bimestre": prep["bimestre"],
+                    "entregue": False,
+                    "situacao": prep_evo["situacao"]["situacao"],
+                    "tipo_demonstrativo": prep_evo["tipo_demonstrativo"],
+                    "motivo": (
+                        "RREO deste bimestre não consta no extrato de "
+                        "entregas: ausência não é zero e o ponto fica "
+                        "fora da série"
+                    ),
+                })
+                continue
+            try:
+                linhas_evo = cliente.rreo(
+                    codigo, ano_evo, prep["bimestre"],
+                    prep_evo["tipo_demonstrativo"], anexos.ANEXO_RREO_BALANCO,
+                )
+            except ErroFonte as exc:
+                evolucao.append({
+                    "exercicio": ano_evo,
+                    "bimestre": prep["bimestre"],
+                    "entregue": True,
+                    "situacao": prep_evo["situacao"]["situacao"],
+                    "motivo": f"Anexo 01 indisponível na fonte ({exc})",
+                })
+                falhas.append(f"Evolução de {ano_evo}: Anexo 01 indisponível ({exc}).")
+                continue
+        if not linhas_evo:
+            evolucao.append({
+                "exercicio": ano_evo,
+                "bimestre": prep["bimestre"],
+                "entregue": True,
+                "situacao": prep_evo["situacao"]["situacao"],
+                "tipo_demonstrativo": prep_evo["tipo_demonstrativo"],
+                "motivo": (
+                    "o extrato registra a entrega, mas o Anexo 01 "
+                    "voltou vazio na API: ponto sem número, nunca zero"
+                ),
+            })
+            continue
+        alertas_pop: list[str] = []
+        pop_evo, _origem_evo = _populacao_das_linhas(
+            linhas_evo, ente, ano_evo, alertas_pop
+        )
+        composicao_evo = _composicao_cada_real(linhas_evo, pop_evo)
+        fatias_evo = {
+            f["fatia"]: f["de_cada_100_reais"]
+            for f in composicao_evo["fatias"]
+        }
+        dependencia_evo = (
+            round(
+                fatias_evo["transferencias_correntes"]
+                + fatias_evo["transferencias_de_capital"],
+                2,
+            )
+            if fatias_evo["transferencias_correntes"] is not None
+            and fatias_evo["transferencias_de_capital"] is not None
+            else None
+        )
+        evolucao.append({
+            "exercicio": ano_evo,
+            "bimestre": prep["bimestre"],
+            "entregue": True,
+            "situacao": prep_evo["situacao"]["situacao"],
+            "tipo_demonstrativo": prep_evo["tipo_demonstrativo"],
+            "simplificado": prep_evo["simplificado"],
+            "receita_exceto_intra_orcamentarias": composicao_evo["total"],
+            "populacao": pop_evo,
+            "de_cada_100_reais": fatias_evo,
+            "dependencia_transferencias_percentual": dependencia_evo,
+            "grupos_sem_registro": composicao_evo["grupos_sem_registro"],
+        })
+    # Variação em pontos percentuais contra o ponto entregue anterior
+    # e quebra populacional suspeita entre pontos consecutivos.
+    anterior: dict[str, Any] | None = None
+    for ponto in evolucao:
+        if not ponto.get("entregue") or "de_cada_100_reais" not in ponto:
+            continue
+        if anterior is not None:
+            variacao = {}
+            for chave in ponto["de_cada_100_reais"]:
+                atual_v = ponto["de_cada_100_reais"][chave]
+                anterior_v = anterior["de_cada_100_reais"][chave]
+                variacao[chave] = (
+                    round(atual_v - anterior_v, 2)
+                    if atual_v is not None and anterior_v is not None
+                    else None
+                )
+            ponto["variacao_pontos_percentuais_vs_anterior"] = variacao
+            ponto["exercicio_anterior_comparado"] = anterior["exercicio"]
+            pop_atual, pop_anterior = ponto.get("populacao"), anterior.get("populacao")
+            if pop_atual and pop_anterior:
+                mudanca = round(100.0 * (pop_atual - pop_anterior) / pop_anterior, 2)
+                ponto["variacao_populacao_percentual_vs_anterior"] = mudanca
+                if abs(mudanca) > 5:
+                    ponto["quebra_populacional_suspeita"] = True
+        anterior = ponto
+
+    comparacao: dict[str, Any]
+    if incluir_pares:
+        comparacao = _comparacao_cada_real(
+            cliente, ente, prep["ano"], prep["bimestre"], abrangencia,
+            int(limite_pares), hoje, falhas,
+        )
+    else:
+        comparacao = {
+            "comparavel": False,
+            "motivos_recusa": [
+                "comparação com cidades parecidas não pedida "
+                "(incluir_pares=False)"
+            ],
+        }
+
+    periodo_nome = f"{prep['bimestre']}º bimestre de {prep['ano']}"
+    resposta = _base_resposta(ente, prep, cliente, metodo, periodo_nome, falhas)
+    alertas: list[str] = resposta["alertas"]
+    resposta["bimestre"] = prep["bimestre"]
+    resposta["periodo"] = _periodo_comum(prep["ano"], prep["bimestre"])
+    resposta["tipo_demonstrativo"] = prep["tipo_demonstrativo"]
+    resposta["titulo"] = f"De onde vem cada real de {ente['nome']}"
+    resposta["execucao_em_andamento"] = (
+        prep["ano"] == hoje.year and prep["bimestre"] < 6
+    )
+    if resposta["execucao_em_andamento"]:
+        alertas.append(
+            "Exercício em andamento: valores acumulados até o "
+            "bimestre, não o resultado final do ano; a composição "
+            "da receita muda ao longo do ano."
+        )
+    if not balanco:
+        alertas.append(
+            "O extrato registra a entrega, mas o Anexo 01 voltou "
+            "vazio ou indisponível na API. Nenhuma fatia é "
+            "apresentada; tente de novo mais tarde."
+        )
+        resposta["parcial"] = True
+        resposta["fatias_de_cada_100_reais"] = []
+        resposta["evolucao"] = evolucao
+        resposta["comparacao_cidades_mesmo_porte"] = comparacao
+        resposta["roteiro_audiencia_publica"] = roteiro
+        if falhas:
+            resposta["falhas_parciais"] = falhas
+        frases, compartilhável, markdown, csv_texto = _textos_cada_real(resposta)
+        resposta["resumo_em_portugues_comum"] = frases
+        resposta["cartao_compartilhavel"] = compartilhável
+        resposta["composicao_markdown"] = markdown
+        resposta["fatias_csv"] = csv_texto
+        return resposta
+
+    populacao, populacao_origem = _populacao_das_linhas(
+        balanco, ente, prep["ano"], alertas
+    )
+    resposta["populacao"] = populacao
+    resposta["populacao_origem"] = populacao_origem
+    composicao = _composicao_cada_real(balanco, populacao)
+    total = composicao["total"]
+    resposta["base"] = (
+        f"acumulado até o {prep['bimestre']}º bimestre de "
+        f"{prep['ano']}, exceto receitas intra-orçamentárias "
+        "(RREO Anexo 01); cada R$ 100 é o percentual sobre essa base"
+    )
+    resposta["denominador"] = {
+        "receita_exceto_intra_orcamentarias": total,
+        "formula": (
+            "de_cada_100_reais = 100 × valor da fatia ÷ receita "
+            "exceto intra-orçamentárias do mesmo Anexo 01 e bimestre"
+        ),
+        "populacao": populacao,
+        "populacao_origem": populacao_origem,
+    }
+    resposta["fatias_de_cada_100_reais"] = composicao["fatias"]
+    resposta["grupos_de_receita"] = composicao["grupos"]
+    if composicao["grupos_sem_registro"]:
+        resposta["grupos_sem_registro"] = composicao["grupos_sem_registro"]
+    resposta["soma_das_fatias_disponiveis"] = composicao[
+        "soma_das_fatias_disponiveis"
+    ]
+    resposta["residuo_para_100"] = composicao["residuo_para_100"]
+    if composicao["residuo_para_100"] not in (None, 0, 0.0):
+        alertas.append(
+            "As fatias disponíveis somam "
+            f"{_reais(composicao['soma_das_fatias_disponiveis'])} de "
+            f"cada R$ 100; o resíduo de "
+            f"{_reais(composicao['residuo_para_100'])} é de grupos "
+            "sem registro e/ou divergência na fonte, declarado sem "
+            "dono e nunca atribuído a uma origem por chute."
+        )
+    if composicao["conferencia"]:
+        resposta["conferencias"] = [composicao["conferencia"]]
+        if (
+            not composicao["grupos_sem_registro"]
+            and not composicao["conferencia"]["confere"]
+        ):
+            alertas.append(
+                "Soma dos grupos de receita diverge da receita "
+                "exceto intra em "
+                f"R$ {composicao['conferencia']['diferenca']:,.2f} "
+                "no mesmo anexo. Mostrado como está na fonte."
+            )
+    fatias = {f["fatia"]: f for f in composicao["fatias"]}
+    dependencia = (
+        round(
+            fatias["transferencias_correntes"]["de_cada_100_reais"]
+            + fatias["transferencias_de_capital"]["de_cada_100_reais"],
+            2,
+        )
+        if fatias["transferencias_correntes"]["de_cada_100_reais"] is not None
+        and fatias["transferencias_de_capital"]["de_cada_100_reais"] is not None
+        else None
+    )
+    resposta["resumo"] = {
+        "receita_exceto_intra_orcamentarias": total,
+        "receita_por_habitante": _per_capita(total, populacao),
+        "dependencia_transferencias_percentual": dependencia,
+        "receita_propria_de_cada_100_reais": fatias["receita_propria"][
+            "de_cada_100_reais"
+        ],
+        "leitura": (
+            "De cada R$ 100 de receita (exceto intra-orçamentárias) "
+            "no período, a fatia de transferências é quanto veio "
+            "de outros entes e a da receita própria é quanto o "
+            "próprio ente arrecadou. Dependência de transferências "
+            "é fato estrutural, sobretudo de município pequeno, "
+            "não acusação de má gestão: FPM e cota-parte do ICMS "
+            "são repartição constitucional de receita e o FUNDEB "
+            "é redistribuição vinculada à educação — não são favor "
+            "discricionário de outro governo."
+        ),
+    }
+    if dependencia is not None and dependencia > 100:
+        alertas.append(
+            "Transferências acima da receita exceto intra do "
+            f"período ({dependencia}%): possível quando outros "
+            "componentes da receita são negativos (deduções). "
+            "Mostrado como está na fonte, com os absolutos ao lado."
+        )
+
+    # Origem das transferências correntes, no mesmo recorte.
+    transf_correntes = fatias["transferencias_correntes"]["valor"]
+    origens: list[dict[str, Any]] = []
+    soma_origens = 0.0
+    for conta, nome_origem in anexos.DETALHE_TRANSFERENCIAS:
+        valor = _valor(balanco, conta, anexos.COL_RECEITA_ATE_BIMESTRE)
+        if valor is None:
+            continue
+        soma_origens += valor
+        origens.append({
+            "origem": nome_origem,
+            "valor": valor,
+            "de_cada_100_reais": (
+                _percentual(valor, total) if composicao["denominador_ok"] else None
+            ),
+            "percentual_das_transferencias_correntes": (
+                _percentual(valor, transf_correntes)
+                if transf_correntes is not None and transf_correntes > 0
+                else None
+            ),
+            "por_habitante": _per_capita(valor, populacao),
+        })
+    if origens and transf_correntes is not None:
+        residuo_origens = round(transf_correntes - soma_origens, 2)
+        tolerancia = max(0.01, abs(transf_correntes) * 0.001)
+        if residuo_origens > tolerancia:
+            origens.append({
+                "origem": "Origens não detalhadas nas linhas retornadas",
+                "valor": residuo_origens,
+                "de_cada_100_reais": (
+                    _percentual(residuo_origens, total)
+                    if composicao["denominador_ok"]
+                    else None
+                ),
+                "percentual_das_transferencias_correntes": (
+                    _percentual(residuo_origens, transf_correntes)
+                    if transf_correntes > 0
+                    else None
+                ),
+                "por_habitante": _per_capita(residuo_origens, populacao),
+            })
+        elif residuo_origens < -tolerancia:
+            alertas.append(
+                "A soma das origens detalhadas supera as "
+                "transferências correntes em "
+                f"R$ {-residuo_origens:,.2f} no mesmo recorte. "
+                "Mostrado como está na fonte; divergência não é, "
+                "por si só, prova de irregularidade."
+            )
+            for origem in origens:
+                origem["percentual_das_transferencias_correntes"] = None
+    if origens:
+        resposta["transferencias_correntes_por_origem"] = origens
+    elif transf_correntes is not None:
+        alertas.append(
+            "Detalhe de origem das transferências correntes não "
+            "consta nas linhas retornadas do Anexo 01; só o total "
+            "é mostrado, sem estimar a origem."
+        )
+
+    # Detalhe de 12 meses (Anexo 03): base separada, declarada.
+    if rcl_linhas:
+        detalhe: list[dict[str, Any]] = []
+        sem_registro_12: list[str] = []
+        for natureza, itens in (
+            ("imposto_proprio", DETALHE_12_MESES_IMPOSTOS_PROPRIOS),
+            ("transferencia", DETALHE_12_MESES_TRANSFERENCIAS),
+        ):
+            lidos: list[tuple[str, float]] = []
+            for conta, nome_item in itens:
+                valor = _valor(rcl_linhas, conta, anexos.COL_RCL_12_MESES)
+                if valor is None:
+                    sem_registro_12.append(nome_item)
+                else:
+                    lidos.append((nome_item, valor))
+            soma = round(sum(v for _n, v in lidos), 2) if lidos else None
+            for nome_item, valor in lidos:
+                detalhe.append({
+                    "item": nome_item,
+                    "natureza": natureza,
+                    "valor_12_meses": valor,
+                    "por_habitante": _per_capita(valor, populacao),
+                    "participacao_entre_as_linhas_detalhadas_da_natureza": (
+                        _percentual(valor, soma)
+                        if soma is not None and soma > 0
+                        else None
+                    ),
+                })
+        if detalhe:
+            resposta["detalhe_ultimos_12_meses"] = detalhe
+        if sem_registro_12:
+            resposta["itens_sem_registro_12_meses"] = sem_registro_12
+        resposta["base_detalhe_12_meses"] = (
+            "últimos 12 meses até o bimestre (RREO Anexo 03), "
+            "linhas detalhadas do demonstrativo; não é a receita "
+            "total nem se mistura com o acumulado do Anexo 01. O "
+            "FUNDEB é redistribuição vinculada à educação, de "
+            "origem mista; transferência de saúde não é detalhada "
+            "nas linhas provadas dos Anexos 01 e 03 e não é "
+            "atribuída por estimativa."
+        )
+    elif not any("Anexo 03" in falha for falha in falhas):
+        alertas.append(
+            "Anexo 03 voltou vazio: detalhe IPTU/ISS/FPM/ICMS/"
+            "FUNDEB de 12 meses indisponível neste período, sem "
+            "substituir por estimativa."
+        )
+        falhas.append("Anexo 03 vazio na API para o período entregue.")
+
+    resposta["evolucao"] = evolucao
+    resposta["evolucao_leitura"] = (
+        f"Mesmo {prep['bimestre']}º bimestre de cada exercício "
+        f"({prep['ano'] - anos_evolucao + 1} a {prep['ano']}), "
+        "acumulado de janeiro até o bimestre, valores nominais; "
+        "variação das fatias em pontos percentuais contra o ponto "
+        "entregue anterior. Ano sem entrega fica fora da série, "
+        "nomeado, nunca zero. População de cada ponto é a do "
+        "próprio relatório; mudança de patamar acima de 5% é "
+        "sinalizada como quebra populacional suspeita."
+    )
+    if any(p.get("quebra_populacional_suspeita") for p in evolucao):
+        alertas.append(
+            "População mudou de patamar entre exercícios da "
+            "evolução (acima de 5%): valores por habitante da série "
+            "não são diretamente comparáveis sem essa ressalva."
+        )
+    if any(not p.get("entregue") for p in evolucao):
+        alertas.append(
+            "Algum exercício da evolução não consta entregue no "
+            "mesmo bimestre e ficou fora da série, nomeado em "
+            "evolucao; ausência não é zero."
+        )
+    resposta["comparacao_cidades_mesmo_porte"] = comparacao
+    resposta["comparabilidade"] = {
+        "comparavel": dependencia is not None,
+        "motivos_recusa": composicao["motivos_recusa"],
+        "criterio": (
+            "Fatia só com numerador e denominador do mesmo recorte: "
+            "mesmo anexo (RREO Anexo 01), mesmo período entregue "
+            "confirmado no extrato e mesma base exceto "
+            "intra-orçamentárias, com os grupos da fatia presentes "
+            "e denominador positivo. Mediana só com pelo menos "
+            "três pares comparáveis no mesmo exercício e bimestre."
+        ),
+    }
+    resposta["roteiro_audiencia_publica"] = roteiro
+    resposta["ressalvas"] = [
+        "Dado autodeclarado pelo ente ao SICONFI; não é auditoria "
+        "e divergência não é prova de irregularidade.",
+        "Valores acumulados até o bimestre, não tempo real; "
+        "exercício em andamento não é o fechamento do ano.",
+        "O detalhe de 12 meses (Anexo 03) é base diferente do "
+        "acumulado do Anexo 01 e as duas não se somam.",
+        "Mediana de cidades parecidas não é ranking de gestão; "
+        "porte parecido não significa realidade parecida.",
+    ]
+    motivos_parcial: list[str] = list(falhas)
+    if composicao["motivos_recusa"]:
+        motivos_parcial.append(
+            "fatia(s) recusada(s): " + "; ".join(composicao["motivos_recusa"])
+        )
+    if incluir_pares and ente["esfera"] == "M" and not comparacao["comparavel"]:
+        motivos_parcial.append(
+            "comparação com cidades do mesmo porte recusada ou indisponível"
+        )
+    if any(not p.get("entregue") or "motivo" in p for p in evolucao):
+        motivos_parcial.append("evolução com exercício ausente ou indisponível")
+    motivos_parcial = list(dict.fromkeys(motivos_parcial))
+    if motivos_parcial:
+        resposta["parcial"] = True
+        resposta["parcial_motivos"] = motivos_parcial
+    if falhas:
+        resposta["falhas_parciais"] = falhas
+    frases, compartilhável, markdown, csv_texto = _textos_cada_real(resposta)
+    resposta["resumo_em_portugues_comum"] = frases
+    resposta["cartao_compartilhavel"] = compartilhável
+    resposta["composicao_markdown"] = markdown
+    resposta["fatias_csv"] = csv_texto
+    return resposta
+
+
 # ------------------------------------------------------- cobertura/método
 
 
@@ -11822,6 +12922,11 @@ def cobertura_e_metodologia() -> dict[str, Any]:
     """O que a fonte cobre, o frescor de cada relatório e os limites honestos."""
     return {
         "estado_do_projeto": (
+            "Na main, ainda não lançado: "
+            "de_onde_vem_cada_real (issue #19), vigésima primeira "
+            "ferramenta, coberta por testes offline e conferida "
+            "contra a API real em 01/01/2027 (Vitória/ES e Serra "
+            "da Saudade/MG, 2026/5º bimestre, sem pares). "
             "Versão 0.15.0 (31/12/2026) com vinte ferramentas: "
             "modo demonstração hospedado somente leitura (issue "
             "#17), código pronto e nada hospedado ainda, somado a "
@@ -11884,6 +12989,7 @@ def cobertura_e_metodologia() -> dict[str, Any]:
             "pauta_audiencia_publica",
             "o_que_mudou_no_bimestre",
             "simulador_orcamento_cidadao",
+            "de_onde_vem_cada_real",
             "cobertura_e_metodologia",
         ],
         "fonte": montar_fonte(
@@ -11952,6 +13058,7 @@ def cobertura_e_metodologia() -> dict[str, Any]:
             "Pauta de audiência pública compõe os sinais já calculáveis (extrato de entregas, mínimos do Anexo 14, limites da LRF, dependência de transferências, saúde/educação por habitante contra a mediana de pares do mesmo porte, projeção de fechamento e credibilidade da LOA) em até cinco perguntas para ler em público, cada uma com evidência, comparação justa só quando comparável (porte, período e denominador declarados; sem comparabilidade, nenhum campo de diferença), fonte, exercício/período, limite do dado autodeclarado e documento a pedir, mais pauta em Markdown, cartão compartilhável e CSV das evidências. Nenhuma pergunta afirma irregularidade; ausência vira pergunta de transparência/prazo, nunca zero; sem sinal nos limiares declarados, a pauta vem vazia e declarada.",
             "O que mudou no bimestre compara o bimestre entregue com o anterior e com o mesmo bimestre do ano anterior (RREO Anexos 01, 02 e 14; RGF Anexo 06 mais recente encerrado até o fim do bimestre), com os eventos de entrega, atraso frente ao prazo de referência declarado e retificação do extrato decidindo o estado antes de qualquer número. Valores acumulados de janeiro até o bimestre; incremento dos dois meses só dentro do mesmo exercício; no 1º bimestre a comparação com o fechamento do ano anterior é recusada por recorte não comparável. Percentual omitido com base zero, negativa ou ausente; mínimos (só Anexo 14) e limites variam em pontos percentuais; comparação com o ano anterior em valores nominais. Mediana de cidades do mesmo porte só no bimestre atual, com custo de chamadas declarado e sem ranking. Linha do tempo em Markdown citável, cartão compartilhável com fonte autodeclarada e links da vitrine e do projeto, e roteiro bimestral de controle social ligado à pauta de audiência; variação é fato a perguntar, ausência nunca vira zero nem 'sem mudança'.",
             "Simulador cidadão do orçamento move pontos percentuais da participação de cada função na despesa liquidada exceto intra-orçamentárias do bimestre entregue (RREO Anexo 02, extrato decidindo), somando zero, e devolve envelope em reais e por habitante com população do próprio relatório. Mínimos de educação/saúde só do Anexo 14: efeito estimado sobre a base implícita do anexo (valor apurado sobre o percentual aplicado declarado) na premissa declarada de que cada real movido na função conta integralmente para o mínimo — conservadora na redução, teto otimista no reforço; hipótese que fecha o exercício (6º bimestre) abaixo do mínimo é recusada com motivo, sem número maquiado, e em bimestre intermediário sai como acompanhamento com compensação estimada sobre a base atual. FUNDEB não é verificável a partir da função Educação. Limites da LRF do RGF Anexo 06 mais recente encerrado até o fim do bimestre, com efeito indeterminado declarado (função não determina natureza da despesa). Base não comparável (Anexo 02 vazio, total ausente/não positivo, soma das funções divergindo do total, função pedida sem registro) recusa sem número no lugar; cartão compartilhável rotulado como simulação hipotética sobre dado autodeclarado, roteiro para audiência pública e exportação Markdown/CSV. Não é proposta oficial, previsão de arrecadação nem recomendação de gestão ou voto.",
+            "De onde vem cada real compõe a receita do RREO Anexo 01 (acumulado até o bimestre, exceto intra-orçamentárias, extrato decidindo) em fatias de cada R$ 100 por natureza — receita própria e outras correntes, transferências correntes, transferências de capital e demais receitas de capital — sem dupla contagem, com denominador e fórmula declarados, resíduo para fechar 100 declarado sem dono quando há grupo sem registro ou divergência, e por habitante com a população do próprio relatório. Detalhe IPTU/ISS/ITBI/IRRF e FPM/ICMS/IPVA/FUNDEB dos últimos 12 meses (Anexo 03) em base separada; FUNDEB é origem mista vinculada à educação e transferência de saúde não é detalhada nas linhas provadas. Evolução no mesmo bimestre dos exercícios anteriores, extrato ano a ano, valores nominais, variação em pontos percentuais e quebra populacional sinalizada; mediana de cidades do mesmo porte no mesmo exercício e bimestre, sem ranking. Mínimos só do Anexo 14 quando citados.",
             "Cache longo por endpoint (dado bimestral), erro e vazio nunca cacheados; SICONFI_CACHE_SEGUNDOS=0 desliga.",
         ],
         "limitacoes": [

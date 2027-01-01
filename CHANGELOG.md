@@ -7,6 +7,39 @@ novo sobe a minor, correção e documentação sobem a patch.
 
 ## [Não lançado]
 
+### Adicionado
+
+- `de_onde_vem_cada_real` (issue #19): de onde vem cada real da
+  minha cidade — de cada R$ 100 de receita exceto
+  intra-orçamentárias do bimestre entregue (RREO Anexo 01, extrato
+  de entregas decidindo; denominador e fórmula declarados), quanto
+  é receita própria e outras correntes, transferências correntes,
+  transferências de capital e demais receitas de capital, sem
+  dupla contagem, em valor absoluto e por habitante (população do
+  próprio relatório); grupo sem registro recusa a fatia afetada e
+  o resíduo para fechar 100 é declarado sem dono, nunca atribuído
+  por chute. Origem das transferências correntes no mesmo recorte
+  e detalhe de 12 meses de IPTU, ISS, ITBI e IRRF contra FPM,
+  ICMS, IPVA e FUNDEB (Anexo 03, base separada e declarada;
+  FUNDEB é origem mista vinculada à educação e transferência de
+  saúde não é detalhada nas linhas provadas dos Anexos 01 e 03).
+  Evolução no mesmo bimestre dos exercícios anteriores (padrão 5,
+  até 6), extrato decidindo ano a ano, valores nominais, variação
+  em pontos percentuais e quebra populacional acima de 5%
+  sinalizada; mediana de cidades do mesmo porte no mesmo
+  exercício e bimestre, com denominador declarado, excluídos
+  nomeados e sem ranking. Cartão compartilhável de até 700
+  caracteres, roteiro de perguntas para audiência pública, CSV
+  das fatias, exportação Markdown/CSV e o roteiro
+  `de_onde_vem_cada_real_da_minha_cidade`; liberada também no modo
+  demonstração somente leitura, com teto de anos de evolução.
+  Ausência nunca vira zero e dependência de transferências é fato
+  estrutural, não acusação. Testes offline de entrega ausente,
+  receita parcial e sem denominador; conferida contra a API real
+  em 01/01/2027 (Vitória/ES, fatias fechando R$ 100, e Serra da
+  Saudade/MG no simplificado, com fatias recusadas por grupos
+  omitidos e resíduo declarado; 2026/5º bimestre, sem pares).
+
 ## [0.15.0] - 2026-12-31
 
 ### Adicionado

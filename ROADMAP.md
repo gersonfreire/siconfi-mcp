@@ -11,8 +11,9 @@ por último, com o modo local gratuito e completo.
 
 | Prioridade | Item | Tipo | Valor | Complexidade |
 |---|---|---|---|---|
+| 21 | De onde vem cada real da minha cidade (`de_onde_vem_cada_real`, issue #19) — implementado na main, aguardando a próxima release semanal; issue segue aberta até lá | ferramenta | 5 | 3 |
 
-Fila vazia: os itens 11 (OAuth), 13 (projeção do fechamento), 14
+Fora o item 21 acima (na main, não lançado), a fila de itens por implementar está vazia: os itens 11 (OAuth), 13 (projeção do fechamento), 14
 (credibilidade do orçamento), 15 (cartão do cidadão, issue #11),
 16 (para onde foi meu IPTU, issue #12), 17 (pauta de audiência
 pública, issue #13), 18 (o que mudou no bimestre, issue #14), 19

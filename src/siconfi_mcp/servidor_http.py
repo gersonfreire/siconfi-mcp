@@ -481,6 +481,7 @@ FERRAMENTAS_DEMONSTRACAO = frozenset(
         "pauta_audiencia_publica",
         "o_que_mudou_no_bimestre",
         "simulador_orcamento_cidadao",
+        "de_onde_vem_cada_real",
         "cobertura_e_metodologia",
     }
 )
@@ -644,6 +645,7 @@ def _motivo_recusa_chamada(nome: Any, argumentos: Any) -> str | None:
     for campo, teto in (
         ("limite_pares", MAX_PARES_DEMONSTRACAO),
         ("anos", MAX_ANOS_DEMONSTRACAO),
+        ("anos_evolucao", MAX_ANOS_DEMONSTRACAO),
     ):
         valor = argumentos.get(campo)
         if valor is not None and (

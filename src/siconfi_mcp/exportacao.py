@@ -39,6 +39,7 @@ TITULOS = {
     "pauta_audiencia_publica": "SICONFI — pauta de audiência pública (perguntas com evidência)",
     "o_que_mudou_no_bimestre": "SICONFI — o que mudou no bimestre (linha do tempo fiscal)",
     "simulador_orcamento_cidadao": "SICONFI — simulador cidadão do orçamento (simulação hipotética)",
+    "de_onde_vem_cada_real": "SICONFI — de onde vem cada real da minha cidade",
 }
 
 # Chaves que nunca viram seção própria: a fonte vai no cabeçalho do conteúdo

@@ -6,8 +6,8 @@ validação da fonte, mais `comparar_cidades`,
 `dinheiro_federal_na_cidade`, `cidades_do_mesmo_porte`,
 `projecao_fechamento_exercicio`, `credibilidade_do_orcamento`,
 `cartao_do_cidadao`, `para_onde_foi_meu_iptu`,
-`pauta_audiencia_publica`, `o_que_mudou_no_bimestre` e
-`simulador_orcamento_cidadao`. A lógica vive em
+`pauta_audiencia_publica`, `o_que_mudou_no_bimestre`,
+`simulador_orcamento_cidadao` e `de_onde_vem_cada_real`. A lógica vive em
 `consultas.py`; aqui ficam só as descrições, o envelope de
 exportação/pedido de estrela e os transportes: stdio (padrão, clientes
 locais) e HTTP protegido opcional (`servidor_http.py`, com token por
@@ -149,6 +149,19 @@ Como usar:
   maquiagem nem cálculo por fora; não é proposta oficial nem
   recomendação de gestão ou voto. O cartao_compartilhavel e o
   roteiro_audiencia_publica acompanham a resposta.
+- Para "de onde vem cada real da minha cidade", use
+  de_onde_vem_cada_real: de cada R$ 100 de receita exceto
+  intra-orçamentárias do bimestre entregue, quanto é receita
+  própria e quanto é transferência, com valor por habitante,
+  detalhe de 12 meses (IPTU, ISS, FPM, ICMS, FUNDEB) em base
+  separada, evolução no mesmo bimestre de anos anteriores e
+  mediana de cidades do mesmo porte sem ranking. Apresente as
+  fatias e o resíduo declarado como vieram — fatia recusada por
+  grupo sem registro nunca vira zero nem é calculada por fora —,
+  com o cartao_compartilhavel (até 700 caracteres) para divulgar
+  e o roteiro_audiencia_publica para levar as perguntas à
+  audiência. Dependência de transferências é fato estrutural,
+  não acusação.
 - O dado é autodeclarado pelo ente ao SICONFI, não auditoria. Empenhado,
   liquidado e pago são etapas distintas; empenhado nunca é chamado de pago.
   Superávit de execução não é lucro e divergência entre anexos não é prova
@@ -752,6 +765,34 @@ def simulador_orcamento_cidadao(
     )
 
 
+
+@mcp.tool(
+    annotations=LEITURA,
+    description=(
+        "De onde vem cada real da minha cidade: de cada R$ 100 de "
+        "receita exceto intra-orçamentárias do bimestre entregue, "
+        "quanto é receita própria e quanto é transferência, por "
+        "habitante, com detalhe de 12 meses (IPTU, ISS, FPM, ICMS, "
+        "FUNDEB) em base separada, evolução no mesmo bimestre e "
+        "mediana de cidades do mesmo porte sem ranking. Cartão de "
+        "até 700 caracteres. Aceita formato='markdown' ou 'csv'."
+    ),
+)
+@_com_formato("de_onde_vem_cada_real")
+def de_onde_vem_cada_real(
+    codigo_ibge: str = "", nome: str = "", uf: str = "",
+    ano: int = 0, bimestre: int = 0, anos_evolucao: int = 5,
+    incluir_pares: bool = True, abrangencia: str = "uf",
+    limite_pares: int = 10,
+) -> dict[str, Any]:
+    return consultas.de_onde_vem_cada_real(
+        codigo_ibge=codigo_ibge, nome=nome, uf=uf, ano=ano,
+        bimestre=bimestre, anos_evolucao=anos_evolucao,
+        incluir_pares=incluir_pares, abrangencia=abrangencia,
+        limite_pares=limite_pares,
+    )
+
+
 @mcp.tool(
     annotations=LEITURA,
     description=(
@@ -1004,6 +1045,37 @@ def roteiro_simulador(cidade: str, uf: str = "", movimentos: str = "") -> str:
         "cartao_compartilhavel como veio; para levar à audiência, "
         "o roteiro_audiencia_publica e a pauta_audiencia_publica "
         "do mesmo ente e bimestre."
+    )
+
+
+
+@mcp.prompt(
+    name="de_onde_vem_cada_real_da_minha_cidade",
+    title="De onde vem cada real da minha cidade",
+    description="Composição da receita de cada R$ 100, evolução e mediana de cidades parecidas, sem ranking.",
+)
+def roteiro_cada_real(cidade: str, uf: str = "") -> str:
+    onde = f"{cidade}, {uf}" if uf else cidade
+    return (
+        f"Para saber de onde vem cada real de {onde}: resolva o "
+        "ente com buscar_ente (ambíguo devolve candidatos, nunca "
+        "escolha sozinho) e chame de_onde_vem_cada_real pelo "
+        "código IBGE, sem ano/bimestre para valer o último "
+        "período entregue. Apresente as fatias de cada R$ 100 "
+        "(receita própria, transferências correntes e de capital, "
+        "demais receitas de capital) com o resíduo declarado, o "
+        "valor por habitante com a população do relatório, o "
+        "detalhe de 12 meses em base separada (IPTU, ISS, FPM, "
+        "ICMS, FUNDEB), a evolução no mesmo bimestre de anos "
+        "anteriores em pontos percentuais e a mediana de cidades "
+        "do mesmo porte com o denominador — mediana não é ranking "
+        "de gestão. Fatia recusada por grupo sem registro nunca "
+        "vira zero nem é calculada por fora; ausência de entrega "
+        "não é zero. Para compartilhar, use o "
+        "cartao_compartilhavel como veio; para a audiência, o "
+        "roteiro_audiencia_publica e a pauta_audiencia_publica do "
+        "mesmo ente e bimestre. Dependência de transferências é "
+        "fato estrutural, sem linguagem acusatória."
     )
 
 
