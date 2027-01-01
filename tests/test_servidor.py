@@ -12,7 +12,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 
 
 def test_versao() -> None:
-    assert __version__ == "0.16.0"
+    assert __version__ == "0.17.0"
 
 
 def test_cobertura_tem_fonte_e_limites() -> None:
@@ -20,7 +20,7 @@ def test_cobertura_tem_fonte_e_limites() -> None:
     assert resposta["fonte"]["fonte_oficial"].startswith("Secretaria do Tesouro Nacional")
     assert resposta["fonte"]["limitacoes"]
     assert resposta["limitacoes"]
-    assert "0.16.0" in resposta["estado_do_projeto"]
+    assert "0.17.0" in resposta["estado_do_projeto"]
     # A décima terceira ferramenta saiu na 0.7.0; projeção (#9) e
     # credibilidade (#10) saíram na 0.9.0, o cartão (#11) na 0.10.0 e
     # a calculadora do IPTU (#12) na 0.11.0 e a pauta de audiência
@@ -49,17 +49,15 @@ def test_cobertura_tem_fonte_e_limites() -> None:
     assert "vigésima" in resposta["estado_do_projeto"]
     assert "simulador_orcamento_cidadao" in resposta["ferramentas"]
     # De onde vem cada real (#19) publicado na 0.16.0:
-    # vigésima primeira ferramenta, vinte e uma no total.
+    # vigésima primeira ferramenta.
     assert "de_onde_vem_cada_real" in resposta["estado_do_projeto"]
     assert "vigésima primeira" in resposta["estado_do_projeto"]
-    assert "vinte e uma" in resposta["estado_do_projeto"]
     assert "de_onde_vem_cada_real" in resposta["ferramentas"]
-    # Quanto custa a Câmara (#16) e painel visual (#18) na main,
-    # ainda sem release: vigésima segunda ferramenta, vinte e uma
-    # publicadas na 0.16.0.
+    # Quanto custa a Câmara (#16) e painel visual (#18) publicados
+    # na 0.17.0: vigésima segunda ferramenta, vinte e duas no total.
     assert "custo_da_camara_cidade" in resposta["estado_do_projeto"]
     assert "vigésima segunda" in resposta["estado_do_projeto"]
-    assert "ainda sem release" in resposta["estado_do_projeto"]
+    assert "vinte e duas" in resposta["estado_do_projeto"]
     assert "painel visual" in resposta["estado_do_projeto"]
     assert "custo_da_camara_cidade" in resposta["ferramentas"]
     assert len(resposta["ferramentas"]) == 22

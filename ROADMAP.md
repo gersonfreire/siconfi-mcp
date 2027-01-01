@@ -15,15 +15,14 @@ A fila de itens por implementar está vazia: os itens 11 (OAuth),
 16 (para onde foi meu IPTU, issue #12), 17 (pauta de audiência
 pública, issue #13), 18 (o que mudou no bimestre, issue #14), 19
 (simulador cidadão do orçamento, issue #15), 20 (endpoint
-hospedado de demonstração somente leitura, issue #17) e 21 (de
-onde vem cada real da minha cidade, issue #19) foram
-implementados — ver "Já feito" (13 e 14 na 0.9.0, 15 na 0.10.0 e
-16 na 0.11.0, 29/12/2026; 17 na 0.12.0 e 18 na 0.13.0,
-30/12/2026; 19 na 0.14.0 e 20 na 0.15.0, 31/12/2026, este com
-código pronto e nada hospedado ainda; 21 na 0.16.0,
-01/01/2027). Na main, ainda sem release: 22 (quanto custa a
-Câmara da minha cidade, issue #16) e 23 (painel visual da cidade
-MCP App, issue #18) — ver "Já feito". Recurso pago, se um dia
+hospedado de demonstração somente leitura, issue #17), 21 (de
+onde vem cada real da minha cidade, issue #19), 22 (quanto custa
+a Câmara da minha cidade, issue #16) e 23 (painel visual da
+cidade MCP App, issue #18) foram implementados — ver "Já feito"
+(13 e 14 na 0.9.0, 15 na 0.10.0 e 16 na 0.11.0, 29/12/2026; 17 na
+0.12.0 e 18 na 0.13.0, 30/12/2026; 19 na 0.14.0 e 20 na 0.15.0,
+31/12/2026, este com código pronto e nada hospedado ainda; 21 na
+0.16.0 e 22 e 23 na 0.17.0, 01/01/2027). Recurso pago, se um dia
 existir, é decisão nova e entra aqui como item próprio; o modo
 local/stdio segue gratuito e completo.
 
@@ -328,7 +327,7 @@ local/stdio segue gratuito e completo.
   pares). Valor 5/5, complexidade 3/5.
 - **22. Quanto custa a Câmara da minha cidade**
   ([#16](https://github.com/gersonfreire/siconfi-mcp/issues/16)) —
-  na main, ainda sem release (01/01/2027):
+  na 0.17.0 (01/01/2027):
   `custo_da_camara_cidade` põe a despesa liquidada da função
   Legislativa do bimestre entregue (RREO Anexo 02, extrato
   decidindo) por habitante e como fatia da despesa liquidada
@@ -345,7 +344,7 @@ local/stdio segue gratuito e completo.
   2026/5º bimestre). Valor 5/5, complexidade 3/5.
 - **23. Painel visual da cidade (MCP App) com fallback textual**
   ([#18](https://github.com/gersonfreire/siconfi-mcp/issues/18)) —
-  na main, ainda sem release (01/01/2027): recurso `ui://`
+  na 0.17.0 (01/01/2027): recurso `ui://`
   autocontido, sem recurso externo nem rastreamento, ligado a
   `cartao_do_cidadao`, `o_que_mudou_no_bimestre` e
   `custo_da_camara_cidade`, replicando o padrão do Preço na
