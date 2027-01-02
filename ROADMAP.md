@@ -17,12 +17,14 @@ pública, issue #13), 18 (o que mudou no bimestre, issue #14), 19
 (simulador cidadão do orçamento, issue #15), 20 (endpoint
 hospedado de demonstração somente leitura, issue #17), 21 (de
 onde vem cada real da minha cidade, issue #19), 22 (quanto custa
-a Câmara da minha cidade, issue #16) e 23 (painel visual da
-cidade MCP App, issue #18) foram implementados — ver "Já feito"
+a Câmara da minha cidade, issue #16), 23 (painel visual da
+cidade MCP App, issue #18) e 24 (para onde foi cada real da
+minha cidade, issue #20) foram implementados — ver "Já feito"
 (13 e 14 na 0.9.0, 15 na 0.10.0 e 16 na 0.11.0, 29/12/2026; 17 na
 0.12.0 e 18 na 0.13.0, 30/12/2026; 19 na 0.14.0 e 20 na 0.15.0,
 31/12/2026, este com código pronto e nada hospedado ainda; 21 na
-0.16.0 e 22 e 23 na 0.17.0, 01/01/2027). Recurso pago, se um dia
+0.16.0, 22 e 23 na 0.17.0, 01/01/2027, e 24 na 0.18.0,
+02/01/2027). Recurso pago, se um dia
 existir, é decisão nova e entra aqui como item próprio; o modo
 local/stdio segue gratuito e completo.
 
@@ -356,7 +358,7 @@ local/stdio segue gratuito e completo.
   Valor 4/5, complexidade 3/5.
 - **24. Para onde foi cada real da minha cidade**
   ([#20](https://github.com/gersonfreire/siconfi-mcp/issues/20)) —
-  implementado na `main` em 02/01/2027, ainda não publicado:
+  na 0.18.0 (02/01/2027):
   `para_onde_foi_cada_real` reparte cada R$ 100 de despesa
   liquidada exceto intra-orçamentárias do bimestre entregue (RREO
   Anexo 01, extrato decidindo; denominador e fórmula declarados)

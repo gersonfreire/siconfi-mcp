@@ -7,6 +7,8 @@ novo sobe a minor, correção e documentação sobem a patch.
 
 ## [Não publicado]
 
+## [0.18.0] - 2027-01-02
+
 ### Adicionado
 
 - `para_onde_foi_cada_real` (issue #20): para onde foi cada real
@@ -609,6 +611,7 @@ novo sobe a minor, correção e documentação sobem a patch.
   no GHCR (stdio, usuário não-root, sem base local), com actions fixadas
   por SHA de commit e Dependabot semanal.
 
+[0.18.0]: https://github.com/gersonfreire/siconfi-mcp/releases/tag/v0.18.0
 [0.17.0]: https://github.com/gersonfreire/siconfi-mcp/releases/tag/v0.17.0
 [0.16.0]: https://github.com/gersonfreire/siconfi-mcp/releases/tag/v0.16.0
 [0.15.0]: https://github.com/gersonfreire/siconfi-mcp/releases/tag/v0.15.0
