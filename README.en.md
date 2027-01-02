@@ -40,7 +40,9 @@ and the star above remains the immediate way to help.
 
 ## Project status and validation
 
-**Version 0.17.0 (2027-01-01)**, with twenty-two tools and the hosted
+**Published version 0.17.0 (2027-01-01)**, with twenty-two tools;
+on `main`, not yet published, `para_onde_foi_cada_real` (issue #20),
+the twenty-third tool (twenty-three in total), plus the hosted
 read-only demonstration mode (issue #17), code ready and nothing
 hosted yet: the eight initial MVP tools (0.1.0) plus
 `comparar_cidades` (0.2.0), `dependencia_transferencias` (0.3.0),
@@ -95,7 +97,15 @@ the real API on 2027-01-01 (Vitória/ES and Serra da Saudade/MG,
 2026/5th bimester) — and the city visual panel (MCP App, issue
 #18), from 0.17.0, for the citizen card, what changed in the
 bimester and how much the council costs, with a complete text fallback and not yet
-proven in a real MCP Apps client.
+proven in a real MCP Apps client. `para_onde_foi_cada_real`
+(issue #20), on `main` and not yet published, is the twenty-third
+tool: of each R$ 100 of liquidated spending except intra-budgetary
+items in the filed bimester, how much went to payroll, running
+costs, investment and debt, per inhabitant, with evolution in the
+same bimester, the median of similar-sized cities with no ranking
+and a card of up to 700 characters; covered by offline tests and
+checked against the real API on 2027-01-02 (Vitória/ES and Serra
+da Saudade/MG, 2025/6th bimester, and Vitória with 5 peers).
 The source-validation spike was completed on 2026-12-25 with real keyless queries: endpoints,
 annex-to-question mapping, population for per capita figures, rectification
 and missing-delivery behaviour are documented in
@@ -107,7 +117,7 @@ package shared with the sibling projects is wired: Markdown/CSV `formato`
 with the source inside the content and partiality flagged, a star request
 in the response (once per session, on the fifth successful response;
 `SICONFI_PEDIDO_ESTRELA=0` disables it), structured `cruzamento_sugerido`
-by IBGE code and eleven prompts (roteiros; the fifth, for the citizen card, from 0.10.0, the sixth, for the IPTU calculator, from 0.11.0, the seventh, for the public-hearing agenda, from 0.12.0, the eighth, for what changed in the bimester, from 0.13.0, the ninth, for the budget simulator, from 0.14.0, the tenth, for where each real comes from, from 0.16.0, and the eleventh, for how much the council costs, from 0.17.0). Patreon support is linked to the
+by IBGE code and twelve prompts (roteiros; the fifth, for the citizen card, from 0.10.0, the sixth, for the IPTU calculator, from 0.11.0, the seventh, for the public-hearing agenda, from 0.12.0, the eighth, for what changed in the bimester, from 0.13.0, the ninth, for the budget simulator, from 0.14.0, the tenth, for where each real comes from, from 0.16.0, the eleventh, for how much the council costs, from 0.17.0, and the twelfth, for where each real went, on `main`). Patreon support is linked to the
 repository through `.github/FUNDING.yml` (`patreon: gersonamorim`),
 released in 0.6.1, with GitHub Sponsorships already enabled. OAuth
 authentication for hosted HTTP (resource server, issue #8),
@@ -193,10 +203,16 @@ provider or in an MCP client running the full flow yet.
 16. “How much does my city's council cost?” (Legislative function
     per inhabitant and as a share of spending, with evolution, the
     median of similar-sized cities and a short card)
+17. “Where did each real of my city go?” (of each R$ 100 of
+    liquidated spending, how much is payroll, running costs,
+    investment and debt, with evolution, the median of
+    similar-sized cities and a short card)
 
 ## Tools
 
-Twenty-two tools in 0.17.0, with the twenty-second,
+Twenty-two published tools in 0.17.0 plus the twenty-third,
+`para_onde_foi_cada_real` (issue #20), on `main` and not yet
+published, added to the twenty-second,
 `custo_da_camara_cidade` (issue #16), and the city visual panel
 (MCP App, issue #18), from 0.17.0, on the citizen
 card, what changed in the bimester and the council cost (the
@@ -213,7 +229,8 @@ from 0.5.0, `cidades_do_mesmo_porte`, from 0.7.0,
 `o_que_mudou_no_bimestre`, issue #14, from 0.13.0, and
 `simulador_orcamento_cidadao`, issue #15, from 0.14.0, and
 `de_onde_vem_cada_real`, issue #19, from 0.16.0, and
-`custo_da_camara_cidade`, issue #16, from 0.17.0),
+`custo_da_camara_cidade`, issue #16, from 0.17.0, and
+`para_onde_foi_cada_real`, issue #20, on `main`),
 following the
 sibling projects' conventions: a `fonte` (source) block in every response including errors, Markdown/CSV `formato`, declared
 partial failure, declared period and population, rich descriptions with a
@@ -242,6 +259,7 @@ tested cap.
 | `simulador_orcamento_cidadao` | Citizen budget simulator: move percentage points between areas (e.g. `["Saúde:+2", "Urbanismo:-2"]`, summing to zero) over the filed bimester's liquidated spending except intra-budgetary items (RREO Annex 02, delivery extract deciding; base, period and population declared), with an envelope in reais and per inhabitant and a constant total; education/health minimums only from Annex 14, with the effect estimated on the annex's implicit base under the declared assumption that each real moved in the function counts in full toward the minimum — a hypothesis that closes the fiscal year below the minimum is refused with a reason, with no dressed-up number, and an intermediate bimester is monitoring with an estimated compensation; FUNDEB is not verifiable from the function; LRF limits from the most recent RGF Annex 06 closed by the bimester's end, with a declared indeterminate effect; a non-comparable base refuses with no number in its place, missing data never becomes zero; shareable card labelled as a hypothetical simulation over self-declared data, public-hearing routine, movements CSV and Markdown/CSV export; not an official proposal, revenue forecast or management/vote recommendation | available |
 | `de_onde_vem_cada_real` | Where does each real of my city come from: of each R$ 100 of revenue except intra-budgetary items in the filed bimester (RREO Annex 01, delivery extract deciding; declared denominator and formula), how much is own revenue and other current revenue, current transfers, capital transfers and other capital revenue, with no double counting and the residual to close 100 declared ownerless when a group is missing or divergent, in absolute value and per inhabitant (population from the report itself); origin of current transfers and a 12-month detail of IPTU, ISS, ITBI and IRRF against FPM, ICMS, IPVA and FUNDEB (Annex 03, separate basis; FUNDEB is mixed-origin and tied to education, and health transfers are not detailed in the proven lines), evolution in the same bimester of previous fiscal years in percentage points with population breaks flagged, and the median of similar-sized cities with no ranking, a shareable card of up to 700 characters, public-hearing questions, a slices CSV and Markdown/CSV export; missing data never becomes zero and transfer dependence is structural, not an accusation | available |
 | `custo_da_camara_cidade` | How much does my city's council cost: liquidated Legislative-function spending in the filed bimester (RREO Annex 02, delivery extract deciding) per inhabitant (population from the report itself) and as a share of liquidated spending except intra-budgetary items on the same cut, with subfunctions and no double counting, evolution across the fiscal year's bimesters and in the same bimester of previous fiscal years in nominal values with population breaks flagged, and the median of similar-sized cities with no ranking, a shareable card of up to 700 characters, public-hearing/council questions, an evolution CSV, Markdown/CSV export and a visual panel in MCP Apps clients; missing data never becomes zero, no individual councillor salary, no judgement of excessive spending and no comparison with a constitutional cap the source does not support | available |
+| `para_onde_foi_cada_real` | Where did each real of my city go: of each R$ 100 of liquidated spending except intra-budgetary items in the filed bimester (RREO Annex 01, delivery extract deciding; denominator and formula declared), how much went to payroll, running costs, investment and debt (interest and amortisation), with no double counting and the residual to close 100 declared with no owner when an account is missing or the source diverges, in absolute value and per inhabitant (population from the report itself); unrecorded financial investments (inversões) are declared and only count when declared, with cross-checks against current and capital spending in the same annex, evolution in the same bimester of previous fiscal years in percentage points with population breaks flagged and the median of similar-sized cities with no ranking (payroll and investment), a shareable card of up to 700 characters, public-hearing questions, a slices CSV and Markdown/CSV export; missing data never becomes zero, Annex 01 payroll is not the LRF personnel spending, running costs are not waste and liquidated investment is not a delivered work | on `main`, next release |
 | `cobertura_e_metodologia` | What the source covers, freshness, honest limits and official link | **available** |
 
 ## Honest limits

@@ -7,8 +7,8 @@ validação da fonte, mais `comparar_cidades`,
 `projecao_fechamento_exercicio`, `credibilidade_do_orcamento`,
 `cartao_do_cidadao`, `para_onde_foi_meu_iptu`,
 `pauta_audiencia_publica`, `o_que_mudou_no_bimestre`,
-`simulador_orcamento_cidadao`, `de_onde_vem_cada_real` e
-`custo_da_camara_cidade`, com painel visual (MCP App) do cartão, do
+`simulador_orcamento_cidadao`, `de_onde_vem_cada_real`,
+`custo_da_camara_cidade` e `para_onde_foi_cada_real`, com painel visual (MCP App) do cartão, do
 bimestre e da Câmara. A lógica vive em
 `consultas.py`; aqui ficam só as descrições, o envelope de
 exportação/pedido de estrela e os transportes: stdio (padrão, clientes
@@ -177,6 +177,18 @@ Como usar:
   não é salário individual de vereador nem o repasse do período, e
   não é comparada com teto constitucional nesta ferramenta;
   ausência nunca vira zero e mediana não é ranking de Câmaras.
+- Para "para onde foi cada real da minha cidade", use
+  para_onde_foi_cada_real: de cada R$ 100 de despesa liquidada
+  exceto intra-orçamentárias do bimestre entregue, quanto foi
+  para folha de pagamento, custeio, investimento e dívida, com
+  valor por habitante, evolução no mesmo bimestre de anos
+  anteriores e mediana de cidades do mesmo porte sem ranking.
+  Apresente as fatias e o resíduo declarado como vieram — fatia
+  recusada por conta sem registro nunca vira zero nem é calculada
+  por fora —, com o cartao_compartilhavel (até 700 caracteres)
+  para divulgar e o roteiro_audiencia_publica para as perguntas.
+  Folha aqui não é a despesa com pessoal da LRF, custeio não é
+  desperdício e investimento liquidado não é obra entregue.
 - cartao_do_cidadao, o_que_mudou_no_bimestre e
   custo_da_camara_cidade mostram um painel visual interativo na
   conversa (seletores de cidade/UF, ano e bimestre) em clientes
@@ -848,6 +860,33 @@ def custo_da_camara_cidade(
 @mcp.tool(
     annotations=LEITURA,
     description=(
+        "Para onde foi cada real da minha cidade: de cada R$ 100 de "
+        "despesa liquidada exceto intra-orçamentárias do bimestre "
+        "entregue, quanto foi para folha de pagamento, custeio, "
+        "investimento e dívida, por habitante, com evolução no "
+        "mesmo bimestre e mediana de cidades do mesmo porte sem "
+        "ranking. Cartão de até 700 caracteres. Aceita "
+        "formato='markdown' ou 'csv'."
+    ),
+)
+@_com_formato("para_onde_foi_cada_real")
+def para_onde_foi_cada_real(
+    codigo_ibge: str = "", nome: str = "", uf: str = "",
+    ano: int = 0, bimestre: int = 0, anos_evolucao: int = 5,
+    incluir_pares: bool = True, abrangencia: str = "uf",
+    limite_pares: int = 10,
+) -> dict[str, Any]:
+    return consultas.para_onde_foi_cada_real(
+        codigo_ibge=codigo_ibge, nome=nome, uf=uf, ano=ano,
+        bimestre=bimestre, anos_evolucao=anos_evolucao,
+        incluir_pares=incluir_pares, abrangencia=abrangencia,
+        limite_pares=limite_pares,
+    )
+
+
+@mcp.tool(
+    annotations=LEITURA,
+    description=(
         "O que a fonte cobre e como este servidor trabalha: entes e relatórios "
         "do SICONFI (RREO, RGF, DCA, extrato de entregas), frescor, método do "
         "per capita e dos limites da LRF, e limites honestos (dado "
@@ -1182,6 +1221,37 @@ def roteiro_camara(cidade: str, uf: str = "") -> str:
         "cartao_compartilhavel como veio; para a audiência, o "
         "roteiro_audiencia_publica e a pauta_audiencia_publica "
         "do mesmo ente e bimestre, sem linguagem acusatória."
+    )
+
+
+@mcp.prompt(
+    name="para_onde_foi_cada_real_da_minha_cidade",
+    title="Para onde foi cada real da minha cidade",
+    description="Despesa por natureza de cada R$ 100, evolução e mediana de cidades parecidas, sem ranking.",
+)
+def roteiro_para_onde_foi(cidade: str, uf: str = "") -> str:
+    onde = f"{cidade}, {uf}" if uf else cidade
+    return (
+        f"Para saber para onde foi cada real de {onde}: resolva o "
+        "ente com buscar_ente (ambíguo devolve candidatos, nunca "
+        "escolha sozinho) e chame para_onde_foi_cada_real pelo "
+        "código IBGE, sem ano/bimestre para valer o último "
+        "período entregue. Apresente as fatias de cada R$ 100 de "
+        "despesa liquidada exceto intra-orçamentárias (folha de "
+        "pagamento, custeio, investimento e dívida) com o resíduo "
+        "declarado, o valor por habitante com a população do "
+        "relatório, a evolução no mesmo bimestre de anos "
+        "anteriores em pontos percentuais e a mediana de cidades "
+        "do mesmo porte com o denominador — mediana não é ranking "
+        "de gestão. Fatia recusada por conta sem registro nunca "
+        "vira zero nem é calculada por fora; ausência de entrega "
+        "não é zero. Para compartilhar, use o "
+        "cartao_compartilhavel como veio; para a audiência, o "
+        "roteiro_audiencia_publica e a pauta_audiencia_publica do "
+        "mesmo ente e bimestre. Folha do Anexo 01 não é a despesa "
+        "com pessoal da LRF, custeio não é desperdício e "
+        "investimento liquidado não é obra entregue, sem linguagem "
+        "acusatória."
     )
 
 

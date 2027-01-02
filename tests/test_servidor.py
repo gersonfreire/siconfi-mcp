@@ -60,7 +60,14 @@ def test_cobertura_tem_fonte_e_limites() -> None:
     assert "vinte e duas" in resposta["estado_do_projeto"]
     assert "painel visual" in resposta["estado_do_projeto"]
     assert "custo_da_camara_cidade" in resposta["ferramentas"]
-    assert len(resposta["ferramentas"]) == 22
+    # Para onde foi cada real (#20) na main, ainda não publicada:
+    # vigésima terceira ferramenta, vinte e três no total.
+    assert "para_onde_foi_cada_real" in resposta["estado_do_projeto"]
+    assert "vigésima terceira" in resposta["estado_do_projeto"]
+    assert "vinte e três" in resposta["estado_do_projeto"]
+    assert "ainda não publicada" in resposta["estado_do_projeto"]
+    assert "para_onde_foi_cada_real" in resposta["ferramentas"]
+    assert len(resposta["ferramentas"]) == 23
     # Modo demonstração somente leitura (#17) na 0.15.0, sem
     # ferramenta nova e nada hospedado ainda:
     assert "demonstração" in resposta["estado_do_projeto"]
@@ -103,6 +110,7 @@ def test_ferramentas_registradas() -> None:
         "simulador_orcamento_cidadao",
         "de_onde_vem_cada_real",
         "custo_da_camara_cidade",
+        "para_onde_foi_cada_real",
         "cobertura_e_metodologia",
     }
 

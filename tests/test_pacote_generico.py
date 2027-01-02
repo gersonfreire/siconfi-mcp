@@ -126,6 +126,7 @@ def test_roteiros_registrados() -> None:
         "simulador_do_orcamento_da_minha_cidade",
         "de_onde_vem_cada_real_da_minha_cidade",
         "quanto_custa_a_camara_da_minha_cidade",
+        "para_onde_foi_cada_real_da_minha_cidade",
     }
     texto = server.roteiro_panorama("Vitória", "ES")
     assert "panorama_fiscal" in texto

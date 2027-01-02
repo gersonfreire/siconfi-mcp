@@ -5,6 +5,43 @@ segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o
 versionamento é o [SemVer](https://semver.org/lang/pt-BR/): recurso visível
 novo sobe a minor, correção e documentação sobem a patch.
 
+## [Não publicado]
+
+### Adicionado
+
+- `para_onde_foi_cada_real` (issue #20): para onde foi cada real
+  da minha cidade — de cada R$ 100 de despesa liquidada exceto
+  intra-orçamentárias do bimestre entregue (RREO Anexo 01, extrato
+  de entregas decidindo; denominador e fórmula declarados), quanto
+  foi para folha de pagamento, custeio, investimento e dívida
+  (juros e amortização), sem dupla contagem e com resíduo para
+  fechar 100 declarado sem dono, em valor absoluto e por
+  habitante (população do próprio relatório). Inversões
+  financeiras sem registro são declaradas e só entram quando
+  declaradas; conferências contra despesas correntes e de capital
+  do mesmo anexo. Evolução no mesmo bimestre dos exercícios
+  anteriores (padrão 5, até 6), extrato decidindo ano a ano,
+  valores nominais, variação em pontos percentuais e quebra
+  populacional sinalizada; mediana de cidades do mesmo porte sem
+  ranking (novos indicadores `folha_percentual_despesa`,
+  `investimento_percentual_despesa` e
+  `investimento_por_habitante` em `cidades_do_mesmo_porte`, da
+  coleta já existente, sem chamadas novas por par). Cartão
+  compartilhável de até 700 caracteres, roteiro de perguntas para
+  audiência pública, CSV das fatias, exportação Markdown/CSV e o
+  roteiro `para_onde_foi_cada_real_da_minha_cidade`; liberada
+  também no modo demonstração somente leitura, com teto de anos de
+  evolução e de pares. Ausência nunca vira zero, simplificado e
+  retificação declarados; folha do Anexo 01 não é a despesa com
+  pessoal da LRF e nenhum limite ou mínimo é calculado aqui
+  (mínimos só do Anexo 14 quando citados), custeio não é
+  desperdício e investimento liquidado não é obra entregue.
+  Testes offline de fatias, conta ausente, sem denominador,
+  período não entregue, evolução e pares; conferida contra a API
+  real em 02/01/2027 (Vitória/ES e Serra da Saudade/MG, 2025/6º
+  bimestre, resíduo zero e conferências fechando, e Vitória com
+  5 pares do mesmo porte).
+
 ## [0.17.0] - 2027-01-01
 
 ### Adicionado

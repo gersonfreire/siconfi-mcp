@@ -41,6 +41,7 @@ TITULOS = {
     "simulador_orcamento_cidadao": "SICONFI — simulador cidadão do orçamento (simulação hipotética)",
     "de_onde_vem_cada_real": "SICONFI — de onde vem cada real da minha cidade",
     "custo_da_camara_cidade": "SICONFI — quanto custa a Câmara da minha cidade",
+    "para_onde_foi_cada_real": "SICONFI — para onde foi cada real da minha cidade",
 }
 
 # Chaves que nunca viram seção própria: a fonte vai no cabeçalho do conteúdo

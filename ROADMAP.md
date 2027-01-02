@@ -354,6 +354,28 @@ local/stdio segue gratuito e completo.
   copiar do cartão textual exato. Fallback textual completo e
   testado; ainda não provado em cliente MCP Apps real.
   Valor 4/5, complexidade 3/5.
+- **24. Para onde foi cada real da minha cidade**
+  ([#20](https://github.com/gersonfreire/siconfi-mcp/issues/20)) —
+  implementado na `main` em 02/01/2027, ainda não publicado:
+  `para_onde_foi_cada_real` reparte cada R$ 100 de despesa
+  liquidada exceto intra-orçamentárias do bimestre entregue (RREO
+  Anexo 01, extrato decidindo; denominador e fórmula declarados)
+  entre folha de pagamento, custeio, investimento e dívida, sem
+  dupla contagem, em valor absoluto e por habitante; conta sem
+  registro recusa a fatia afetada, inversões financeiras sem
+  registro são declaradas e o resíduo para fechar 100 é declarado
+  sem dono. Conferências contra despesas correntes e de capital,
+  evolução no mesmo bimestre dos exercícios anteriores e mediana
+  de cidades do mesmo porte sem ranking (indicadores novos em
+  `cidades_do_mesmo_porte`), cartão compartilhável de até 700
+  caracteres, roteiro de perguntas para audiência pública, CSV
+  das fatias e exportação Markdown/CSV; liberada também no modo
+  demonstração somente leitura. Ausência nunca vira zero; folha
+  do Anexo 01 não é a despesa com pessoal da LRF, custeio não é
+  desperdício e investimento liquidado não é obra entregue.
+  Testes offline e conferência contra a API real em 02/01/2027
+  (Vitória/ES e Serra da Saudade/MG, 2025/6º bimestre).
+  Valor 5/5, complexidade 3/5.
 - **Estrutura inicial do repositório** — READMEs PT/EN com pedido de estrela e
   seção “Projetos irmãos” citando os quatro projetos, este roadmap, changelog,
   segurança, suporte, licença MIT, `pyproject.toml`, `server.json`, servidor

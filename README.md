@@ -41,7 +41,9 @@ não apoiar, e a estrela acima segue sendo a forma imediata de ajudar.
 
 ## Estado do projeto e validação
 
-**Versão 0.17.0 (01/01/2027)**, com vinte e duas ferramentas e o modo
+**Versão 0.17.0 publicada (01/01/2027)**, com vinte e duas ferramentas;
+na `main`, ainda não publicada, `para_onde_foi_cada_real` (issue #20),
+a vigésima terceira ferramenta (vinte e três no total), e o modo
 demonstração hospedado somente leitura (issue #17), código pronto e
 nada hospedado ainda: as oito iniciais do MVP (0.1.0),
 `comparar_cidades` (0.2.0), `dependencia_transferencias` (0.3.0),
@@ -95,7 +97,15 @@ sem ranking, conferida contra a API real em 01/01/2027
 painel visual da cidade (MCP App, issue #18), da 0.17.0, para o
 cartão do cidadão, o que mudou no bimestre e quanto custa a Câmara, com
 fallback textual completo e ainda não provado em cliente MCP
-Apps real. O spike de validação da fonte foi concluído em 25/12/2026 com consultas reais sem chave: endpoints,
+Apps real. `para_onde_foi_cada_real` (issue #20), na `main` e ainda
+não publicada, é a vigésima terceira ferramenta: de cada R$ 100 de
+despesa liquidada exceto intra-orçamentárias do bimestre entregue,
+quanto foi para folha de pagamento, custeio, investimento e dívida,
+por habitante, com evolução no mesmo bimestre, mediana de cidades
+do mesmo porte sem ranking e cartão de até 700 caracteres; coberta
+por testes offline e conferida contra a API real em 02/01/2027
+(Vitória/ES e Serra da Saudade/MG, 2025/6º bimestre, e Vitória com
+5 pares do mesmo porte). O spike de validação da fonte foi concluído em 25/12/2026 com consultas reais sem chave: endpoints,
 mapa anexo × pergunta, população para o per capita, retificação e ausência
 provados em [docs/validacao-fonte-siconfi.md](docs/validacao-fonte-siconfi.md).
 As ferramentas estão implementadas e as oito iniciais conferidas contra a API
@@ -104,8 +114,8 @@ demonstrativo simplificado), com testes offline. O pacote genérico dos
 projetos irmãos está ligado: `formato` Markdown/CSV com a fonte dentro do
 conteúdo e parcialidade sinalizada, pedido de estrela na resposta (uma vez
 por sessão, na quinta resposta com sucesso; `SICONFI_PEDIDO_ESTRELA=0`
-desliga), `cruzamento_sugerido` estruturado pelo código IBGE e onze
-roteiros (o quinto, do cartão do cidadão, da 0.10.0, o sexto, do IPTU, da 0.11.0, o sétimo, da pauta de audiência pública, da 0.12.0, o oitavo, do que mudou no bimestre, da 0.13.0, o nono, do simulador do orçamento, da 0.14.0, o décimo, de onde vem cada real, da 0.16.0, e o décimo primeiro, de quanto custa a Câmara, da 0.17.0). O apoio pelo Patreon está ligado ao repositório pelo
+desliga), `cruzamento_sugerido` estruturado pelo código IBGE e doze
+roteiros (o quinto, do cartão do cidadão, da 0.10.0, o sexto, do IPTU, da 0.11.0, o sétimo, da pauta de audiência pública, da 0.12.0, o oitavo, do que mudou no bimestre, da 0.13.0, o nono, do simulador do orçamento, da 0.14.0, o décimo, de onde vem cada real, da 0.16.0, o décimo primeiro, de quanto custa a Câmara, da 0.17.0, e o décimo segundo, de para onde foi cada real, na `main`). O apoio pelo Patreon está ligado ao repositório pelo
 `.github/FUNDING.yml` (`patreon: gersonamorim`), publicado na 0.6.1,
 com o GitHub Sponsorships já ativado.
 Autenticação OAuth no HTTP hospedado (resource server, issue #8),
@@ -189,10 +199,16 @@ real nem num cliente MCP fazendo o fluxo completo.
 16. “Quanto custa a Câmara da minha cidade?” (função Legislativa
     por habitante e como fatia da despesa, com evolução, mediana
     de cidades parecidas e cartão curto)
+17. “Para onde foi cada real da minha cidade?” (de cada R$ 100 de
+    despesa liquidada, quanto é folha, custeio, investimento e
+    dívida, com evolução, mediana de cidades parecidas e cartão
+    curto)
 
 ## Ferramentas
 
-Vinte e duas ferramentas na 0.17.0, com a vigésima segunda,
+Vinte e duas ferramentas publicadas na 0.17.0 e a vigésima
+terceira, `para_onde_foi_cada_real` (issue #20), na `main` ainda
+não publicada, somada à vigésima segunda,
 `custo_da_camara_cidade` (issue #16), e o painel visual da
 cidade (MCP App, issue #18), da 0.17.0, no cartão do
 cidadão, no que mudou no bimestre e no custo da Câmara (o modo
@@ -209,7 +225,8 @@ ferramenta nova)
 `o_que_mudou_no_bimestre`, issue #14, da 0.13.0, e
 `simulador_orcamento_cidadao`, issue #15, da 0.14.0, e
 `de_onde_vem_cada_real`, issue #19, da 0.16.0, e
-`custo_da_camara_cidade`, issue #16, da 0.17.0),
+`custo_da_camara_cidade`, issue #16, da 0.17.0, e
+`para_onde_foi_cada_real`, issue #20, na `main`),
 no padrão dos projetos
 irmãos:
 bloco `fonte` em toda resposta (inclusive erro), `formato` Markdown/CSV, falha parcial declarada,
@@ -238,6 +255,7 @@ período e população declarados, descrições ricas com teto testado.
 | `simulador_orcamento_cidadao` | Simulador cidadão do orçamento: mover pontos percentuais entre áreas (ex.: `["Saúde:+2", "Urbanismo:-2"]`, somando zero) sobre a despesa liquidada exceto intra-orçamentárias do bimestre entregue (RREO Anexo 02, extrato decidindo; base, período e população declarados), com envelope em reais e por habitante e total constante; mínimos de educação/saúde só do Anexo 14, com efeito estimado sobre a base implícita do anexo na premissa declarada de que cada real movido na função conta integralmente para o mínimo — hipótese que fecha o exercício abaixo do mínimo é recusada com motivo, sem número maquiado, e bimestre intermediário é acompanhamento com compensação estimada; FUNDEB não verificável a partir da função; limites da LRF do RGF Anexo 06 mais recente encerrado até o fim do bimestre, com efeito indeterminado declarado; base não comparável recusa sem número no lugar, ausência nunca vira zero; cartão compartilhável rotulado como simulação hipotética sobre dado autodeclarado, roteiro para audiência pública, CSV dos movimentos e exportação Markdown/CSV; não é proposta oficial, previsão de arrecadação nem recomendação de gestão ou voto | disponível |
 | `de_onde_vem_cada_real` | De onde vem cada real da minha cidade: de cada R$ 100 de receita exceto intra-orçamentárias do bimestre entregue (RREO Anexo 01, extrato decidindo; denominador e fórmula declarados), quanto é receita própria e outras correntes, transferências correntes, transferências de capital e demais receitas de capital, sem dupla contagem e com resíduo para fechar 100 declarado sem dono quando há grupo sem registro ou divergência, em valor absoluto e por habitante (população do próprio relatório); origem das transferências correntes e detalhe de 12 meses de IPTU, ISS, ITBI e IRRF contra FPM, ICMS, IPVA e FUNDEB (Anexo 03, base separada; FUNDEB é origem mista vinculada à educação e transferência de saúde não é detalhada nas linhas provadas), evolução no mesmo bimestre dos exercícios anteriores em pontos percentuais com quebra populacional sinalizada e mediana de cidades do mesmo porte sem ranking, cartão compartilhável de até 700 caracteres, roteiro de perguntas para audiência pública, CSV das fatias e exportação Markdown/CSV; ausência nunca vira zero e dependência de transferências é fato estrutural, não acusação | disponível |
 | `custo_da_camara_cidade` | Quanto custa a Câmara da minha cidade: despesa liquidada da função Legislativa do bimestre entregue (RREO Anexo 02, extrato decidindo) por habitante (população do próprio relatório) e como fatia da despesa liquidada exceto intra-orçamentárias do mesmo recorte, com subfunções sem dupla contagem, evolução nos bimestres do exercício e no mesmo bimestre dos exercícios anteriores em valores nominais com quebra populacional sinalizada, e mediana de cidades do mesmo porte sem ranking, cartão compartilhável de até 700 caracteres, roteiro de perguntas para audiência/Câmara, CSV da evolução, exportação Markdown/CSV e painel visual em clientes MCP Apps; ausência nunca vira zero, sem salário individual de vereador, sem juízo de gasto excessivo e sem comparação com teto constitucional que a fonte não sustenta | disponível |
+| `para_onde_foi_cada_real` | Para onde foi cada real da minha cidade: de cada R$ 100 de despesa liquidada exceto intra-orçamentárias do bimestre entregue (RREO Anexo 01, extrato decidindo; denominador e fórmula declarados), quanto foi para folha de pagamento, custeio, investimento e dívida (juros e amortização), sem dupla contagem e com resíduo para fechar 100 declarado sem dono quando há conta sem registro ou divergência, em valor absoluto e por habitante (população do próprio relatório); inversões financeiras sem registro são declaradas e só entram quando declaradas, com conferências contra despesas correntes e de capital do mesmo anexo, evolução no mesmo bimestre dos exercícios anteriores em pontos percentuais com quebra populacional sinalizada e mediana de cidades do mesmo porte sem ranking (folha e investimento), cartão compartilhável de até 700 caracteres, roteiro de perguntas para audiência pública, CSV das fatias e exportação Markdown/CSV; ausência nunca vira zero, folha do Anexo 01 não é a despesa com pessoal da LRF, custeio não é desperdício e investimento liquidado não é obra entregue | na `main`, próxima release |
 | `cobertura_e_metodologia` | O que a fonte cobre, frescor, limites honestos e link oficial | **disponível** |
 
 ## Limites honestos

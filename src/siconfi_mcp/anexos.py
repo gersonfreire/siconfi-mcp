@@ -57,6 +57,51 @@ CONTA_DESPESA_TOTAL = "TotalDespesas"
 CONTA_PESSOAL_NATUREZA = "PessoalEEncargosSociais"
 CONTA_JUROS_DIVIDA = "JurosEEncargosDaDivida"
 CONTA_AMORTIZACAO_DIVIDA = "AmortizacaoDaDivida"
+# Despesa por natureza no Anexo 01 (coluna liquidada até o bimestre),
+# conferida na API real em 02/01/2027 (Vitória/ES, demonstrativo
+# padrão, e Serra da Saudade/MG, simplificado, 2025/6º bimestre):
+# correntes = pessoal + juros + outras despesas correntes; capital =
+# investimentos + inversões financeiras + amortização. Inversões
+# financeiras não constavam em nenhum dos dois entes conferidos: conta
+# ausente é declarada sem registro, nunca tratada como zero. As
+# variantes *Intra ficam fora da repartição para não contar duas vezes.
+CONTA_DESPESAS_CORRENTES = "DespesasCorrentes"
+CONTA_DESPESAS_CAPITAL = "DespesasDeCapital"
+CONTA_OUTRAS_DESPESAS_CORRENTES = "OutrasDespesasCorrentes"
+CONTA_INVESTIMENTOS = "Investimentos"
+CONTA_INVERSOES_FINANCEIRAS = "InversoesFinanceiras"
+
+# Grupos de despesa por natureza do Anexo 01, na ordem de leitura do
+# cidadão. (chave, nome cidadão, contas, explicação curta) — a fatia é
+# calculada sobre a despesa liquidada exceto intra-orçamentárias,
+# denominador declarado na resposta.
+GRUPOS_DESPESA_NATUREZA = [
+    (
+        "folha_de_pagamento",
+        "Folha de pagamento (pessoal e encargos)",
+        [CONTA_PESSOAL_NATUREZA],
+        "salários e encargos de quem trabalha para o ente",
+    ),
+    (
+        "custeio",
+        "Custeio (outras despesas correntes)",
+        [CONTA_OUTRAS_DESPESAS_CORRENTES],
+        "contratos, material e serviços que mantêm a cidade funcionando "
+        "(remédio, merenda, limpeza, transporte)",
+    ),
+    (
+        "investimento",
+        "Investimento (investimentos e inversões financeiras)",
+        [CONTA_INVESTIMENTOS, CONTA_INVERSOES_FINANCEIRAS],
+        "obras, equipamentos e inversões financeiras liquidados no período",
+    ),
+    (
+        "divida",
+        "Dívida (juros e amortização)",
+        [CONTA_JUROS_DIVIDA, CONTA_AMORTIZACAO_DIVIDA],
+        "juros e pagamento do principal de dívidas",
+    ),
+]
 # IPTU líquido dos últimos 12 meses no Anexo 03 (mesma conferência).
 CONTA_IPTU_12_MESES = "IPTULiquidoExcetoTransferenciasEFUNDEB"
 
